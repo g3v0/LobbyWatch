@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../library/Wc3.Mpq/Wc3.Mpq.csproj" />
+    <ProjectReference Include="../Core/Core.csproj" />
+    <Compile Include="../App/Lobbies/SelectedLobbyDisplay.cs" Link="AppModel/Lobbies/SelectedLobbyDisplay.cs" />
+    <Compile Include="../App/MapMonitor/MapActivity.cs" Link="AppModel/MapMonitor/MapActivity.cs" />
+    <Compile Include="../App/Lobbies/LobbyVisits.cs" Link="AppModel/Lobbies/LobbyVisits.cs" />
+    <Compile Include="../App/Lobbies/LobbyVisits.Played.cs" Link="AppModel/Lobbies/LobbyVisits.Played.cs" />
+    <Compile Include="../App/MapMonitor/MapDiscovery.cs" Link="AppModel/MapMonitor/MapDiscovery.cs" />
+    <Compile Include="../App/MapMonitor/ManualScanPolicy.cs" Link="AppModel/MapMonitor/ManualScanPolicy.cs" />
+    <Compile Include="../App/MapMonitor/MapHistoryView.cs" Link="AppModel/MapMonitor/MapHistoryView.cs" />
+    <Compile Include="../App/MapMonitor/MapHistoryFilter.cs" Link="AppModel/MapMonitor/MapHistoryFilter.cs" />
+    <Compile Include="../App/MapMonitor/MapRow.cs" Link="AppModel/MapMonitor/MapRow.cs" />
+    <Compile Include="../App/MapMonitor/MapFileObservation.cs" Link="AppModel/MapMonitor/MapFileObservation.cs" />
+    <Compile Include="../App/MapMonitor/MapVerificationReason.cs" Link="AppModel/MapMonitor/MapVerificationReason.cs" />
+    <Compile Include="../App/Lobbies/ListingDisplayRow.cs" Link="AppModel/Lobbies/ListingDisplayRow.cs" />
+    <None Update="Fixtures/*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

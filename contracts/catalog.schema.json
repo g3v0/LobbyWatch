@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LobbyWatch catalog v1",
+  "type": "object",
+  "required": ["schema_version", "entries"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "entries": {"type": "array", "maxItems": 10000, "items": {"type":"object", "required":["sha256","name","version","source","classification"], "properties": {
+      "sha256":{"type":"string","pattern":"^[a-fA-F0-9]{64}$"},
+      "name":{"type":"string","minLength":1,"maxLength":512},
+      "family":{"type":"string","maxLength":128},
+      "version":{"type":"string"},
+      "source":{"type":"string","maxLength":2048},
+      "classification":{"enum":["trusted_release","personal_trust","known_cheat"]},
+      "notes":{"type":"string","maxLength":8192}
+    }}}
+  }
+}

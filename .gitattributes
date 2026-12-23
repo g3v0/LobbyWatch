@@ -1,0 +1,3 @@
+# Store files byte-for-byte. Packaging and fixtures hash file contents,
+# so line endings must never be rewritten on checkout.
+* -text

@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Restore CSharpier
+        run: dotnet tool restore
+
+      - name: Check C# formatting
+        run: dotnet csharpier check monitor library
+
+      - name: Build
+        run: dotnet build LobbyWatch.slnx -c Release
+
+      - name: Fetch pinned dependencies
+        run: python tools/fetch_dependencies.py
+
+      - name: Offline test suites
+        run: python tools/run_offline_tests.py monitor/Tests/bin/Release/net10.0-windows "${{ runner.temp }}/offline-tests"
+
+      - name: Tool tests
+        run: python -m unittest discover -s tools -p "test_*.py" -v
+
+      - name: Documentation links
+        run: python tools/check_docs.py
+
+      - name: Upload test logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: offline-test-logs
+          path: ${{ runner.temp }}/offline-tests
+          if-no-files-found: ignore

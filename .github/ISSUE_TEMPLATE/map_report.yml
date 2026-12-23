@@ -1,0 +1,79 @@
+name: Map report
+description: Report a map that looks like a cheat map, or a map LobbyWatch flags wrongly.
+labels: ["map report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Leave out the map file and any link to download it.** A filename and both hashes let us identify the copy.
+        Copy the hashes from LobbyWatch or replace the example path in PowerShell.
+
+        ```powershell
+        $map = 'C:\Maps\Example.w3x'
+        Get-FileHash -Algorithm SHA1 -LiteralPath $map
+        Get-FileHash -Algorithm SHA256 -LiteralPath $map
+        ```
+
+        Paste only the hashes. Remove BattleTags, personal folder paths and sync codes from evidence.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What are you reporting?
+      options:
+        - A map I believe is a cheat map that LobbyWatch does not flag
+        - A map LobbyWatch flags that I believe is not a cheat map
+        - A new official release LobbyWatch does not recognise
+        - Something else about a map
+    validations:
+      required: true
+  - type: input
+    id: file-name
+    attributes:
+      label: File name
+      placeholder: Legion_TD_11.4c_Team_OZE.w3x
+    validations:
+      required: true
+  - type: input
+    id: sha1
+    attributes:
+      label: SHA-1
+      description: 40 hexadecimal characters.
+    validations:
+      required: true
+  - type: input
+    id: sha256
+    attributes:
+      label: SHA-256
+      description: 64 hexadecimal characters.
+    validations:
+      required: true
+  - type: textarea
+    id: hosted
+    attributes:
+      label: Where the map was hosted
+      description: Where you got it, for example a custom-game lobby (lobby name and roughly when), a website or a publisher page. Leave out the host's and other players' BattleTags.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: LobbyWatch version
+      placeholder: v1.0.0
+  - type: textarea
+    id: shown
+    attributes:
+      label: What LobbyWatch showed
+      description: The verdict and the evidence text, copied as text.
+      render: text
+  - type: textarea
+    id: why
+    attributes:
+      label: Why you think so
+      description: What happened in the game, or why you believe the file is or is not genuine.
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before submitting
+      options:
+        - label: I have not attached the map or linked to a download of it.
+          required: true

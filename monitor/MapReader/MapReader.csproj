@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>LobbyWatch.MapReader</AssemblyName>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../library/Wc3.Mpq/Wc3.Mpq.csproj" />
+    <Compile Include="../Core/MapFiles/MapReaderProtocol.cs" Link="MapReaderProtocol.cs" />
+  </ItemGroup>
+</Project>

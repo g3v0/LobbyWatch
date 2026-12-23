@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LobbyWatch reviewed release definitions",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "revision", "entries"],
+  "if": {"properties": {"schema_version": {"enum": [2, 3, 4]}}},
+  "then": {"required": ["series"]},
+  "else": {"not": {"required": ["series"]}},
+  "allOf": [{
+    "if": {"properties": {"schema_version": {"enum": [3, 4]}}},
+    "then": {"properties": {
+      "series": {"items": {
+        "required": ["series_id", "sources"],
+        "not": {"anyOf": [{"required": ["homepage"]}, {"required": ["release_page"]}, {"required": ["discord"]}]},
+        "if": {"properties": {"update_mode": {"const": "review_only"}}},
+        "then": {"properties": {"sources": {"maxItems": 0}}},
+        "else": {"properties": {"sources": {
+          "contains": {"properties": {"role": {"const": "primary"}}}, "minContains": 1, "maxContains": 1
+        }}}
+      }},
+      "entries": {"items": {"required": ["series_id"]}}
+    }},
+    "else": {"properties": {
+      "series": {"items": {"not": {"anyOf": [{"required": ["sources"]}, {"required": ["series_id"]}]}}},
+      "entries": {"items": {"not": {"anyOf": [{"required": ["series_id"]}, {"required": ["edition"]},
+        {"required": ["tileset"]}, {"required": ["released_on"]}]}}}
+    }}
+  }, {
+    "if": {"properties": {"schema_version": {"const": 4}}},
+    "then": {"properties": {"entries": {"items": {
+      "if": {"properties": {"sha1": {"const": ""}}},
+      "then": {"properties": {"classification": {"const": "known_cheat"}}, "not": {"required": ["download_url"]}}
+    }}}},
+    "else": {"properties": {"entries": {"items": {"properties": {"sha1": {"minLength": 40}}}}}}
+  }],
+  "$defs": {
+    "seriesId": {"type": "string", "maxLength": 80, "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"}
+  },
+  "properties": {
+    "schema_version": {"enum": [1, 2, 3, 4]},
+    "revision": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+    "series": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 512,
+      "description": "One display record for each family. Only the root can change this metadata. It confers no publishing authority.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["family", "channel", "update_mode", "editions", "update_note", "coverage"],
+        "dependentRequired": {"client_check": ["client_note"], "client_note": ["client_check"]},
+        "properties": {
+          "series_id": {"$ref": "#/$defs/seriesId"},
+          "sources": {
+            "type": "array", "maxItems": 3, "uniqueItems": true,
+            "items": {
+              "type": "object", "additionalProperties": false,
+              "required": ["kind", "role", "url"],
+              "properties": {
+                "kind": {"enum": ["project", "releases", "discord"]},
+                "role": {"enum": ["primary", "secondary", "contact"]},
+                "url": {"type": "string", "maxLength": 2048, "pattern": "^https://"}
+              }
+            }
+          },
+          "family": {"type": "string", "minLength": 1, "maxLength": 128},
+          "publisher": {"type": "string", "minLength": 1, "maxLength": 128},
+          "channel": {"type": "string", "minLength": 1, "maxLength": 32},
+          "update_mode": {"enum": ["automatic", "manual", "review_only"]},
+          "homepage": {"type": "string", "maxLength": 2048, "pattern": "^https://"},
+          "release_page": {"type": "string", "maxLength": 2048, "pattern": "^https://"},
+          "discord": {"type": "string", "pattern": "^https://discord\\.gg/[A-Za-z0-9_-]{2,64}$"},
+          "editions": {"type": "array", "maxItems": 16, "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 64}},
+          "update_note": {"type": "string", "minLength": 1, "maxLength": 512},
+          "coverage": {"type": "string", "minLength": 1, "maxLength": 512},
+          "client_check": {"enum": ["github", "hive", "patch"]},
+          "client_note": {"type": "string", "minLength": 1, "maxLength": 512}
+        }
+      }
+    },
+    "entries": {
+      "type": "array",
+      "maxItems": 20000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["family", "publisher", "name", "version", "sha1", "sha256", "classification"],
+        "if": {"properties": {"classification": {"const": "trusted_release"}}},
+        "else": {"not": {"anyOf": [{"required": ["edition"]}, {"required": ["tileset"]}, {"required": ["released_on"]}]}},
+        "properties": {
+          "series_id": {"$ref": "#/$defs/seriesId"},
+          "edition": {"type": "string", "minLength": 1, "maxLength": 64},
+          "tileset": {"type": "string", "pattern": "^[A-Z][a-z]{1,31}$"},
+          "released_on": {"type": "string", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+          "family": {"type": "string", "minLength": 1, "maxLength": 128},
+          "publisher": {"type": "string", "minLength": 1, "maxLength": 128},
+          "name": {"type": "string", "minLength": 5, "maxLength": 255, "pattern": "^[^/\\\\:*?\"<>|]+\\.[wW]3[xXmM]$"},
+          "version": {"type": "string", "minLength": 1, "maxLength": 128},
+          "sha1": {"type": "string", "pattern": "^([a-f0-9]{40})?$"},
+          "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "classification": {"enum": ["trusted_release", "known_cheat", "unofficial_variant"]},
+          "source": {"type": "string", "maxLength": 2048, "pattern": "^($|https://)"},
+          "latest_checked_utc": {"type": "string", "format": "date-time", "pattern": "Z$", "description": "When the publisher source confirmed this was the latest release for its family."},
+          "download_url": {"type": "string", "minLength": 9, "maxLength": 2048, "pattern": "^https://"},
+          "notes": {"type": "string", "maxLength": 2048}
+        }
+      }
+    }
+  }
+}

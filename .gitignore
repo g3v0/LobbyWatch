@@ -1,0 +1,28 @@
+**/bin/
+**/obj/
+**/__pycache__/
+*.pyc
+.dependencies/
+artifacts/
+dist/
+/definitions/bundled.json.lock
+/definitions/bundled.json.*.tmp
+*.user
+.vs/
+
+# Local agent and tool configuration
+.claude/
+.codex/
+
+# Captures and traces can hold private messages and identifiers
+*.pcap*
+*.etl
+
+# Map and replay files: never commit real ones. Synthetic test fixtures live
+# under monitor/Tests/Fixtures and stay tracked.
+*.w3x
+*.w3m
+*.w3g
+!monitor/Tests/Fixtures/**/*.w3x
+!monitor/Tests/Fixtures/**/*.w3m
+!monitor/Tests/Fixtures/**/*.w3g

@@ -1,0 +1,78 @@
+name: Bug report
+description: Something in LobbyWatch does not work or looks wrong.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        GitHub issues are public. Remove BattleTags, sync codes and personal folders from text and screenshots.
+        Leave out maps, replays and profile files. Use **Map report** for a file verdict.
+        For security concerns, follow the [private reporting instructions](https://github.com/g3v0/LobbyWatch/blob/main/SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: LobbyWatch version
+      description: The release you downloaded, for example v1.0.0.
+    validations:
+      required: true
+  - type: input
+    id: game-build
+    attributes:
+      label: Warcraft III build
+      description: Lobby following supports one exact build. The Battle.net launcher shows it under the game's settings.
+      placeholder: 3.0.1.24371
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 24H2
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Map monitor / current lobby
+        - Map check or scan result
+        - Local maps
+        - Players
+        - Matches / replay import
+        - Companion or badge
+        - Settings
+        - Installation or startup
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw. Screenshots help, with other players' names removed.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the custom game list
+        2. Highlight a lobby
+        3. ...
+  - type: textarea
+    id: details
+    attributes:
+      label: Error text or other details
+      description: Any error message, the text of the evidence panel, or anything else that helps. Paste text rather than attaching state files.
+      render: text
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before submitting
+      options:
+        - label: I have not attached a map file, and I removed other players' BattleTags.
+          required: true

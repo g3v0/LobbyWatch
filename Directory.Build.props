@@ -1,0 +1,17 @@
+<Project>
+  <PropertyGroup>
+    <!-- Offline publishing compiles in the package scratch directory and reads
+         the NuGet assets already restored for each source project. -->
+    <MSBuildProjectExtensionsPath Condition="'$(LobbyWatchUseRestoredAssets)' == 'true'">$(MSBuildProjectDirectory)\obj\</MSBuildProjectExtensionsPath>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Version>1.13.0</Version>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Deterministic>true</Deterministic>
+    <LangVersion>latest</LangVersion>
+    <LobbyWatchDistribution Condition="'$(LobbyWatchDistribution)' == ''">false</LobbyWatchDistribution>
+    <DefineConstants Condition="'$(LobbyWatchDistribution)' == 'true'">$(DefineConstants);LOBBYWATCH_DISTRIBUTION</DefineConstants>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+</Project>

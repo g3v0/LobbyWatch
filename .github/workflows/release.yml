@@ -1,0 +1,110 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    outputs:
+      artifact: windows-${{ github.sha }}-${{ github.run_attempt }}
+      zip: ${{ steps.files.outputs.zip }}
+      manifest: ${{ steps.files.outputs.manifest }}
+      notes: ${{ steps.files.outputs.notes }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      PACKAGE: LobbyWatch-${{ github.ref_name }}
+      LobbyWatchDistribution: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Check release tag against the packaged version
+        run: |
+          $version = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
+          if ($env:GITHUB_REF_NAME -cne "v$version") { throw "The tag must match v$version" }
+      - name: Build
+        run: dotnet build LobbyWatch.slnx -c Release
+
+      - name: Fetch pinned dependencies
+        run: python tools/fetch_dependencies.py
+
+      - name: Offline test suites
+        run: python tools/run_offline_tests.py monitor/Tests/bin/Release/net10.0-windows "${{ runner.temp }}/offline-tests"
+
+      - name: Build package
+        # Writes dist/<name>/ with package-manifest.json (SHA-256 of every file)
+        # and dist/<name>-win-x64.zip beside it.
+        run: python tools/build_package.py --output "dist/$env:PACKAGE"
+
+      - name: Prepare release files
+        id: files
+        run: |
+          New-Item -ItemType Directory release
+          Copy-Item "dist/$env:PACKAGE-win-x64.zip" "release/$env:PACKAGE-win-x64.zip"
+          Copy-Item "dist/$env:PACKAGE/package-manifest.json" "release/$env:PACKAGE-package-manifest.json"
+          Copy-Item docs/RELEASE_NOTES.md release/RELEASE_NOTES.md
+          "zip=$((Get-FileHash -Algorithm SHA256 -LiteralPath "release/$env:PACKAGE-win-x64.zip").Hash)" >> $env:GITHUB_OUTPUT
+          "manifest=$((Get-FileHash -Algorithm SHA256 -LiteralPath "release/$env:PACKAGE-package-manifest.json").Hash)" >> $env:GITHUB_OUTPUT
+          "notes=$((Get-FileHash -Algorithm SHA256 -LiteralPath release/RELEASE_NOTES.md).Hash)" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-${{ github.sha }}-${{ github.run_attempt }}
+          path: release/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  draft:
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Verify build outputs and create draft
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PACKAGE: LobbyWatch-${{ github.ref_name }}
+          ARTIFACT: ${{ needs.package.outputs.artifact }}
+          ZIP_HASH: ${{ needs.package.outputs.zip }}
+          MANIFEST_HASH: ${{ needs.package.outputs.manifest }}
+          NOTES_HASH: ${{ needs.package.outputs.notes }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$') { throw 'Invalid release tag' }
+          $commit = gh api "repos/$env:GITHUB_REPOSITORY/commits/$tag" --jq .sha
+          if ($LASTEXITCODE -ne 0 -or $commit -cne $env:GITHUB_SHA) { throw 'Release tag moved' }
+          gh run download $env:GITHUB_RUN_ID --name $env:ARTIFACT --dir release
+          if ($LASTEXITCODE -ne 0) { throw 'Artifact download failed' }
+          $zip = "release/$env:PACKAGE-win-x64.zip"
+          $manifest = "release/$env:PACKAGE-package-manifest.json"
+          $notes = 'release/RELEASE_NOTES.md'
+          foreach ($pair in @(@($zip, $env:ZIP_HASH), @($manifest, $env:MANIFEST_HASH), @($notes, $env:NOTES_HASH))) {
+            if ((Get-FileHash -Algorithm SHA256 -LiteralPath $pair[0]).Hash -cne $pair[1]) { throw 'Release artifact mismatch' }
+          }
+          "$($env:ZIP_HASH.ToLowerInvariant())  $env:PACKAGE-win-x64.zip" | Set-Content -NoNewline -Encoding utf8NoBOM "$zip.sha256"
+          $extra = @()
+          if ($tag -match '-') { $extra += '--prerelease' }
+          gh release create $tag --draft --verify-tag --title "LobbyWatch $tag" --notes-file $notes @extra $zip "$zip.sha256" $manifest

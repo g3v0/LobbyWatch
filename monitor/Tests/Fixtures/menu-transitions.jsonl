@@ -1,0 +1,140 @@
+{"from_game": false, "message": {"message": "ScreenTransitionInfo", "payload": {"screen": "VERSUS"}}}
+{"from_game": false, "message": {"message": "ScreenTransitionInfo", "payload": {"screen": "MULTIPLAYER_CUSTOM_GAMES_SETUP"}}}
+{"from_game": true, "message": {"messageType": "GameList", "payload": {}}}
+{"from_game": false, "message": {"message": "ScreenTransitionInfo", "payload": {"screen": "CREATE_GAME_LOBBY"}}}
+{"from_game": true, "message": {"messageType": "SetGlueScreen", "payload": {"screen": "GAME_LOBBY"}}}
+{"from_game": true, "message": {"messageType": "GameLobbySetup", "payload": {"isHost": false, "mapData": {"mapName": "Fixture map", "mapPath": "Maps\\Test\\Fixture.w3x"}, "teamData": {"filledPlayableSlots": 0, "playableSlots": 1}}}}
+{"from_game": true, "message": {"messageType": "GameLobbySetup", "payload": {"isHost": true, "mapData": {"mapName": "Fixture map", "mapPath": "Maps\\Test\\Fixture.w3x"}, "teamData": {"filledPlayableSlots": 0, "playableSlots": 2}}}}
+{"from_game": true, "message": {"messageType": "GameLobbySetup", "payload": {"isHost": true, "mapData": {"mapName": "Fixture map", "mapPath": "Maps\\Test\\Fixture.w3x"}, "teamData": {"filledPlayableSlots": 1, "playableSlots": 2}}}}
+{"from_game": false, "message": {"message": "ScreenTransitionInfo", "payload": {"screen": "CUSTOM_GAME_LOBBY"}}}
+{"from_game": true, "message": {"messageType": "GameLobbySetup", "payload": {"isHost": true, "mapData": {"mapName": "Fixture map", "mapPath": "Maps\\Test\\Fixture.w3x"}, "teamData": {"filledPlayableSlots": 1, "playableSlots": 2}}}}
+{"from_game": true, "message": {"messageType": "LobbyCountdown", "payload": {"details": {"countdownActive": true, "countdownLocked": false}}}}
+{"from_game": true, "message": {"messageType": "LobbyCountdown", "payload": {"details": {"countdownActive": true, "countdownLocked": true}}}}
+{"from_game": true, "message": {"messageType": "LobbyCountdown", "payload": {"details": {"countdownActive": false, "countdownLocked": false}}}}
+{"from_game": true, "message": {"messageType": "SetGlueScreen", "payload": {"screen": "LOADING_SCREEN"}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.0}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.009999999776482582}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.03400000184774399}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.0806560069322586}}}}
+{"from_game": false, "message": {"message": "ScreenTransitionInfo", "payload": {"screen": "NO_OVERLAY"}}}
+{"from_game": false, "message": {"message": "ScreenTransitionInfo", "payload": {"screen": "null"}}}
+{"from_game": false, "message": {"message": "ScreenTransitionInfo", "payload": {"screen": "LOADING_SCREEN"}}}
+{"from_game": false, "message": {"message": "ScreenTransitionInfo", "payload": {"screen": "null"}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.1369120180606842}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.15924198925495148}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.18851812183856964}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.25181829929351807}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.25}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.26999998092651367}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.2749999761581421}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.2849999666213989}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.2999999523162842}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.30000001192092896}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.32499998807907104}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.3499999940395355}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.36500000953674316}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.40000051259994507}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.4000000059604645}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.4300000071525574}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.45497220754623413}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.5010547041893005}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.5303227305412292}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.699999988079071}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.75}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.7510000467300415}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.7575003504753113}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.7715010046958923}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.80000239610672}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.800000011920929}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.899999737739563}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.9449998140335083}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 1.0}}}}
+{"from_game": true, "message": {"messageType": "SetGlueScreen", "payload": {"screen": "DISABLED_SCREEN"}}}
+{"from_game": false, "message": {"message": "ScreenTransitionInfo", "payload": {"screen": "DISABLED_SCREEN"}}}
+{"from_game": true, "message": {"messageType": "SetGlueScreen", "payload": {"screen": "DISABLED_SCREEN"}}}
+{"from_game": true, "message": {"messageType": "MultiplayerGameCreateResult", "payload": {"details": {"success": false}}}}
+{"from_game": true, "message": {"messageType": "ExitedGame", "payload": {"": ""}}}
+{"from_game": true, "message": {"messageType": "UpdateScoreInfo", "payload": {}}}
+{"from_game": true, "message": {"messageType": "SetGlueScreen", "payload": {"screen": "SCORE_SCREEN"}}}
+{"from_game": true, "message": {"messageType": "MultiplayerGameLeave", "payload": {}}}
+{"from_game": false, "message": {"message": "ScreenTransitionInfo", "payload": {"screen": "SCORE_SCREEN"}}}
+{"from_game": true, "message": {"messageType": "UpdateScoreInfo", "payload": {}}}
+{"from_game": false, "message": {"message": "ScreenTransitionInfo", "payload": {"screen": "MULTIPLAYER_CUSTOM_GAMES_SETUP"}}}
+{"from_game": true, "message": {"messageType": "GameList", "payload": {}}}
+{"from_game": false, "message": {"message": "ScreenTransitionInfo", "payload": {"screen": "VERSUS"}}}
+{"from_game": false, "message": {"message": "ScreenTransitionInfo", "payload": {"screen": "MULTIPLAYER_CUSTOM_GAMES_SETUP"}}}
+{"from_game": true, "message": {"messageType": "GameList", "payload": {}}}
+{"from_game": false, "message": {"message": "ScreenTransitionInfo", "payload": {"screen": "CREATE_GAME_LOBBY"}}}
+{"from_game": true, "message": {"messageType": "GameList", "payload": {}}}
+{"from_game": true, "message": {"messageType": "SetGlueScreen", "payload": {"screen": "GAME_LOBBY"}}}
+{"from_game": true, "message": {"messageType": "GameLobbySetup", "payload": {"isHost": false, "mapData": {"mapName": "Fixture map", "mapPath": "Maps\\Test\\Fixture.w3x"}, "teamData": {"filledPlayableSlots": 0, "playableSlots": 1}}}}
+{"from_game": true, "message": {"messageType": "GameLobbySetup", "payload": {"isHost": true, "mapData": {"mapName": "Fixture map", "mapPath": "Maps\\Test\\Fixture.w3x"}, "teamData": {"filledPlayableSlots": 0, "playableSlots": 2}}}}
+{"from_game": true, "message": {"messageType": "GameLobbySetup", "payload": {"isHost": true, "mapData": {"mapName": "Fixture map", "mapPath": "Maps\\Test\\Fixture.w3x"}, "teamData": {"filledPlayableSlots": 1, "playableSlots": 2}}}}
+{"from_game": false, "message": {"message": "ScreenTransitionInfo", "payload": {"screen": "CUSTOM_GAME_LOBBY"}}}
+{"from_game": true, "message": {"messageType": "GameLobbySetup", "payload": {"isHost": true, "mapData": {"mapName": "Fixture map", "mapPath": "Maps\\Test\\Fixture.w3x"}, "teamData": {"filledPlayableSlots": 1, "playableSlots": 2}}}}
+{"from_game": true, "message": {"messageType": "GameLobbySetup", "payload": {"isHost": true, "mapData": {"mapName": "Fixture map", "mapPath": "Maps\\Test\\Fixture.w3x"}, "teamData": {"filledPlayableSlots": 2, "playableSlots": 2}}}}
+{"from_game": true, "message": {"messageType": "LobbyCountdown", "payload": {"details": {"countdownActive": true, "countdownLocked": false}}}}
+{"from_game": true, "message": {"messageType": "LobbyCountdown", "payload": {"details": {"countdownActive": true, "countdownLocked": true}}}}
+{"from_game": true, "message": {"messageType": "LobbyCountdown", "payload": {"details": {"countdownActive": false, "countdownLocked": false}}}}
+{"from_game": true, "message": {"messageType": "SetGlueScreen", "payload": {"screen": "LOADING_SCREEN"}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.0}}}}
+{"from_game": false, "message": {"message": "ScreenTransitionInfo", "payload": {"screen": "NO_OVERLAY"}}}
+{"from_game": false, "message": {"message": "ScreenTransitionInfo", "payload": {"screen": "null"}}}
+{"from_game": false, "message": {"message": "ScreenTransitionInfo", "payload": {"screen": "LOADING_SCREEN"}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.009999999776482582}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.03400000184774399}}}}
+{"from_game": false, "message": {"message": "ScreenTransitionInfo", "payload": {"screen": "null"}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.043750859797000885}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.11521601676940918}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.1369120180606842}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.1442439705133438}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.16746090352535248}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.21143509447574615}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.25181829929351807}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.25}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.25999999046325684}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.26999998092651367}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.2749999761581421}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.2799999713897705}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.2849999666213989}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.2999999523162842}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.30000001192092896}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.32499998807907104}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.3499999940395355}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.36500000953674316}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.40000051259994507}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.4000000059604645}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.4300000071525574}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.43872183561325073}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.46686166524887085}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.507541835308075}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.5303227305412292}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.5432319045066833}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.699999988079071}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.75}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.7545002102851868}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.7625005841255188}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.80000239610672}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.80000239610672}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.80000239610672}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.80000239610672}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.800000011920929}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.8999993801116943}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 0.9449998140335083}}}}
+{"from_game": true, "message": {"messageType": "LoadProgressUpdate", "payload": {"details": {"fillPercentage": 1.0}}}}
+{"from_game": true, "message": {"messageType": "SetGlueScreen", "payload": {"screen": "DISABLED_SCREEN"}}}
+{"from_game": false, "message": {"message": "ScreenTransitionInfo", "payload": {"screen": "DISABLED_SCREEN"}}}
+{"from_game": true, "message": {"messageType": "SetGlueScreen", "payload": {"screen": "DISABLED_SCREEN"}}}
+{"from_game": true, "message": {"messageType": "ExitedGame", "payload": {"": ""}}}
+{"from_game": true, "message": {"messageType": "UpdateScoreInfo", "payload": {}}}
+{"from_game": true, "message": {"messageType": "SetGlueScreen", "payload": {"screen": "SCORE_SCREEN"}}}
+{"from_game": true, "message": {"messageType": "MultiplayerGameLeave", "payload": {}}}
+{"from_game": false, "message": {"message": "ScreenTransitionInfo", "payload": {"screen": "SCORE_SCREEN"}}}
+{"from_game": true, "message": {"messageType": "UpdateScoreInfo", "payload": {}}}
+{"from_game": false, "message": {"message": "ScreenTransitionInfo", "payload": {"screen": "MULTIPLAYER_CUSTOM_GAMES_SETUP"}}}
+{"from_game": true, "message": {"messageType": "GameList", "payload": {}}}
+{"from_game": true, "message": {"messageType": "MultiplayerGameCreateResult", "payload": {"details": {"success": false}}}}
+{"from_game": true, "message": {"messageType": "GameList", "payload": {}}}
+{"from_game": false, "message": {"message": "ScreenTransitionInfo", "payload": {"screen": "VERSUS"}}}
+{"from_game": false, "message": {"message": "ScreenTransitionInfo", "payload": {"screen": "MULTIPLAYER_CUSTOM_GAMES_SETUP"}}}
+{"from_game": true, "message": {"messageType": "GameList", "payload": {}}}

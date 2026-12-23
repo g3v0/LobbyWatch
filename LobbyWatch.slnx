@@ -1,0 +1,14 @@
+<Solution>
+  <Project Path="monitor/App/LobbyWatch.csproj" />
+  <Project Path="monitor/Core/Core.csproj" />
+  <Project Path="monitor/Tests/Tests.csproj" />
+  <Folder Name="/Libraries/">
+    <Project Path="library/Wc3.Mpq/Wc3.Mpq.csproj" />
+    <Project Path="library/Wc3.SimpleApi/Wc3.SimpleApi.csproj" />
+  </Folder>
+  <Folder Name="/Tools/">
+    <Project Path="monitor/HandleProbe/HandleProbe.csproj" />
+    <Project Path="monitor/MapReader/MapReader.csproj" />
+    <Project Path="monitor/Cli/LobbyWatch.Cli.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <EmbeddedResource Include="../../definitions/public-key.der" LogicalName="LobbyWatch.Definitions.public-key.der" />
+    <EmbeddedResource Include="../../definitions/bundled.json" LogicalName="LobbyWatch.Definitions.bundled.json" />
+    <ProjectReference Include="../../library/Wc3.Mpq/Wc3.Mpq.csproj" />
+    <ProjectReference Include="../../library/Wc3.SimpleApi/Wc3.SimpleApi.csproj" />
+  </ItemGroup>
+  <!-- Development and fixture builds use the installed runtime. Packages publish
+       just the native worker separately, with no runtime or app dependencies. -->
+  <PropertyGroup>
+    <ReaderOutput>../MapReader/bin/$(Configuration)/net10.0/win-x64</ReaderOutput>
+  </PropertyGroup>
+  <!-- The SDK can remove SelfContained when building a referenced library.
+       Use the same explicit packaging choice during restore and compilation. -->
+  <ItemGroup Condition="'$(PublishMapReaderSeparately)' != 'true'">
+    <ProjectReference Include="../MapReader/MapReader.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <Content Include="$(ReaderOutput)/LobbyWatch.MapReader.exe;$(ReaderOutput)/LobbyWatch.MapReader.dll;$(ReaderOutput)/LobbyWatch.MapReader.deps.json;$(ReaderOutput)/LobbyWatch.MapReader.runtimeconfig.json"
+             Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+</Project>

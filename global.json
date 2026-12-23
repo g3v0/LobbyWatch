@@ -1,0 +1,8 @@
+{
+  "sdk": {
+    "version": "10.0.115",
+    "rollForward": "disable",
+    "allowPrerelease": false,
+    "paths": [".dependencies/dotnet-sdk-10.0.115-win-x64", "$host$"]
+  }
+}

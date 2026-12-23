@@ -1,0 +1,12 @@
+# Keep project, build and resource files out of C# formatting.
+*.csproj
+*.props
+*.targets
+*.slnx
+*.xml
+*.config
+*.resx
+*.xaml
+*.svg
+*.manifest
+*.pubxml

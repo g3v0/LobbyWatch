@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <PlatformTarget>x64</PlatformTarget>
+    <Deterministic>true</Deterministic>
+    <AssemblyName>Wc3.SimpleApi</AssemblyName>
+    <RootNamespace>Wc3.SimpleApi</RootNamespace>
+    <PackageId>Wc3.SimpleApi</PackageId>
+    <Title>WC3 Simple API for .NET</Title>
+    <Version>0.5.0-rc.1</Version>
+    <PackageTags>warcraft;websocket;windows;read-only</PackageTags>
+    <Authors>LobbyWatch contributors</Authors>
+    <Description>Read-only Warcraft III local WebSocket observation and experimental advertised map identities.</Description>
+    <PackageReadmeFile Condition="Exists('README.md')">README.md</PackageReadmeFile>
+    <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" Condition="Exists('README.md')" />
+    <None Include="LICENSE.txt;THIRD_PARTY_NOTICES.txt" Pack="true" PackagePath="/" />
+    <InternalsVisibleTo Include="Tests" />
+  </ItemGroup>
+</Project>
