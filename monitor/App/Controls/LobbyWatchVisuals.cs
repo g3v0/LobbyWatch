@@ -344,8 +344,9 @@ internal sealed class WardButton : Button
         g.Clear(Parent?.BackColor ?? AppTheme.Canvas);
         bool contrast = SystemInformation.HighContrast;
         bool highlight = Selected || hover && Enabled;
-        Color hoverFill =
-            !FlatAppearance.MouseOverBackColor.IsEmpty ? FlatAppearance.MouseOverBackColor : AppTheme.RailHover;
+        Color hoverFill = !FlatAppearance.MouseOverBackColor.IsEmpty
+            ? FlatAppearance.MouseOverBackColor
+            : AppTheme.RailHover;
         Color disabledBg =
             Navigation ? AppTheme.Rail
             : BackColor == AppTheme.Accent ? Color.FromArgb(30, 52, 78)

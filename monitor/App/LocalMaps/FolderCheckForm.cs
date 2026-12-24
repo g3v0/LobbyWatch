@@ -156,7 +156,13 @@ internal sealed class FolderCheckForm : WorkspaceForm
         layout.Controls.Add(bar, 0, 5);
         layout.Controls.Add(results, 0, 6);
         layout.Controls.Add(divider, 0, 7);
-        var footer = CommandRow(new Panel { Size = Size.Empty, Margin = Padding.Empty }, start, cancel, inspect, cleanup);
+        var footer = CommandRow(
+            new Panel { Size = Size.Empty, Margin = Padding.Empty },
+            start,
+            cancel,
+            inspect,
+            cleanup
+        );
         footer.Name = "FolderCheckFooter";
         layout.Controls.Add(footer, 0, 8);
         BuildResults();

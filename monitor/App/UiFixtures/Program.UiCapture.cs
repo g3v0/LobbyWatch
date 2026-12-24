@@ -287,9 +287,9 @@ internal static partial class Program
         static void CheckFolderAction(Control page, string name)
         {
             var action = (WardButton)page.Controls.Find(name, true).Single();
-            var preceding = page.Controls.Find(
-                name == "FolderCheckCancel" ? "FolderCheckProgress" : "FolderCheckStatus", true
-            ).Single();
+            var preceding = page
+                .Controls.Find(name == "FolderCheckCancel" ? "FolderCheckProgress" : "FolderCheckStatus", true)
+                .Single();
             var bounds = action.RectangleToScreen(action.ClientRectangle);
             int gap = bounds.Top - preceding.RectangleToScreen(preceding.ClientRectangle).Bottom;
             if (

@@ -66,6 +66,7 @@ internal sealed partial class MainForm
     readonly Label quickEmpty = AppTheme.Label(NoRecordedPlayers, AppTheme.Strong, AppTheme.Ink);
     WardButton quickEmptyAction = null!;
     bool? quickEmptyActionPaused;
+
     readonly record struct QuickRevisionKey(
         bool Simple,
         bool CurrentOnly,

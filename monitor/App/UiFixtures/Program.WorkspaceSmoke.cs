@@ -1651,7 +1651,8 @@ internal static partial class Program
                 .Rows.Cast<DataGridViewRow>()
                 .Single(r => Equals(r.Cells["Label"].Value, "Legion TD"))
                 .Cells[0];
-            var legionVersions = catalogMaps.Rows.Cast<DataGridViewRow>()
+            var legionVersions = catalogMaps
+                .Rows.Cast<DataGridViewRow>()
                 .Select(r => r.Cells["Version"].Value?.ToString())
                 .ToArray();
             int stable = Array.IndexOf(legionVersions, "11.5");

@@ -132,6 +132,7 @@ internal sealed partial class MainForm
     ListingActivity? renderedActivity;
     PlayerOwner renderedHostOwner;
     PlayerOwner HostOwner => PlayerOwner.Resolve(menuObserver.Players.Players, matchHistory?.Preferences.OwnBattleTag);
+
     readonly record struct LobbyCardKey(
         LobbyVisit Visit,
         VisitState State,
@@ -409,8 +410,7 @@ internal sealed partial class MainForm
         string empty;
         if (!local)
             empty =
-                total > 0
-                    ? "No matching lobbies.\n\nTry another search, or press Escape to clear it."
+                total > 0 ? "No matching lobbies.\n\nTry another search, or press Escape to clear it."
                 : !settings.MonitoringEnabled
                     ? "Monitoring is paused.\n\nChoose Resume monitoring to follow Warcraft III lobbies, or open Check folder to verify downloaded maps."
                 : HistoryFilter != HistoryView.AllLobbies

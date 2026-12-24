@@ -114,6 +114,7 @@ internal class WardText : Label
                 return (font.Height, null);
             return fonts[font] = (font.Height, []);
         }
+
         internal void Clear() => fonts.Clear();
     }
 
