@@ -6,9 +6,9 @@ LobbyWatch is a Windows companion for **Warcraft III custom games**. It helps yo
 
 LobbyWatch runs on **Windows 10/11 (x64)**. Live monitoring supports **Warcraft III: Reforged 3.0.1.24371**.
 
-1. Under **Assets** on the [latest release](https://github.com/g3v0/LobbyWatch/releases/latest), download the file ending in `-win-x64.zip`. You can [verify its SHA-256 checksum](docs/RELEASE_NOTES.md#install) before extracting it.
+1. **[Download LobbyWatch 1.13.8 for Windows x64 (ZIP)](https://github.com/g3v0/LobbyWatch/releases/download/v1.13.8/LobbyWatch-v1.13.8-win-x64.zip)**. You can [verify the download](docs/USER_GUIDE.md#install-and-verify-the-download) before extracting it.
 2. Extract the ZIP to a new folder and run **LobbyWatch.exe**. Keep the `runtime` folder beside it. The ZIP includes .NET. Windows SmartScreen may show a warning because the executable is unsigned.
-3. Follow the [three setup screens](docs/USER_GUIDE.md#getting-started).
+3. Follow the [three setup screens](docs/USER_GUIDE.md#first-launch).
    - Keep **Monitor Warcraft III** enabled for live lobbies or turn it off for folder checks only.
    - Confirm your map download folder, usually `Documents\Warcraft III\Maps\Download`.
    - Choose your overlay, HUD, and post-game review preferences.
@@ -80,6 +80,6 @@ LobbyWatch sends no usage telemetry. You can configure periodic update checks in
 
 Signed map definitions refresh automatically while monitoring. You decide when to install app updates.
 
-[Installation and checksums](docs/RELEASE_NOTES.md#install) · [Report a suspicious map or security issue](SECURITY.md) · [Build from source](CONTRIBUTING.md#build-and-test) · [Architecture](docs/ARCHITECTURE.md) · [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+[Installation and checksums](docs/USER_GUIDE.md#install-and-verify-the-download) · [Report a suspicious map or security issue](SECURITY.md) · [Build from source](CONTRIBUTING.md#build-and-test) · [Architecture](docs/ARCHITECTURE.md) · [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
 LobbyWatch is independent of Blizzard Entertainment. Warcraft III is a trademark of Blizzard Entertainment.

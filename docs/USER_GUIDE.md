@@ -21,7 +21,15 @@ Expand **Show…** beside a task to see the controls. The examples use sample fo
 
 ## Getting started
 
-On Windows x64, [extract the Windows ZIP](RELEASE_NOTES.md#install) and open `LobbyWatch.exe`. Keep the `runtime` folder next to it.
+### Install and verify the download
+
+1. On Windows 10 or 11 x64, [download LobbyWatch 1.13.8 (ZIP)](https://github.com/g3v0/LobbyWatch/releases/download/v1.13.8/LobbyWatch-v1.13.8-win-x64.zip). The ZIP includes .NET and this guide.
+2. To verify the ZIP, open the [SHA-256 checksum](https://github.com/g3v0/LobbyWatch/releases/download/v1.13.8/LobbyWatch-v1.13.8-win-x64.zip.sha256). In PowerShell, run `Get-FileHash .\LobbyWatch-v1.13.8-win-x64.zip -Algorithm SHA256` from the download folder. Compare the hash with the first value in the checksum file. Discard the ZIP if they differ.
+3. Choose **Extract All** in File Explorer. Use a new, writable folder and keep `runtime` beside `LobbyWatch.exe`. Open `LobbyWatch.exe`. Windows SmartScreen may warn you because the executable is unsigned.
+
+Already have LobbyWatch? See [upgrades and rollback](#app-and-definition-updates).
+
+### First launch
 
 1. Review [what LobbyWatch reads](WHAT_LOBBYWATCH_READS.md). Leave **Monitor Warcraft III** on for live lobbies, or turn it off for local file checks only.
 2. Confirm the folder where Warcraft downloads maps. The default is `Documents\Warcraft III\Maps\Download`. You can change it under **Settings → Maps**.
@@ -711,6 +719,8 @@ Choose a release channel and schedule at the top. **Check definitions** is in th
 **Remove unused versions…** checks old installations against their signed package records before removing them. Close Warcraft III first. Current, rollback and backup versions stay in place. Older folders without a receipt and folders with extra or modified files are skipped.
 
 **Roll back…** switches to the previous app on exit. If a trial version fails to show its main window, use the original shortcut again to return to the previous version. Rollback leaves settings and history in place. An older app may not understand newer history formats. Back up your data before an upgrade if you may need to go back.
+
+To upgrade manually, exit LobbyWatch from the tray menu, back up `%LOCALAPPDATA%\LobbyWatch` with the app closed and [extract the new ZIP](#install-and-verify-the-download) into a fresh folder.
 
 **Check definitions** refreshes only the signed map catalog. Enabled definitions update every 30 minutes by default while monitoring and take effect immediately. For a failed check, the last verified catalog stays active. If a new format requires a newer app, upgrade first. [Catalog updates](#catalog-updates) controls feed addresses and subscriptions. **Maps → Offer map updates on startup** concerns the Warcraft map files themselves.
 
