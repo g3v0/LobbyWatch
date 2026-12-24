@@ -124,6 +124,13 @@ PUBLIC_ROOT = ('decoder-host.txt', 'README.md', 'CHANGELOG.md', 'THIRD_PARTY_NOT
 PUBLIC_IMAGES = (
     'monitor.png', 'getting-started.png', 'matches.png', 'players.png', 'player-colors.png',
     'custom-games.png', 'joined-lobby.png',
+    'setup-welcome.png', 'setup-maps.png', 'setup-displays.png', 'settings-general-pending.png',
+    'settings-review-window.png', 'settings-maps.png', 'settings-map-updates.png', 'settings-in-game.png',
+    'settings-host-warnings.png', 'settings-displays.png', 'settings-labels-and-alerts.png',
+    'settings-reset.png', 'settings-updates.png', 'settings-monitoring.png', 'settings-monitoring-intervals.png',
+    'simple-folder-path.png', 'simple-history.png', 'cleanup-flagged.png', 'cleanup-rename.png',
+    'cleanup-missing.png', 'catalog-series.png', 'catalog-updates.png', 'matches-options.png',
+    'match-review.png', 'legion-recovery.png',
     'map-trusted-disk.svg', 'map-trusted-advertised.svg',
     'map-fake-disk.svg', 'map-fake-advertised.svg',
     'map-cheat-disk.svg', 'map-cheat-advertised.svg',

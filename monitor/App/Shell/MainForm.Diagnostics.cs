@@ -68,6 +68,14 @@ internal sealed partial class MainForm
     }
 
     internal LobbyCard DiagnosticLobbyCard(LobbyVisit visit) => lobbyCards[visit.Id];
+    internal IReadOnlyDictionary<string, LobbyCard> DiagnosticLobbyCards => lobbyCards;
+
+    internal void DiagnosticSeedVisits(IEnumerable<LobbyVisit> items)
+    {
+        foreach (var visit in items)
+            SaveVisit(visit);
+        RenderLobbyGrid();
+    }
 
     internal void DiagnosticQueueLobbyObservation(MenuActivityView observed, MenuActivityView current)
     {

@@ -261,6 +261,10 @@ internal sealed partial class MainForm
             {
                 if (closing.IsCancellationRequested || !settings.MonitoringEnabled)
                     return;
+                // Drop the list before doing any history or file work. A
+                // queued event must not clear a newer, already validated list.
+                if (view.Menu.Phase != MenuPhase.Browser)
+                    lobbyOverlay?.ClearIfRetired();
                 ScheduleScoreboardPoll();
                 ObserveLobby(view, now);
                 // Keep every visit in order. Only the current observer view can drive
@@ -377,7 +381,7 @@ internal sealed partial class MainForm
                     lobbyRows,
                     rows,
                     visit => visit.Id,
-                    focus.Length > 0 && quickEditing == null ? focus : null
+                    focus.Length > 0 && quickPlayers?.IsEditing != true ? focus : null
                 );
             }
             finally
@@ -433,7 +437,7 @@ internal sealed partial class MainForm
             && watcher == null
             && visits.All.Count == 0
             && maps.Count == 0;
-        gettingStarted.SetVisible(firstUse);
+        gettingStarted?.SetVisible(firstUse);
         historyList?.SetVisible(!firstUse);
         bool nothing = shown == 0;
         if (nothing != emptyShown)

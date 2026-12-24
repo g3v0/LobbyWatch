@@ -165,6 +165,32 @@ internal sealed partial class SettingsForm : Form
         Text = "Apply",
         Enabled = false,
     };
+    readonly WardButton save = new()
+    {
+        Name = "SaveSettings",
+        Text = "Save",
+        AutoSize = true,
+        MinimumSize = new(100, 38),
+        Margin = new(8, 0, 0, 0),
+    };
+    readonly WardButton cancel = new()
+    {
+        Name = "CancelSettings",
+        Text = "Cancel",
+        DialogResult = DialogResult.Cancel,
+        AutoSize = true,
+        MinimumSize = new(100, 38),
+        Margin = new(8, 0, 0, 0),
+    };
+    readonly WardButton reset = new()
+    {
+        Name = "ResetPage",
+        Text = "Reset page…",
+        AutoSize = true,
+        Margin = new(0, 0, 14, 0),
+        Anchor = AnchorStyles.Left,
+    };
+    CategoryPreviewStrip? categoryPreview;
     readonly LinkLabel changeStatus = new()
     {
         Name = "SettingsChangeStatus",
@@ -268,23 +294,6 @@ internal sealed partial class SettingsForm : Form
             Margin = Padding.Empty,
             Padding = Padding.Empty,
         };
-        var cancel = new WardButton
-        {
-            Name = "CancelSettings",
-            Text = "Cancel",
-            DialogResult = DialogResult.Cancel,
-            AutoSize = true,
-            MinimumSize = new(100, 38),
-            Margin = new(8, 0, 0, 0),
-        };
-        var save = new WardButton
-        {
-            Name = "SaveSettings",
-            Text = "Save",
-            AutoSize = true,
-            MinimumSize = new(100, 38),
-            Margin = new(8, 0, 0, 0),
-        };
         AppTheme.Button(cancel);
         AppTheme.Button(save, primary: true);
         apply.AutoSize = true;
@@ -309,14 +318,6 @@ internal sealed partial class SettingsForm : Form
         footer.ColumnStyles.Add(new(SizeType.AutoSize));
         footer.ColumnStyles.Add(new(SizeType.Percent, 100));
         footer.ColumnStyles.Add(new(SizeType.AutoSize));
-        var reset = new WardButton
-        {
-            Name = "ResetPage",
-            Text = "Reset page…",
-            AutoSize = true,
-            Margin = new(0, 0, 14, 0),
-            Anchor = AnchorStyles.Left,
-        };
         reset.Click += (_, _) => ConfirmReset();
         ControlHelp.Set(
             reset,
@@ -493,24 +494,50 @@ internal sealed partial class SettingsForm : Form
             content,
             "With the map card off, opening the HUD shows the desktop badge alongside it in every badge mode."
         );
-        AddText(content, "Advanced host warnings", true);
-        content.Controls.Add(hostWarnings);
+        var hostCard = new WardCard
+        {
+            Name = "HostWarningsCard",
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new(14, 10, 14, 12),
+            Margin = new(0, 12, 0, 4),
+        };
+        var hostContent = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            Dock = DockStyle.Fill,
+            BackColor = AppTheme.Surface,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+        };
+        hostContent.ControlAdded += (_, e) =>
+        {
+            if (e.Control is CheckBox check)
+                check.Margin = new(0, 5, 0, 5);
+        };
+        AddText(hostContent, "Advanced host warnings", true);
+        hostContent.Controls.Add(hostWarnings);
         ControlHelp.Set(
             hostWarnings,
             "Automatic host warnings (experimental)",
             $"A red person warns about past fake listings. Rehosts within {HostRecord.SessionMinutes} minutes count together. This setting leaves your notes, ratings, Avoid flags and the map verdict alone."
         );
         AddText(
-            content,
+            hostContent,
             "Once the host reaches the session minimum, either rule can trigger a red icon. Your notes, ratings and Avoid flags still show when warnings are off."
         );
-        content.Controls.Add(Field("Minimum sessions", hostMinimum));
-        content.Controls.Add(Field("Overall fake rate above (%)", hostPercent));
-        content.Controls.Add(Field($"Fake in last {HostRecord.RecentWindow} (at least)", hostRecent));
+        hostContent.Controls.Add(Field("Minimum sessions", hostMinimum));
+        hostContent.Controls.Add(Field("Overall fake rate above (%)", hostPercent));
+        hostContent.Controls.Add(Field($"Fake in last {HostRecord.RecentWindow} (at least)", hostRecent));
         AddText(
-            content,
+            hostContent,
             $"Rehosts within {HostRecord.SessionMinutes} minutes count together. One fake listing makes the session count as fake. Set the percentage to 100 to disable the overall rule or the recent count to 0 to disable the recent rule."
         );
+        hostCard.Controls.Add(hostContent);
+        content.Controls.Add(hostCard);
         hostWarnings.CheckedChanged += (_, _) => EnableHostThresholds();
         LoadHostWarnings(draft.Presentation.HostWarnings);
         return page;
@@ -678,6 +705,7 @@ internal sealed partial class SettingsForm : Form
             };
             var editor = new CategoryEditor(label, color, tray, sound) { ColorRgb = style.ColorRgb };
             categories[category] = editor;
+            label.TextChanged += (_, _) => categoryPreview?.RefreshPreview();
             PaintColor(editor);
             color.Click += (_, _) => ChooseColor(editor);
             ControlHelp.Set(
@@ -712,13 +740,54 @@ internal sealed partial class SettingsForm : Form
             table.Controls.Add(sound);
         }
         content.Controls.Add(table);
+        var previewCard = new WardCard
+        {
+            Name = "CategoryPreviewCard",
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new(12, 8, 12, 10),
+            Margin = new(0, 0, 0, 12),
+        };
+        var previewLayout = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            Dock = DockStyle.Fill,
+            BackColor = AppTheme.Surface,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+        };
+        previewLayout.Controls.Add(
+            new Label
+            {
+                Text = "Live badge preview",
+                Font = AppTheme.Small,
+                ForeColor = AppTheme.Muted,
+                AutoSize = true,
+                Margin = new(0, 0, 0, 6),
+                UseMnemonic = false,
+            }
+        );
+        var strip = new CategoryPreviewStrip(categories);
+        categoryPreview = strip;
+        previewLayout.Controls.Add(strip);
+        previewCard.Controls.Add(previewLayout);
+        content.Controls.Add(previewCard);
         var soundPreview = new WardButton { Text = "Preview alert sound", AutoSize = true };
         ControlHelp.Set(
             soundPreview,
             "Preview alert sound",
             "Play one Windows system sound. This does not enable future alerts. Wait at least five seconds between previews."
         );
-        var soundNote = new Label { AutoSize = true, MaximumSize = new(650, 0) };
+        var soundNote = new Label
+        {
+            AutoSize = true,
+            MaximumSize = new(650, 0),
+            ForeColor = AppTheme.Muted,
+            Margin = new(0, 4, 0, 6),
+        };
         soundPreview.Click += (_, _) =>
             soundNote.Text = StatusAlertSound.TryPlay(MapDisplayCategory.ReviewRequired, true)
                 ? "Played the Windows alert sound."
@@ -816,20 +885,31 @@ internal sealed partial class SettingsForm : Form
         if (EditedSettings == null || apply.Enabled)
         {
             var next = ReadEditedSettings();
+            // Applying a provider change can yield after the write. The user may
+            // keep editing while we wait, so only accept the submitted values.
+            var submitted = editors.ToDictionary(pair => pair.Key, pair => pair.Value.Read());
             saving = true;
+            save.Enabled = apply.Enabled = cancel.Enabled = reset.Enabled = false;
+            ShowChangeStatus("Saving…");
             try
             {
                 if (persist != null)
-                {
-                    Enabled = false;
                     await persist(next);
-                }
                 EditedSettings = next.DeepClone();
                 RefreshUpdates();
                 RefreshDefinitions();
                 foreach (var (category, editor) in categories)
+                {
+                    if (!Equals(editors[editor.Label].Read(), submitted[editor.Label]))
+                        continue;
                     editor.Label.Text = next.Presentation.Style(category).Label;
-                AcceptEditorValues();
+                    submitted[editor.Label] = editors[editor.Label].Read();
+                }
+                foreach (var (field, value) in submitted)
+                {
+                    editors[field].Saved = value;
+                    UpdateEditor(field);
+                }
             }
             catch (Exception error)
             {
@@ -839,14 +919,24 @@ internal sealed partial class SettingsForm : Form
             finally
             {
                 saving = false;
-                Enabled = true;
+                save.Enabled = cancel.Enabled = reset.Enabled = true;
+                apply.Enabled = editors.Values.Any(editor => editor.Changed);
             }
+            ShowPendingChanges("Changes saved");
+            if (apply.Enabled)
+                return;
         }
         if (close)
         {
             DialogResult = DialogResult.OK;
             Close();
         }
+    }
+
+    protected override void OnDpiChanged(DpiChangedEventArgs e)
+    {
+        WardText.ClearCache();
+        base.OnDpiChanged(e);
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
@@ -889,13 +979,117 @@ internal sealed partial class SettingsForm : Form
         UpdateEditor(editor.Color);
     }
 
-    static void PaintColor(CategoryEditor editor)
+    void PaintColor(CategoryEditor editor)
     {
         editor.Color.SwatchColor = StatusDisplayForm.ParseColor(editor.ColorRgb);
         editor.Color.Text = $"Edit {editor.ColorRgb}";
         editor.Color.AccessibleName = $"{editor.ColorName} ({editor.ColorRgb})";
         ControlHelp.SetDetail(editor.Color, "Current accent " + editor.ColorRgb);
         editor.Color.Invalidate();
+        categoryPreview?.RefreshPreview();
+    }
+
+    sealed class CategoryPreviewStrip(Dictionary<MapDisplayCategory, CategoryEditor> editors) : Control
+    {
+        const int Gap = 8;
+
+        public CategoryPreviewStrip()
+            : this([]) { }
+
+        internal void RefreshPreview()
+        {
+            int height = MeasureHeight(Math.Max(LogicalToDeviceUnits(180), Width));
+            if (Height != height)
+                Height = height;
+            Invalidate();
+        }
+
+        protected override void OnCreateControl()
+        {
+            base.OnCreateControl();
+            SetStyle(
+                ControlStyles.AllPaintingInWmPaint
+                    | ControlStyles.OptimizedDoubleBuffer
+                    | ControlStyles.UserPaint
+                    | ControlStyles.ResizeRedraw,
+                true
+            );
+            BackColor = AppTheme.Surface;
+            AccessibleName = "Live category badge preview";
+            TabStop = false;
+        }
+
+        static WardIcon IconFor(MapDisplayCategory category) =>
+            category switch
+            {
+                MapDisplayCategory.KnownCheat or MapDisplayCategory.ReviewRequired => WardIcon.Warning,
+                MapDisplayCategory.Trusted => WardIcon.Shield,
+                _ => WardIcon.Clock,
+            };
+
+        int MeasureHeight(int maxWidth)
+        {
+            int dpi = DeviceDpi;
+            int chipHeight = WardChip.Height(dpi);
+            int gap = LogicalToDeviceUnits(Gap);
+            int x = 0,
+                rows = 1;
+            foreach (var (category, editor) in editors)
+            {
+                string label = string.IsNullOrWhiteSpace(editor.Label.Text)
+                    ? CategoryName(category)
+                    : editor.Label.Text.Trim();
+                int w = WardChip.Width(label, IconFor(category), dpi);
+                if (x > 0 && x + w > maxWidth)
+                {
+                    rows++;
+                    x = 0;
+                }
+                x += w + gap;
+            }
+            return rows * chipHeight + (rows - 1) * gap;
+        }
+
+        public override Size GetPreferredSize(Size proposedSize)
+        {
+            int width = proposedSize.Width > 0 ? proposedSize.Width : Math.Max(LogicalToDeviceUnits(240), Width);
+            return new(width, MeasureHeight(width));
+        }
+
+        protected override void OnSizeChanged(EventArgs e)
+        {
+            base.OnSizeChanged(e);
+            int height = MeasureHeight(Math.Max(LogicalToDeviceUnits(180), Width));
+            if (Height != height)
+                Height = height;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            using var back = new SolidBrush(BackColor);
+            e.Graphics.FillRectangle(back, ClientRectangle);
+            int dpi = DeviceDpi;
+            int chipHeight = WardChip.Height(dpi);
+            int gap = LogicalToDeviceUnits(Gap);
+            int x = 0,
+                y = 0;
+            foreach (var (category, editor) in editors)
+            {
+                string label = string.IsNullOrWhiteSpace(editor.Label.Text)
+                    ? CategoryName(category)
+                    : editor.Label.Text.Trim();
+                var icon = IconFor(category);
+                int w = Math.Min(Width, WardChip.Width(label, icon, dpi));
+                if (x > 0 && x + w > Width)
+                {
+                    x = 0;
+                    y += chipHeight + gap;
+                }
+                Color accent = StatusDisplayForm.ParseColor(editor.ColorRgb);
+                WardChip.Draw(e.Graphics, new(x, y, w, chipHeight), label, icon, accent, dpi);
+                x += w + gap;
+            }
+        }
     }
 
     static FlowLayoutPanel Vertical()
@@ -923,6 +1117,24 @@ internal sealed partial class SettingsForm : Form
                 label.MaximumSize = new(width, 0);
             foreach (var check in content.Controls.OfType<CheckBox>())
                 check.MaximumSize = new(width, 0);
+            foreach (var card in content.Controls.OfType<WardCard>())
+            {
+                int inner = Math.Max(180, width - card.Padding.Horizontal - 4);
+                card.MaximumSize = new(width, 0);
+                card.MinimumSize = new(width, 0);
+                foreach (Control child in card.Controls)
+                {
+                    if (child is FlowLayoutPanel nested)
+                    {
+                        foreach (var label in nested.Controls.OfType<Label>())
+                            label.MaximumSize = new(inner, 0);
+                        foreach (var check in nested.Controls.OfType<CheckBox>())
+                            check.MaximumSize = new(inner, 0);
+                        foreach (var strip in nested.Controls.OfType<CategoryPreviewStrip>())
+                            strip.Width = inner;
+                    }
+                }
+            }
         };
         return content;
     }

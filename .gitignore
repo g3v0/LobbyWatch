@@ -17,6 +17,7 @@ dist/
 # Captures and traces can hold private messages and identifiers
 *.pcap*
 *.etl
+/screenshot_example.png
 
 # Map and replay files: never commit real ones. Synthetic test fixtures live
 # under monitor/Tests/Fixtures and stay tracked.

@@ -47,6 +47,7 @@ internal sealed partial class GameHudForm : Form
         PlaceholderText = "Search by player name",
         Dock = DockStyle.Fill,
     };
+    Control searchField = null!;
     readonly Label hint = AppTheme.Label("", AppTheme.Small, AppTheme.Muted);
     readonly LobbyWatchTabs tabs = new()
     {
@@ -101,7 +102,101 @@ internal sealed partial class GameHudForm : Form
         ColumnCount = 4,
         RowCount = 2,
     };
-    readonly Label guide = AppTheme.Label("", AppTheme.Small, AppTheme.Info);
+    sealed class HudGuideLabel : Label
+    {
+        public HudGuideLabel()
+        {
+            Font = AppTheme.Small;
+            ForeColor = AppTheme.Muted;
+            TextAlign = ContentAlignment.MiddleLeft;
+            UseMnemonic = false;
+            Dock = DockStyle.Fill;
+            Margin = Padding.Empty;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            if (SystemInformation.HighContrast || Text.Length == 0)
+            {
+                base.OnPaint(e);
+                return;
+            }
+            using var back = new SolidBrush(BackColor);
+            e.Graphics.FillRectangle(back, ClientRectangle);
+            var area = Rectangle.FromLTRB(
+                Padding.Left,
+                Padding.Top,
+                Math.Max(Padding.Left + 1, Width - Padding.Right),
+                Math.Max(Padding.Top + 1, Height - Padding.Bottom)
+            );
+            const TextFormatFlags flags = TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine;
+            int lineHeight = Font.Height;
+            int x = area.Left,
+                y = area.Top;
+            int gap = TextRenderer.MeasureText("    ", Font, Size.Empty, flags).Width;
+            foreach (string raw in Text.Split(["     "], StringSplitOptions.RemoveEmptyEntries))
+            {
+                string item = raw.Trim();
+                if (item.Length == 0)
+                    continue;
+                int itemWidth = TextRenderer.MeasureText(item, Font, Size.Empty, flags).Width;
+                if (x > area.Left && x + itemWidth > area.Right)
+                {
+                    x = area.Left;
+                    y += lineHeight;
+                }
+                DrawGuideItem(e.Graphics, item, Font, x, y, lineHeight, flags);
+                x += itemWidth + gap;
+            }
+        }
+
+        static void DrawGuideItem(Graphics g, string item, Font font, int x, int y, int height, TextFormatFlags flags)
+        {
+            int pos = 0;
+            void DrawSpan(string span, Color color)
+            {
+                if (span.Length == 0)
+                    return;
+                int w = TextRenderer.MeasureText(span, font, Size.Empty, flags).Width;
+                TextRenderer.DrawText(g, span, font, new Rectangle(x, y, w, height), color, flags);
+                x += w;
+            }
+            if (item[0] is '■' or '★' or '⚠')
+            {
+                DrawSpan(item[..1], AppTheme.Info);
+                pos = 1;
+            }
+            foreach (string key in new[] { "Enter", "Esc" })
+            {
+                if (item.StartsWith(key, StringComparison.Ordinal))
+                {
+                    DrawSpan(key, AppTheme.Ink);
+                    DrawSpan(item[key.Length..], AppTheme.Muted);
+                    return;
+                }
+            }
+            int open = item.IndexOf('(', pos);
+            int close = open >= 0 ? item.IndexOf(')', open) : -1;
+            if (open >= 0 && close > open)
+            {
+                DrawSpan(item[pos..open], AppTheme.Muted);
+                DrawSpan(item[open..(close + 1)], AppTheme.Ink);
+                DrawSpan(item[(close + 1)..], AppTheme.Muted);
+                return;
+            }
+            int range = item.IndexOf("1–5", pos, StringComparison.Ordinal);
+            if (range >= 0)
+            {
+                DrawSpan(item[pos..range], AppTheme.Muted);
+                DrawSpan("1–5", AppTheme.Ink);
+                DrawSpan(item[(range + 3)..], AppTheme.Muted);
+                return;
+            }
+            DrawSpan(item[pos..], AppTheme.Muted);
+        }
+    }
+
+    readonly Label guide = new HudGuideLabel();
     readonly WardButton guideToggle = new()
     {
         Name = "HudGuideToggle",
@@ -229,7 +324,9 @@ internal sealed partial class GameHudForm : Form
         search.RowStyles.Add(new(SizeType.AutoSize));
         search.RowStyles.Add(new(SizeType.Percent, 100));
         searchPage.Controls.Add(search);
-        search.Controls.Add(query, 0, 0);
+        searchField = AppTheme.ClearableSearchField(query, "ClearHudSearch");
+        searchField.Margin = new(0, 0, 0, 6);
+        search.Controls.Add(searchField, 0, 0);
         var searchPanel = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
         searchPanel.Controls.Add(results);
         searchPanel.Controls.Add(hint);
@@ -277,7 +374,7 @@ internal sealed partial class GameHudForm : Form
     {
         internal static void Attach(Control control)
         {
-            if (control is ButtonBase or TextBoxBase or DataGridView or TabControl)
+            if (control is ButtonBase or TextBoxBase or DataGridView or TabControl or WardInputFrame)
                 return;
             var surface = new CaptionSurface();
             if (control.IsHandleCreated)
@@ -513,6 +610,7 @@ internal sealed partial class GameHudForm : Form
 
     protected override void OnDpiChanged(DpiChangedEventArgs e)
     {
+        WardText.ClearCache();
         base.OnDpiChanged(e);
         if (!workArea.IsEmpty)
             FitWorkArea();
@@ -701,7 +799,7 @@ internal sealed partial class GameHudForm : Form
         // Reserve a scrollable directory viewport even with a narrowed search.
         int content = Math.Max(
             GridHeight(grid, Math.Max(rows.Count, lastRows.Count)),
-            query.PreferredHeight + query.Margin.Vertical + GridHeight(results, 8)
+            searchField.GetPreferredSize(Size.Empty).Height + searchField.Margin.Vertical + GridHeight(results, 8)
         );
         int tabFrame = tabs.ItemSize.Height + LogicalToDeviceUnits(12);
         layout.RowStyles[2].Height = Math.Max(

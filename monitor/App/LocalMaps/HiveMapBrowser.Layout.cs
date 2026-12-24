@@ -17,7 +17,12 @@ internal sealed partial class HiveMapBrowser
     readonly Panel toolbar = new();
     readonly Panel footer = new();
     readonly Label placeholder = Line(AppTheme.Body, AppTheme.Muted);
-    readonly Panel progress = new() { BackColor = AppTheme.Info };
+    readonly WardProgressBar progress = new()
+    {
+        Style = ProgressBarStyle.Continuous,
+        Maximum = 1000,
+        Visible = false,
+    };
     WardButton[] actions = [];
     string pagePath = "";
     string? destinationText;
@@ -58,6 +63,17 @@ internal sealed partial class HiveMapBrowser
         back.Enabled = reload.Enabled = false;
         toolbar.Controls.AddRange([back, reload, address, external]);
         footer.Controls.AddRange([icon, title, detail, cancel, show, hash, save, choose, add, close, progress]);
+        progress.BringToFront();
+        toolbar.Paint += (_, e) =>
+        {
+            using var pen = new Pen(SystemInformation.HighContrast ? SystemColors.WindowText : AppTheme.Border);
+            e.Graphics.DrawLine(pen, 0, toolbar.Height - 1, toolbar.Width - 1, toolbar.Height - 1);
+        };
+        footer.Paint += (_, e) =>
+        {
+            using var pen = new Pen(SystemInformation.HighContrast ? SystemColors.WindowText : AppTheme.Border);
+            e.Graphics.DrawLine(pen, 0, 0, footer.Width - 1, 0);
+        };
         Controls.AddRange([toolbar, web, placeholder, footer]);
         placeholder.BringToFront();
         back.Click += (_, _) => GoBack();
@@ -124,14 +140,13 @@ internal sealed partial class HiveMapBrowser
         base.OnLoad(e);
     }
 
-    int Measure(WardButton button)
+    protected override void OnDpiChanged(DpiChangedEventArgs e)
     {
-        int text = TextRenderer
-            .MeasureText(button.Text, button.Font, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine)
-            .Width;
-        // WardButton reserves 12 px on each side, or 54 px total with an icon.
-        return text + (button.Symbol == null ? 24 : 54) + Dip(8);
+        WardText.ClearCache();
+        base.OnDpiChanged(e);
     }
+
+    int Measure(WardButton button) => button.GetPreferredSize(Size.Empty).Width;
 
     protected override void OnLayout(LayoutEventArgs e)
     {
@@ -160,6 +175,7 @@ internal sealed partial class HiveMapBrowser
         bool stack = w - pad - group - x < Dip(425);
         int bottom = 2 * y + row + (stack ? gap + bh : 0);
         footer.SetBounds(0, h - bottom, w, bottom);
+        progress.SetBounds(0, 0, w, Dip(4));
         icon.SetBounds(pad, y + (row - symbol) / 2, symbol, symbol);
         int available = w - x - pad - (stack ? 0 : group + pad);
         title.SetBounds(x, y, available, line);
@@ -188,6 +204,7 @@ internal sealed partial class HiveMapBrowser
         icon.ForeColor = title.ForeColor = SystemInformation.HighContrast ? SystemColors.WindowText : ink;
         icon.Invalidate();
         progress.Visible = false;
+        progress.Style = ProgressBarStyle.Continuous;
         actions = [.. buttons, close];
         foreach (var button in footer.Controls.OfType<WardButton>())
             button.Visible = actions.Contains(button);

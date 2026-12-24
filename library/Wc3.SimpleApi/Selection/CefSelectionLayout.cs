@@ -81,7 +81,7 @@ internal sealed class CefSelectionLayout(CefBuildLayout layout)
                 foreach (int childIndex in layout.Menu.MenuContainer)
                 {
                     if ((r.U32(node + dom.Flags) & dom.HasChildren) == 0)
-                        throw new CefSelectionMissing("Menu container unavailable");
+                        throw new CefSelectionMissing("Menu container unavailable", screenMissing: true);
                     ulong parent = node;
                     node = Edge(parent + dom.FirstChild);
                     for (int n = 0; n < childIndex; n++)
@@ -407,6 +407,6 @@ internal sealed class CefSelectionLayout(CefBuildLayout layout)
             }
             node = r.U64(node + dom.NextSibling);
         }
-        throw new CefSelectionMissing("Selected menu component temporarily unavailable");
+        throw new CefSelectionMissing("Selected menu component temporarily unavailable", screenMissing: node == 0);
     }
 }

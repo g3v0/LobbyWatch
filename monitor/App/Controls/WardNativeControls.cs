@@ -123,12 +123,13 @@ internal class WorkspaceForm : Form
     }
 
     // Standard bottom action bar: subtle top divider, secondary/left controls on the left,
-    // and primary/workflow controls anchored on the right.
+    // an optional flexible status control in the middle, and primary/workflow controls on the right.
     protected static TableLayoutPanel ActionFooter(
         string name,
         IReadOnlyList<Control> left,
         IReadOnlyList<Control> right,
-        bool divider = true
+        bool divider = true,
+        Control? status = null
     )
     {
         var bar = new TableLayoutPanel
@@ -159,6 +160,12 @@ internal class WorkspaceForm : Form
             bar.Controls.Add(left[i], i, row);
         }
         bar.ColumnStyles.Add(new(SizeType.Percent, 100));
+        if (status != null)
+        {
+            status.Dock = DockStyle.Fill;
+            status.Margin = new(0, 0, 8, 0);
+            bar.Controls.Add(status, left.Count, row);
+        }
         int offset = left.Count + 1;
         for (int i = 0; i < right.Count; i++)
         {
@@ -202,6 +209,12 @@ internal class WorkspaceForm : Form
     /// calls this directly and fails on any change.
     /// </summary>
     internal virtual void RefreshTick() { }
+
+    protected override void OnDpiChanged(DpiChangedEventArgs e)
+    {
+        WardText.ClearCache();
+        base.OnDpiChanged(e);
+    }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {

@@ -3,69 +3,14 @@ using Wc3.SimpleApi;
 
 internal sealed partial class MainForm
 {
-    Control? quickPlayers;
+    QuickRosterControl? quickPlayers;
     readonly TabPage playersTab = new("Players")
     {
         Name = "PlayersTab",
         BackColor = AppTheme.Surface,
         Padding = new(10, 10, 10, 6),
     };
-    readonly System.ComponentModel.BindingList<QuickPlayer> quickRows = new();
-    readonly Panel quickList = new() { Dock = DockStyle.Fill };
-    readonly Panel quickEditor = new() { Dock = DockStyle.Fill, Visible = false };
-    readonly TextBox quickNote = new()
-    {
-        Name = "QuickNote",
-        AccessibleName = "Private note",
-        PlaceholderText = "Private note",
-        Multiline = true,
-        MaxLength = 4000,
-        Dock = DockStyle.Fill,
-    };
-    readonly WardComboBox quickRating = new()
-    {
-        Name = "QuickRating",
-        AccessibleName = "Your rating",
-        Font = AppTheme.Body,
-    };
-    readonly WardToggle quickAvoid = new()
-    {
-        Name = "QuickAvoid",
-        Text = "Avoid",
-        AutoSize = true,
-    };
-    readonly WardText quickIdentity = new() { Dock = DockStyle.Top, Height = 28 };
-    BattleTag? quickEditing;
-    string? quickVersion;
-    Control quickInput = null!,
-        quickAction = null!;
-    string quickPlayerHeading = "Player";
     const string NoRecordedPlayers = "No players were recorded for this game.";
-    readonly TextBox quickSearch = new()
-    {
-        Name = "QuickPlayerSearch",
-        PlaceholderText = "Find a BattleTag…",
-        Dock = DockStyle.Fill,
-        BorderStyle = BorderStyle.None,
-    };
-    readonly DataGridView quickRoster = new WardGrid()
-    {
-        Name = "QuickPlayers",
-        Dock = DockStyle.Fill,
-        ReadOnly = true,
-        AutoGenerateColumns = false,
-        AllowUserToAddRows = false,
-        AllowUserToDeleteRows = false,
-        RowHeadersVisible = false,
-        ColumnHeadersVisible = true,
-        MultiSelect = false,
-        SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-    };
-    readonly Label quickContext = AppTheme.Label("", AppTheme.Small, AppTheme.Muted);
-    readonly WardCard quickEmptyCard = new() { Dock = DockStyle.Fill, BackColor = AppTheme.Inset };
-    readonly Label quickEmpty = AppTheme.Label(NoRecordedPlayers, AppTheme.Strong, AppTheme.Ink);
-    WardButton quickEmptyAction = null!;
-    bool? quickEmptyActionPaused;
 
     readonly record struct QuickRevisionKey(
         bool Simple,
@@ -74,6 +19,7 @@ internal sealed partial class MainForm
         string? QuickVisit,
         long RosterRevision,
         MenuPhase Phase,
+        bool WaitingForGame,
         string? ActiveId,
         string? RecentId,
         int? RecentWinner,
@@ -88,307 +34,32 @@ internal sealed partial class MainForm
     );
 
     QuickRevisionKey? quickRevision;
+    int displayedLobbyPlayerCount;
     bool quickNotesFailed;
-    string? quickEditorVisit,
-        quickVisit;
-
-    sealed record QuickDraft(string Note, int Rating, bool Avoid, string? Version);
-
-    QuickDraft? initialQuickRecord;
-    readonly Dictionary<string, QuickDraft> quickDrafts = new();
     bool quickHistoryFailed;
 
-    sealed record QuickPlayer(
-        string Name,
-        BattleTag? Identity,
-        bool Avoid,
-        bool IsOwner,
-        int? Rating,
-        string Team,
-        string TeamResult,
-        string Result,
-        int? ColorIndex,
-        string Note,
-        string Elo,
-        bool LastElo,
-        string EloHelp
-    )
-    {
-        internal bool Compact { get; init; }
-        internal bool StartsTeam { get; init; }
-        internal int TeamIndex { get; init; }
-        internal int? Slot { get; init; }
-        internal bool Empty { get; init; }
-        internal bool Editable { get; init; }
-        public string Summary =>
-            Empty
-                ? WardRosterPaint.WithColorName($"Empty\n{Team}", ColorIndex)
-                : string.Join(
-                    "\n",
-                    new[]
-                    {
-                        Name,
-                        WardRosterPaint.WithColorName(
-                            string.Join(" · ", new[] { Team, Result }.Where(s => s.Length > 0)),
-                            ColorIndex
-                        ),
-                        IsOwner ? "(You)" : "",
-                        Avoid ? "Avoid" : "",
-                        Rating is int n ? $"{n}/5" : "",
-                        Elo.Length > 0 ? (LastElo ? "Last ELO " : "Game ELO ") + Elo : "ELO unavailable",
-                        Note,
-                        EloHelp,
-                    }.Where(s => s.Length > 0)
-                );
-    }
-
-    Control BuildQuickPlayers()
-    {
-        var card = new Panel
-        {
-            Name = "PlayerLookup",
-            Dock = DockStyle.Fill,
-            Margin = Padding.Empty,
-            BackColor = AppTheme.Surface,
-        };
-        var layout = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 2,
-            RowCount = 3,
-            Margin = Padding.Empty,
-        };
-        layout.ColumnStyles.Add(new(SizeType.Percent, 100));
-        layout.ColumnStyles.Add(new(SizeType.AutoSize));
-        quickContext.AutoSize = true;
-        quickContext.Margin = new(3, 2, 0, 0);
-        layout.RowStyles.Add(new(SizeType.AutoSize));
-        layout.RowStyles.Add(new(SizeType.Percent, 100));
-        layout.RowStyles.Add(new(SizeType.AutoSize));
-        layout.Controls.Add(quickContext, 0, 2);
-        layout.SetColumnSpan(quickContext, 2);
-        quickInput = AppTheme.ClearableSearchField(quickSearch, "ClearQuickSearch");
-        quickInput.MinimumSize = new(1, 36);
-        layout.Controls.Add(quickInput, 0, 0);
-        quickSearch.TextChanged += (_, _) => RefreshQuickPlayers();
-        quickRoster.Columns.Add(
-            new DataGridViewTextBoxColumn
+    QuickRosterControl BuildQuickPlayers() =>
+        new(
+            Button,
+            () => settings.Presentation.AdvancedMode,
+            () => playerNotes,
+            tag => HostOwner.IsOwner(tag),
+            RefreshQuickPlayers,
+            RenderMonitorHeading,
+            () =>
             {
-                CellTemplate = new QuickPlayerCell(),
-                DataPropertyName = nameof(QuickPlayer.Summary),
-                SortMode = DataGridViewColumnSortMode.NotSortable,
-                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
-            }
-        );
-        quickRoster.DataSource = quickRows;
-        AppTheme.Grid(quickRoster);
-        quickRoster.ColumnHeadersHeight = Math.Max(
-            AppTheme.ChipFont.Height + quickRoster.LogicalToDeviceUnits(8),
-            quickRoster.LogicalToDeviceUnits(26)
-        );
-        quickRoster.BackgroundColor = AppTheme.Rail;
-        quickRoster.CellBorderStyle = DataGridViewCellBorderStyle.None;
-        quickRoster.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCellsExceptHeaders;
-        quickRoster.CellPainting += (_, e) =>
-        {
-            if (e.ColumnIndex < 0)
-                return;
-            if (e.RowIndex == -1)
-                DrawQuickHeadings(
-                    e.Graphics!,
-                    e.CellBounds,
-                    quickRoster.DeviceDpi,
-                    !settings.Presentation.AdvancedMode,
-                    quickPlayerHeading
-                );
-            else if (quickRoster.Rows[e.RowIndex].DataBoundItem is QuickPlayer row)
-                LayoutQuickPlayer(
-                    row,
-                    e.CellBounds,
-                    quickRoster.DeviceDpi,
-                    e.Graphics,
-                    e.State.HasFlag(DataGridViewElementStates.Selected)
-                );
-            else
-                return;
-            e.Handled = true;
-        };
-        QuickPlayer? PencilAt(DataGridViewCellMouseEventArgs e)
-        {
-            if (
-                e.RowIndex < 0
-                || e.RowIndex >= quickRoster.RowCount
-                || e.ColumnIndex != 0
-                || quickRoster.Rows[e.RowIndex].DataBoundItem is not QuickPlayer { Compact: true, Editable: true } row
-            )
-                return null;
-            var bounds = new Rectangle(0, 0, quickRoster.Columns[0].Width, quickRoster.Rows[e.RowIndex].Height);
-            return QuickEditBounds(bounds, row.StartsTeam, quickRoster.DeviceDpi).Contains(e.Location) ? row : null;
-        }
-        quickRoster.CellMouseMove += (_, e) =>
-            quickRoster.Cursor = PencilAt(e) != null ? Cursors.Hand : Cursors.Default;
-        quickRoster.CellMouseLeave += (_, _) => quickRoster.Cursor = Cursors.Default;
-        quickRoster.CellMouseClick += (_, e) =>
-        {
-            if (e.Button == MouseButtons.Left && PencilAt(e) is { } row)
-                EditQuickPlayer(row);
-        };
-        quickRoster.CellDoubleClick += (_, e) =>
-        {
-            if (e.RowIndex >= 0 && quickRoster.Rows[e.RowIndex].DataBoundItem is QuickPlayer row)
-                EditQuickPlayer(row);
-        };
-        quickRoster.KeyDown += (_, e) =>
-        {
-            if (e.KeyCode == Keys.Enter && quickRoster.CurrentRow?.DataBoundItem is QuickPlayer row)
+                quickRevision = null;
+                RenderMonitorHeading();
+            },
+            () =>
             {
-                EditQuickPlayer(row);
-                e.Handled = true;
-            }
-        };
-        var body = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
-        body.Controls.Add(quickRoster);
-        WardScrollTrack.Attach(quickRoster);
-        quickEmpty.TextAlign = ContentAlignment.MiddleCenter;
-        quickEmpty.AutoSize = true;
-        quickEmpty.Dock = DockStyle.Fill;
-        quickEmpty.BackColor = AppTheme.Inset;
-        quickEmpty.Padding = new(16, quickEmpty.LogicalToDeviceUnits(42), 16, 8);
-        quickEmpty.Paint += (_, e) =>
-        {
-            int size = quickEmpty.LogicalToDeviceUnits(28);
-            int top = Math.Max(4, quickEmpty.LogicalToDeviceUnits(6));
-            WardPaint.Icon(
-                e.Graphics,
-                WardIcon.Players,
-                new((quickEmpty.Width - size) / 2, top, size, size),
-                AppTheme.Info
-            );
-        };
-        quickEmptyAction = Button("Check downloaded maps…", () =>
-        {
-            if (!settings.MonitoringEnabled)
-                ToggleMonitoring();
-            else
-                ShowFolderCheck();
-        });
-        quickEmptyAction.Name = "QuickEmptyAction";
-        quickEmptyAction.Anchor = AnchorStyles.None;
-        quickEmptyAction.Margin = new(0, 6, 0, 0);
-        quickEmptyAction.Visible = false;
-        var emptyLayout = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = AppTheme.Inset,
-            ColumnCount = 1,
-            RowCount = 4,
-            Margin = Padding.Empty,
-        };
-        emptyLayout.ColumnStyles.Add(new(SizeType.Percent, 100));
-        emptyLayout.RowStyles.Add(new(SizeType.Percent, 50));
-        emptyLayout.RowStyles.Add(new(SizeType.AutoSize));
-        emptyLayout.RowStyles.Add(new(SizeType.AutoSize));
-        emptyLayout.RowStyles.Add(new(SizeType.Percent, 50));
-        emptyLayout.Controls.Add(quickEmpty, 0, 1);
-        emptyLayout.Controls.Add(quickEmptyAction, 0, 2);
-        quickEmptyCard.Controls.Add(emptyLayout);
-        body.Controls.Add(quickEmptyCard);
-        layout.Controls.Add(body, 0, 1);
-        layout.SetColumnSpan(body, 2);
-        var open = quickAction = Button("", () =>
-        {
-            if (quickRoster.CurrentRow?.DataBoundItem is QuickPlayer row)
-                EditQuickPlayer(row);
-        });
-        open.AccessibleName = "Edit player";
-        ControlHelp.Set(open, "Edit player", "Edit the selected player's private note, rating and Avoid flag.");
-        quickRoster.CurrentCellChanged += (_, _) =>
-            open.Enabled = quickRoster.CurrentRow?.DataBoundItem is QuickPlayer { Editable: true };
-        open.Enabled = false;
-        ((WardButton)open).Symbol = WardIcon.Edit;
-        open.Dock = DockStyle.Fill;
-        open.AutoSize = true;
-        open.Margin = new(0, 3, 0, 3);
-        layout.Controls.Add(open, 1, 0);
-        quickList.Controls.Add(layout);
-        card.Controls.Add(quickList);
-        quickRating.AddPersonalRatings(" / ");
-        quickRating.Width =
-            quickRating.Items.Cast<string>().Max(value => TextRenderer.MeasureText(value, quickRating.Font).Width)
-            + quickRating.LogicalToDeviceUnits(52);
-        quickRating.ChosenChanged += (_, _) => WardRosterPaint.NoteInk(quickNote, quickRating.ChosenIndex);
-        var fields = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true };
-        fields.Controls.AddRange([quickRating, quickAvoid]);
-        var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true };
-        var save = Button("Save player", SaveQuickPlayer);
-        AppTheme.Button(save, primary: true);
-        actions.Controls.Add(save);
-        actions.Controls.Add(Button("Cancel", () =>
-            {
-                CloseQuickEditor();
-                RefreshQuickPlayers();
-            }));
-        var noteFrame = new WardCard { Dock = DockStyle.Fill, Padding = new(10) };
-        quickNote.BorderStyle = BorderStyle.None;
-        noteFrame.Controls.Add(quickNote);
-        var caption = AppTheme.Label("Private note", AppTheme.Small, AppTheme.Muted);
-        caption.Dock = DockStyle.Top;
-        caption.Height = caption.Font.Height + LogicalToDeviceUnits(10);
-        quickEditor.Controls.AddRange([noteFrame, caption, fields, quickIdentity, actions]);
-        card.Controls.Add(quickEditor);
-        return card;
-    }
-
-    void EditQuickPlayer(QuickPlayer row)
-    {
-        if (!row.Editable || row.Identity == null || playerNotes == null)
-            return;
-        var saved = playerNotes.Find(row.Identity);
-        quickEditing = row.Identity;
-        quickEditorVisit = quickVisit;
-        bool restoring = quickDrafts.TryGetValue(row.Identity.Key, out var draft);
-        quickVersion = restoring ? draft!.Version : saved?.Version;
-        initialQuickRecord = new(saved?.Note ?? "", saved?.PersonalRating ?? 0, saved?.Avoid ?? false, saved?.Version);
-        quickIdentity.SetRuns(WardText.Player(row.Name));
-        quickRating.SelectedIndex = draft?.Rating ?? saved?.PersonalRating ?? 0;
-        quickAvoid.Checked = draft?.Avoid ?? saved?.Avoid ?? false;
-        quickNote.Text = draft?.Note ?? saved?.Note ?? "";
-        WardRosterPaint.NoteInk(quickNote, quickRating.ChosenIndex);
-        quickList.SetVisible(false);
-        quickEditor.SetVisible(true);
-        quickEditor.BringToFront();
-        quickNote.Focus();
-    }
-
-    void SaveQuickPlayer()
-    {
-        if (
-            quickEditing == null
-            || playerNotes == null
-            || !quickRows.Any(r => r.Identity == quickEditing && !r.IsOwner)
-            || HostOwner.IsOwner(quickEditing)
-        )
-            return;
-        playerNotes.SaveWithRating(
-            quickEditing,
-            quickNote.Text,
-            quickAvoid.Checked,
-            quickRating.ChosenIndex > 0 ? quickRating.ChosenIndex : null,
-            quickVersion
+                if (!settings.MonitoringEnabled)
+                    ToggleMonitoring();
+                else
+                    ShowFolderCheck();
+            },
+            NoRecordedPlayers
         );
-        CloseQuickEditor();
-        RefreshQuickPlayers();
-    }
-
-    void CloseQuickEditor()
-    {
-        if (quickEditing != null)
-            quickDrafts.Remove(quickEditing.Key);
-        quickEditing = null;
-        quickRevision = null;
-        quickEditor.SetVisible(false);
-        quickList.SetVisible(true);
-    }
 
     void RefreshQuickPlayers() =>
         RefreshQuickPlayers(
@@ -410,12 +81,7 @@ internal sealed partial class MainForm
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
             {
                 quickNotesFailed = true;
-                foreach (var target in new Control[] { quickRoster, quickContext, quickEmpty })
-                    ControlHelp.Set(
-                        target,
-                        "Saved notes unavailable",
-                        error.Message + " The original file has been kept."
-                    );
+                quickPlayers?.SetNotesUnavailable(error.Message);
             }
         }
     }
@@ -500,10 +166,14 @@ internal sealed partial class MainForm
         bool inGame = phase is MenuPhase.Playing or MenuPhase.Loading;
         // This shortcut opens the current roster even when History shows an older match.
         int count = settings.MonitoringEnabled && (inGame || phase == MenuPhase.Lobby) ? roster.Players.Count : 0;
-        currentLobbyPlayers.Text = count > 0 ? $"Lobby players ({count})" : "Lobby players";
+        if (count != displayedLobbyPlayerCount)
+        {
+            currentLobbyPlayers.Text = count > 0 ? $"Lobby players ({count})" : "Lobby players";
+            displayedLobbyPlayerCount = count;
+        }
         bool historical =
             selected != null && (!(inGame || phase == MenuPhase.Lobby) || selected.Id != visits.CurrentId);
-        quickVisit = currentOnly ? visits.CurrentId : selected?.Id;
+        string? visitId = currentOnly ? visits.CurrentId : selected?.Id;
         if (historical && selected != null)
             EnsureVisitHistory(selected);
         // A selected visit may need its replay linked even while Current is on screen.
@@ -513,31 +183,18 @@ internal sealed partial class MainForm
             selected = null;
             historical = false;
         }
-        bool postGame = !inGame && phase != MenuPhase.Lobby && recent != null;
-        IReadOnlyList<LobbyPlayer> people;
-        IReadOnlyList<OpenPlayerSlot>? open = null;
-        if (currentOnly && (!settings.MonitoringEnabled || !inGame && phase != MenuPhase.Lobby))
-            people = [];
-        else if (inGame && active != null)
-        {
-            people = active.Players;
-            open = active.OpenSlots ?? [];
-        }
-        else
-        {
-            people = postGame ? recent!.Players : roster.Players;
-            if (inGame || phase == MenuPhase.Lobby)
-                open = roster.OpenSlots;
-        }
         // Keep a lookup typed in Advanced, but never filter a Simple roster by it.
-        string query = simple ? "" : quickSearch.Text.Trim();
+        string query = simple ? "" : quickPlayers.SearchText.Trim();
+        // The process can appear or disappear before the menu or player list changes.
+        bool waitingForGame = phase == MenuPhase.Unknown && observedGamePid == 0;
         var key = new QuickRevisionKey(
             simple,
             currentOnly,
             settings.MonitoringEnabled,
-            quickVisit,
+            visitId,
             roster.Revision,
             phase,
+            waitingForGame,
             active?.Id,
             recent?.Id,
             recent?.ScoreWinner,
@@ -553,6 +210,39 @@ internal sealed partial class MainForm
         if (key == quickRevision)
             return;
         quickRevision = key;
+        RenderQuickPlayers(quickPlayers, key, roster, active, recent, selected);
+    }
+
+    // Keep the closures used to build player rows off the unchanged timer path.
+    void RenderQuickPlayers(
+        QuickRosterControl control,
+        in QuickRevisionKey key,
+        PlayerRosterSnapshot roster,
+        PostGameSession? active,
+        PostGameSession? recent,
+        LobbyVisit? selected
+    )
+    {
+        bool simple = key.Simple, currentOnly = key.CurrentOnly, historical = key.Historical;
+        string query = key.Query;
+        var phase = key.Phase;
+        bool inGame = phase is MenuPhase.Playing or MenuPhase.Loading;
+        bool postGame = !inGame && phase != MenuPhase.Lobby && recent != null;
+        IReadOnlyList<LobbyPlayer> people;
+        IReadOnlyList<OpenPlayerSlot>? open = null;
+        if (currentOnly && (!key.MonitoringEnabled || !inGame && phase != MenuPhase.Lobby))
+            people = [];
+        else if (inGame && active != null)
+        {
+            people = active.Players;
+            open = active.OpenSlots ?? [];
+        }
+        else
+        {
+            people = postGame ? recent!.Players : roster.Players;
+            if (inGame || phase == MenuPhase.Lobby)
+                open = roster.OpenSlots;
+        }
         MatchReviewView? recorded =
             historical && selected != null ? RecordedVisit(selected)
             : postGame ? CurrentReview(recent!)
@@ -697,35 +387,13 @@ internal sealed partial class MainForm
                 team.Select((p, i) => p with { Compact = simple, StartsTeam = i == 0 && p.Team.Length > 0 })
             )
             .ToArray();
-        if (quickEditing != null)
-        {
-            if (
-                quickEditorVisit == quickVisit
-                && !owner.IsOwner(quickEditing)
-                && !rows.Any(r => r.Identity == quickEditing && r.IsOwner)
-            )
-                return;
-            var previousTag = quickEditing;
-            var draft = new QuickDraft(quickNote.Text, quickRating.ChosenIndex, quickAvoid.Checked, quickVersion);
-            CloseQuickEditor();
-            if (draft != initialQuickRecord && !owner.IsOwner(previousTag) && quickEditorVisit != quickVisit)
-                quickDrafts[previousTag.Key] = draft;
-        }
         int occupied = historical ? live.Length : people.Count(p => !p.IsObserver);
-        quickPlayerHeading =
+        string playerHeading =
             !simple ? "Player"
             : open == null ? $"Players ({occupied})"
             : $"Players ({occupied}/{occupied + open.Count})";
-        string header = simple ? $"{quickPlayerHeading}, My rating, Game ELO, Notes" : "Player, My rating, Game ELO";
-        if (quickRoster.Columns[0].HeaderText != header)
-            quickRoster.Columns[0].HeaderText = header;
-        quickRoster.SyncRows(quickRows, rows, p => p.Empty ? p.Slot!.Value : p.Identity?.Key ?? p.Name);
-        foreach (DataGridViewRow gridRow in quickRoster.Rows)
-            if (gridRow.DataBoundItem is QuickPlayer row)
-                gridRow.Cells[0].ToolTipText = row.Summary;
+        string header = simple ? $"{playerHeading}, My rating, Game ELO, Notes" : "Player, My rating, Game ELO";
         bool emptyGame = gameRoster && live.Length == 0 && rows.Length == 0;
-        quickInput.SetVisible(!simple && !emptyGame);
-        quickAction.SetVisible(!simple && !emptyGame);
         string context;
         if (live.Length == 0)
             context = quickNotesFailed ? "Saved notes unavailable" : "Saved players";
@@ -737,40 +405,36 @@ internal sealed partial class MainForm
             context = postGame ? "Last match" : "Current lobby";
         // A known result is already on the team ribbons. Keep context for live,
         // saved and unresolved rosters, where the heading supplies different information.
-        quickContext.Text =
+        string contextText =
             recorded != null && live.Any(p => p.TeamResult.Length > 0) ? ""
             : recorded != null ? recorded.Result
             : context;
-        quickContext.SetVisible(!simple && !emptyGame && quickContext.Text.Length > 0);
-        playersTab.AccessibleDescription = emptyGame ? NoRecordedPlayers : context;
-        quickEmpty.Text =
+        string emptyMessage =
             !emptyGame ? "No matching players."
             : !currentOnly ? NoRecordedPlayers
             : !settings.MonitoringEnabled ? "Resume monitoring to see players here."
             : phase == MenuPhase.Lobby || inGame ? "Waiting for the player list…"
-            : phase == MenuPhase.Unknown && observedGamePid == 0
-                ? "Launch Warcraft III and join a lobby to see players here."
+            : key.WaitingForGame ? "Launch Warcraft III and join a lobby to see players here."
             : "Join a lobby to see players here.";
-        bool showEmptyAction =
-            simple
-            && currentOnly
-            && emptyGame
-            && (!settings.MonitoringEnabled || (phase == MenuPhase.Unknown && observedGamePid == 0));
-        if (showEmptyAction)
-        {
-            bool paused = !settings.MonitoringEnabled;
-            if (quickEmptyActionPaused != paused)
-            {
-                quickEmptyActionPaused = paused;
-                quickEmptyAction.Text = paused ? "Resume monitoring" : "Check downloaded maps…";
-                quickEmptyAction.Symbol = paused ? WardIcon.Guard : WardIcon.Review;
-                AppTheme.Button(quickEmptyAction, primary: paused);
-            }
-        }
-        quickEmptyAction.SetVisible(showEmptyAction);
-        quickEmptyCard.SetVisible(rows.Length == 0);
-        if (rows.Length == 0)
-            quickEmptyCard.BringToFront();
+        bool showEmptyAction = currentOnly && emptyGame && (!settings.MonitoringEnabled || key.WaitingForGame);
+        if (
+            control.ApplyUpdate(
+                new QuickRosterUpdate(
+                    simple,
+                    key.QuickVisit,
+                    owner,
+                    rows,
+                    playerHeading,
+                    header,
+                    emptyGame,
+                    contextText,
+                    emptyMessage,
+                    showEmptyAction,
+                    !settings.MonitoringEnabled
+                )
+            )
+        )
+            playersTab.AccessibleDescription = emptyGame ? NoRecordedPlayers : context;
     }
 
     internal static string MapIdentityCaption(MapDisplayCategory category, bool verified, bool historical) =>

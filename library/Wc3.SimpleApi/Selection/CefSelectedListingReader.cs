@@ -66,6 +66,7 @@ public sealed class CefSelectedListingReader(GameProcess game) : ISelectedListin
             SelectionReadResult? selected = null;
             foreach (var renderer in renderers)
             {
+                bool missingOnFirstWalk = false;
                 for (int attempt = 0; attempt < 2; attempt++)
                 {
                     token.ThrowIfCancellationRequested();
@@ -116,11 +117,23 @@ public sealed class CefSelectedListingReader(GameProcess game) : ISelectedListin
                         }
                         break;
                     }
-                    catch (CefSelectionMissing) when (attempt == 0)
+                    catch (CefSelectionMissing e) when (attempt == 0)
                     {
                         // Dispose occurs before this delay. Start again at fresh roots.
+                        missingOnFirstWalk = e.ScreenMissing;
                         if (token.WaitHandle.WaitOne(15))
                             token.ThrowIfCancellationRequested();
+                    }
+                    catch (CefSelectionMissing e)
+                        when (request.ReadViewport
+                            && !request.JoinedRoom
+                            && selected == null
+                            && missingOnFirstWalk
+                            && e.ScreenMissing)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        RejectedSamples++;
+                        return new(null, "The list is no longer on screen.") { ListScreenMissing = true };
                     }
                     finally
                     {

@@ -108,6 +108,8 @@ internal class WardText : Label
 
         internal (int Height, Dictionary<string, int>? Widths) For(Font font)
         {
+            // Font.Height allocates native drawing resources even on a cache hit.
+            // A different font has a different identity. DPI changes clear both caches.
             if (fonts.TryGetValue(font, out var metrics))
                 return metrics;
             if (fonts.Count >= 16)
@@ -123,7 +125,15 @@ internal class WardText : Label
     [ThreadStatic]
     static Measurements? sharedMeasurements;
 
-    internal static void ClearCache() => sharedMeasurements?.Clear();
+    [ThreadStatic]
+    static Dictionary<(int Rgb, int Background, int Fallback), Color>? contrastCache;
+
+    internal static void ClearCache()
+    {
+        sharedMeasurements?.Clear();
+        WardSplit.CurrentMeasurements?.Clear();
+        contrastCache?.Clear();
+    }
 
     internal static int LineHeight(Font font) =>
         (WardSplit.CurrentMeasurements ?? (sharedMeasurements ??= new())).For(font).Height;
@@ -166,26 +176,38 @@ internal class WardText : Label
             static double Linear(double v) => v <= .04045 ? v / 12.92 : Math.Pow((v + .055) / 1.055, 2.4);
             return .2126 * Linear(color.R / 255d) + .7152 * Linear(color.G / 255d) + .0722 * Linear(color.B / 255d);
         }
-        double surface = Luminance(background) + .05;
+        int bgKey = background.ToArgb(),
+            fallbackKey = fallback.ToArgb();
+        double surface = -1;
+        var cache = contrastCache ??= [];
         foreach (var run in colors)
         {
             Color ink = fallback;
             if (run.Rgb is int rgb)
             {
-                ink = Color.FromArgb(rgb | unchecked((int)0xff000000));
-                for (int step = 0; step < 5; step++)
+                var key = (rgb, bgKey, fallbackKey);
+                if (!cache.TryGetValue(key, out ink))
                 {
-                    double value = Luminance(ink) + .05;
-                    if (Math.Max(surface, value) >= Math.Min(surface, value) * 4.5)
-                        break;
-                    ink =
-                        step == 4
-                            ? fallback
-                            : Color.FromArgb(
-                                (ink.R + fallback.R) / 2,
-                                (ink.G + fallback.G) / 2,
-                                (ink.B + fallback.B) / 2
-                            );
+                    if (surface < 0)
+                        surface = Luminance(background) + .05;
+                    ink = Color.FromArgb(rgb | unchecked((int)0xff000000));
+                    for (int step = 0; step < 5; step++)
+                    {
+                        double value = Luminance(ink) + .05;
+                        if (Math.Max(surface, value) >= Math.Min(surface, value) * 4.5)
+                            break;
+                        ink =
+                            step == 4
+                                ? fallback
+                                : Color.FromArgb(
+                                    (ink.R + fallback.R) / 2,
+                                    (ink.G + fallback.G) / 2,
+                                    (ink.B + fallback.B) / 2
+                                );
+                    }
+                    if (cache.Count >= 512)
+                        cache.Clear();
+                    cache[key] = ink;
                 }
             }
             int width = LineWidth(run.Text, font);

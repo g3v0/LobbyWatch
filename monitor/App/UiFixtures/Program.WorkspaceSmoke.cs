@@ -1976,6 +1976,12 @@ internal static partial class Program
             {
                 reopened.Show();
                 Application.DoEvents();
+                var reload = reopened.Controls.Find("ReloadPlayerNotes", true).Single();
+                Check(reload.CanSelect, "Reload saved notes is available even without match history");
+                reopened.SetAdvanced(false);
+                Check(!reload.Visible, "Simple mode hides the advanced notes action");
+                reopened.SetAdvanced(true);
+                Check(reload.CanSelect, "Returning to Advanced restores the notes footer");
                 var grids = Descendants(reopened).OfType<DataGridView>().ToDictionary(g => g.Name);
                 Check(
                     storedWidths.GetValueOrDefault("SavedPlayers.BattleTag") == 247

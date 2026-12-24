@@ -1,5 +1,26 @@
 using LobbyWatch;
 
+internal sealed partial class MainForm
+{
+    internal void DiagnosticWaitingRoster(bool running)
+    {
+        if (!preview || notifications)
+            throw new InvalidOperationException("An isolated preview is required.");
+        int previous = observedGamePid;
+        try
+        {
+            observedGamePid = running ? Environment.ProcessId : 0;
+            RefreshQuickPlayers(MenuPhase.Unknown, PlayerRosterSnapshot.Empty, null, null);
+        }
+        finally
+        {
+            observedGamePid = previous;
+        }
+    }
+
+    internal void DiagnosticShortcut(Keys keys) => OnKeyDown(new(keys));
+}
+
 internal static partial class Program
 {
     static MainForm EmptyMonitorFixture(string root)
@@ -23,8 +44,18 @@ internal static partial class Program
             var guide = host.Controls.Find("GettingStarted", true).Single();
             var card = (CurrentMapCard)host.Controls.Find("CurrentMapCard", true).Single();
             var pause = Descendants(host).OfType<Button>().Single(button => button.Text == "Pause monitoring");
+            var quick = (WardButton)host.Controls.Find("QuickEmptyAction", true).Single();
+            host.DiagnosticWaitingRoster(false);
+            check(quick.CanSelect && quick.Text == "Check downloaded maps…", "Waiting offers a folder check");
+            host.DiagnosticWaitingRoster(true);
+            check(!quick.Visible, "Starting Warcraft hides the folder shortcut before the menu connects");
+            host.DiagnosticWaitingRoster(false);
+            check(quick.CanSelect, "Exiting Warcraft restores the shortcut with an unchanged menu and roster");
+            quick.PerformClick();
+            check(host.DiagnosticActiveWorkspace == "FolderCheck", "The empty roster opens Check folder");
+            host.DiagnosticShortcut(Keys.Alt | Keys.D1);
             check(
-                card.Summary == "Waiting for Warcraft III",
+                card.Visible && card.Summary == "Waiting for Warcraft III",
                 "An idle monitor shows a single waiting heading on startup"
             );
             var preferences = host.DiagnosticSettings;
@@ -35,11 +66,23 @@ internal static partial class Program
                 pause.Text == "Resume monitoring" && card.Summary == "Monitoring paused",
                 "Settings pauses both the card and monitor action"
             );
-            pause.PerformClick();
+            check(
+                quick.CanSelect && quick.Text == "Resume monitoring" && !pause.Visible,
+                "A paused roster has a single Resume monitoring button"
+            );
+            host.DiagnosticShortcut(Keys.Alt | Keys.D2);
+            check(pause.CanSelect && !quick.Visible, "History retains its header action when paused");
+            host.DiagnosticShortcut(Keys.Alt | Keys.D1);
+            check(!pause.Visible && quick.CanSelect, "Current restores the roster action when paused");
+            quick.PerformClick();
+            check(
+                host.DiagnosticSettings.MonitoringEnabled && pause.CanSelect,
+                "Resuming restores Pause in the header"
+            );
             pause.PerformClick();
             host.DiagnosticIdleTick();
             check(card.Summary == "Monitoring paused", "The pause heading survives an idle refresh");
-            pause.PerformClick();
+            quick.PerformClick();
             check(
                 card.Summary == "Waiting for Warcraft III"
                     && host.Controls.Find("Game feed", true).Single().AccessibleDescription
@@ -60,7 +103,7 @@ internal static partial class Program
                 card.Summary == "Monitoring paused" && !evidence.Enabled,
                 "Pausing supersedes the last map report and its evidence"
             );
-            pause.PerformClick();
+            quick.PerformClick();
             host.DiagnosticMonitoringView(report with { Connected = false, Menu = new(MenuPhase.Unknown) });
             check(card.Summary == "Waiting for Warcraft III", "A disconnected resume drops the previous map");
             ((Button)host.Controls.Find("MenuAction.Recent", true).Single()).PerformClick();
@@ -104,7 +147,7 @@ internal static partial class Program
                     "Idle refreshes preserve focus and leave first-use controls untouched"
                 );
             }
-            scan.PerformClick();
+            host.DiagnosticShortcut(Keys.Alt | Keys.D3);
             var page = (FolderCheckForm)host.DiagnosticWorkspace("FolderCheck")!;
             var start = (Button)page.Controls.Find("FolderCheckStart", true).Single();
             var path = (TextBox)page.Controls.Find("FolderCheckPath", true).Single();

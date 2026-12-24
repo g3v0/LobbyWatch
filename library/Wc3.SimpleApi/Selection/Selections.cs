@@ -22,6 +22,10 @@ public sealed record SelectionReadResult(SelectionObservation? Observation, stri
 {
     public SelectedLocalMap? LocalMap { get; init; }
     public LobbyViewport? Viewport { get; init; }
+
+    /// <summary>The requested list component was absent on both walks of the menu.</summary>
+    public bool ListScreenMissing { get; init; }
+
     public RoomViewport? Room { get; init; }
 }
 

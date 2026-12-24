@@ -8,6 +8,8 @@ internal sealed partial class MapReviewForm
     internal Task CheckSampleDownload(string path) => Act(recheckOnly: true, import: path);
 
     internal Task CheckSampleBatch(string[] paths) => Act(imports: paths);
+
+    internal void DiagnosticShortcut(Keys keys) => OnKeyDown(new(keys));
 }
 
 internal static partial class Program
@@ -142,6 +144,13 @@ internal static partial class Program
             throw new InvalidOperationException("Clear all left some maps checked.");
         Toggle(3);
         Toggle(4);
+        grid.CurrentCell = grid.Rows[0].Cells[0];
+        view.DiagnosticShortcut(Keys.Alt | Keys.Right);
+        if (grid.CurrentCellAddress.Y != 1)
+            throw new InvalidOperationException("Alt+Right must advance to the next result.");
+        view.DiagnosticShortcut(Keys.Alt | Keys.Left);
+        if (grid.CurrentCellAddress.Y != 0 || !ButtonFor("Clear").Enabled)
+            throw new InvalidOperationException("Alt+Left must return without clearing checked files.");
         grid.DiagnosticClickHeader(2);
         grid.DiagnosticClickHeader(2);
         grid.CurrentCell = grid.Rows.Cast<DataGridViewRow>().Single(r => Equals(r.Cells[2].Value, Name(3))).Cells[0];

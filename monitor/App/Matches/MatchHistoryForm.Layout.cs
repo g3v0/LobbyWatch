@@ -43,7 +43,7 @@ internal sealed partial class MatchHistoryForm
         void ShowPreferences()
         {
             preferences.Visible = preferencesOpen;
-            preferencesRow.Height = preferencesOpen ? 86 : 0;
+            preferencesRow.Height = preferencesOpen ? LogicalToDeviceUnits(86) : 0;
         }
         optionsButton.Click += (_, _) =>
         {
@@ -238,7 +238,7 @@ internal sealed partial class MatchHistoryForm
             Margin = Padding.Empty,
         };
         rosterLayout.ColumnStyles.Add(new(SizeType.Percent, 100));
-        rosterLayout.RowStyles.Add(new(SizeType.Absolute, 32));
+        rosterLayout.RowStyles.Add(new(SizeType.Absolute, LogicalToDeviceUnits(32)));
         rosterLayout.RowStyles.Add(new(SizeType.Percent, 100));
         rosterLayout.RowStyles.Add(new(SizeType.AutoSize));
         rosterLayout.RowStyles.Add(new(SizeType.AutoSize));
@@ -279,7 +279,7 @@ internal sealed partial class MatchHistoryForm
         var overviewPage = new TabPage("Overview");
         var overviewScroll = new WardScrollPanel { Dock = DockStyle.Fill, AutoScroll = true };
         selectedMatch.Dock = DockStyle.Top;
-        selectedMatch.Height = 238;
+        selectedMatch.Height = LogicalToDeviceUnits(238);
         overviewScroll.Controls.Add(selectedMatch);
         overviewScroll.Controls.Add(matchMap);
         overviewPage.Controls.Add(overviewScroll);
@@ -377,7 +377,10 @@ internal sealed partial class MatchHistoryForm
                 ? "No map-file standing is recorded for this game."
                 : null
         );
-        matches.RowTemplate.Height = 56;
+        matches.RowTemplate.Height = Math.Max(
+            LogicalToDeviceUnits(56),
+            AppTheme.Strong.Height + AppTheme.Small.Height + LogicalToDeviceUnits(16)
+        );
         foreach (var table in new[] { matches, participants })
         {
             table.CellPainting += (_, e) =>

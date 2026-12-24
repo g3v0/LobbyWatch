@@ -115,6 +115,8 @@ internal sealed partial class MainForm
 
     void RenderMonitorHeading()
     {
+        // On paused Current the empty roster provides Resume, unless a note editor covers it.
+        pause.SetVisible(settings.MonitoringEnabled || !SimpleCurrent || quickPlayers?.IsEditing == true);
         if (SimpleCurrent)
             monitorHeading.ShowHeading(currentHeading.State, currentHeading.Game);
         else
@@ -167,8 +169,8 @@ internal sealed partial class MainForm
         playerGame.Text = GameText.Plain(visit.LobbyName.Length > 0 ? visit.LobbyName : visit.MapName);
         ArrangeMonitor();
         RefreshQuickPlayers();
-        if (quickRoster.Visible)
-            quickRoster.Focus();
+        if (quickPlayers?.RosterVisible == true)
+            quickPlayers.FocusRoster();
         else
             playerHeader.Controls["BackToHistory"]?.Focus();
     }
@@ -203,7 +205,7 @@ internal sealed partial class MainForm
             simpleMonitoringBadge.SetVisible(!advanced && !current);
             historyFilter.SetVisible(!current && !reviewing);
             playerHeader.SetVisible(reviewing);
-            main.RowStyles[2].Height = current ? 0 : 56;
+            main.RowStyles[2].Height = current ? 0 : LogicalToDeviceUnits(56);
             mapCount.SetVisible(advanced);
             mapCard.SetVisible(advanced || current);
             currentLobbyPlayers.SetVisible(advanced);
@@ -238,12 +240,7 @@ internal sealed partial class MainForm
             return;
         advancedLayout = advanced;
         LeaveVisitPlayers();
-        quickRoster.AccessibleName = advanced
-            ? "Players, personal ratings and game ELO"
-            : "Players, personal ratings, game ELO and notes";
-        quickRoster.AccessibleDescription = advanced
-            ? ""
-            : "Choose the pencil or press Enter to rate a player or edit a private note.";
+        quickPlayers?.ApplyMode(advanced);
         var rail = (TableLayoutPanel)shell.GetControlFromPosition(0, 0)!;
         rail.Padding = advanced ? new(14, 12, 14, 8) : new(9, 12, 9, 8);
         var brand = (TableLayoutPanel)rail.GetControlFromPosition(0, 0)!;

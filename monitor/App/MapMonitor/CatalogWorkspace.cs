@@ -70,7 +70,7 @@ internal sealed class CatalogWorkspace : WorkspaceForm
         return tab;
     }
 
-    static WardCard Inspector(WardEvidence details, Control commands)
+    static WardCard Inspector(WardEvidence details, Control commands, Control? header = null, bool actionsAtBottom = false)
     {
         var scroll = new WardScrollPanel
         {
@@ -84,16 +84,35 @@ internal sealed class CatalogWorkspace : WorkspaceForm
         var panel = new TableLayoutPanel
         {
             ColumnCount = 1,
-            RowCount = 2,
+            RowCount = actionsAtBottom ? 4 : 2,
             Dock = DockStyle.Fill,
             BackColor = AppTheme.Surface,
         };
         panel.ColumnStyles.Add(new(SizeType.Percent, 100));
-        panel.RowStyles.Add(new(SizeType.AutoSize));
-        panel.RowStyles.Add(new(SizeType.Percent, 100));
-        commands.Margin = new(0, 0, 0, 6);
-        panel.Controls.Add(commands, 0, 0);
-        panel.Controls.Add(WardScrollTrack.Wrap(scroll), 0, 1);
+        if (actionsAtBottom)
+        {
+            panel.RowStyles.Add(new(SizeType.AutoSize));
+            panel.RowStyles.Add(new(SizeType.Percent, 100));
+            panel.RowStyles.Add(new(SizeType.AutoSize));
+            panel.RowStyles.Add(new(SizeType.AutoSize));
+            if (header != null)
+            {
+                header.Margin = new(0, 0, 0, 4);
+                panel.Controls.Add(header, 0, 0);
+            }
+            panel.Controls.Add(WardScrollTrack.Wrap(scroll), 0, 1);
+            panel.Controls.Add(AppTheme.Divider(new(0, 6, 0, 6)), 0, 2);
+            commands.Margin = Padding.Empty;
+            panel.Controls.Add(commands, 0, 3);
+        }
+        else
+        {
+            panel.RowStyles.Add(new(SizeType.AutoSize));
+            panel.RowStyles.Add(new(SizeType.Percent, 100));
+            commands.Margin = new(0, 0, 0, 6);
+            panel.Controls.Add(commands, 0, 0);
+            panel.Controls.Add(WardScrollTrack.Wrap(scroll), 0, 1);
+        }
         var card = new WardCard { Padding = new(12, 6, 8, 8) };
         card.Controls.Add(panel);
         return card;
@@ -115,22 +134,23 @@ internal sealed class CatalogWorkspace : WorkspaceForm
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 3,
+            RowCount = 4,
             Padding = new(20, 12, 20, 12),
         };
         layout.ColumnStyles.Add(new(SizeType.Percent, 100));
         layout.RowStyles.Add(new(SizeType.AutoSize));
         layout.RowStyles.Add(new(SizeType.AutoSize));
         layout.RowStyles.Add(new(SizeType.Percent, 100));
-        layout.Controls.Add(TitleRow(Text, updates), 0, 0);
+        layout.RowStyles.Add(new(SizeType.AutoSize));
+        layout.Controls.Add(TitleRow(Text), 0, 0);
         layout.Controls.Add(toolbar, 0, 1);
         var card = new WardCard { Padding = new(8) };
         card.Controls.Add(grid);
         var caption = AppTheme.Label("Map details", AppTheme.Strong, AppTheme.Info);
         caption.AutoSize = true;
-        var header = CommandRow(caption, entryActions);
-        header.Name = "CatalogEntryActions";
-        header.MinimumSize = new(0, entryActions.Max(button => button.PreferredSize.Height + button.Margin.Vertical));
+        var entryBar = CommandRow(new Panel { Dock = DockStyle.Fill, Height = 1, Margin = Padding.Empty }, entryActions);
+        entryBar.Name = "CatalogEntryActions";
+        entryBar.MinimumSize = new(0, entryActions.Max(button => button.PreferredSize.Height + button.Margin.Vertical));
         var split = new WardSplit(stacked: true, label: "Resize catalog entries and details")
         {
             Name = "CatalogBrowserSplit",
@@ -146,7 +166,7 @@ internal sealed class CatalogWorkspace : WorkspaceForm
                     Math.Max(room * 45 / 100 + grid.RowTemplate.Height / 2, room - AppTheme.Body.Height * 23)
                 ),
         };
-        split.SetPanes(card, Inspector(details, header));
+        split.SetPanes(card, Inspector(details, entryBar, header: caption, actionsAtBottom: true));
         var rail = new WardCard { Padding = new(6) };
         var railLayout = new TableLayoutPanel
         {
@@ -180,6 +200,7 @@ internal sealed class CatalogWorkspace : WorkspaceForm
         };
         columns.SetPanes(rail, split);
         layout.Controls.Add(columns, 0, 2);
+        layout.Controls.Add(ActionFooter("CatalogBrowserFooter", [], [updates]), 0, 3);
         Controls.Add(layout);
         AppTheme.Window(this);
         AppTheme.Apply(this);

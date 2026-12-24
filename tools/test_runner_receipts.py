@@ -196,6 +196,22 @@ class RunnerReceiptTests(unittest.TestCase):
             self.assertEqual(receipt['results'], [])
             self.assertEqual(len(receipt['failures']), 1)
 
+    def test_optional_benchmark_does_not_replace_a_required_ui_suite(self):
+        def benchmark(command, timeout, visible):
+            Path(command[-1]).write_text('{"passed": true, "checks": 1}', encoding='utf-8')
+            return 0
+
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / 'results'
+            with patch.object(ui, 'SUITES', ('workspace',)), \
+                 patch.object(sys, 'argv', ['runner', folder, str(output), '--suite', 'perf-benchmark']), \
+                 patch.object(hidden_desktop, 'available', return_value=True), \
+                 patch.object(ui.hidden_desktop, 'run', side_effect=benchmark):
+                ui.main()
+            summary = json.loads((output / 'ui-results.json').read_bytes())
+            self.assertEqual(summary['requestedSuites'], ['perf-benchmark'])
+            self.assertFalse(summary['fullRun'])
+
     def test_bad_ui_receipts_do_not_hide_later_suites(self):
         receipts = {
             'truncated': ('{"passed":', 0),
@@ -288,6 +304,23 @@ class RunnerReceiptTests(unittest.TestCase):
                         with self.assertRaises(SystemExit):
                             capture.main()
                         self.assertEqual(printed.getvalue(), '')
+
+    def test_guide_options_capture_is_hidden_and_uses_only_sample_data(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            output = root / 'guide'
+            args = ['runner', folder, str(output), '--guide-options']
+            with patch.object(hidden_desktop, 'available', return_value=True), \
+                 patch.object(hidden_desktop, 'run', return_value=1) as launch:
+                for extra in (['--state', folder], ['--visible'], ['--grid-drags']):
+                    with self.subTest(extra=extra), patch.object(sys, 'argv', args + extra), \
+                         patch.object(sys, 'stderr', new_callable=io.StringIO), self.assertRaises(SystemExit):
+                        capture.main()
+                launch.assert_not_called()
+                with patch.object(sys, 'argv', args), self.assertRaisesRegex(SystemExit, 'No receipt'):
+                    capture.main()
+                launch.assert_called_once_with([str(root / 'LobbyWatch.exe'), '--guide-options-capture',
+                                                str(output)], 180, False)
 
     def test_grid_drags_require_an_explicit_capture_option(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -44,7 +44,7 @@ internal sealed partial class MainForm
             Margin = Padding.Empty,
         };
         main.ColumnStyles.Add(new(SizeType.Percent, 100));
-        foreach (int height in new[] { 60, 0, 56 })
+        foreach (int height in new[] { LogicalToDeviceUnits(60), 0, LogicalToDeviceUnits(56) })
             main.RowStyles.Add(new(SizeType.Absolute, height));
         main.RowStyles.Add(new(SizeType.Percent, 100));
         // Only the lists give up height when an extra status row appears.
@@ -82,7 +82,7 @@ internal sealed partial class MainForm
                     return;
                 e.SuppressKeyPress = true;
             }
-            if (e.KeyCode == Keys.Escape && reviewedVisit != null && quickEditing == null)
+            if (e.KeyCode == Keys.Escape && reviewedVisit != null && quickPlayers?.IsEditing != true)
             {
                 ShowMonitor(true);
                 e.SuppressKeyPress = true;
@@ -94,7 +94,7 @@ internal sealed partial class MainForm
                     e.SuppressKeyPress = workspaces.GetValueOrDefault(activeWorkspace)?.FocusSearch() == true;
                     return;
                 }
-                if ((SimpleCurrent || reviewedVisit != null) && quickEditing == null)
+                if ((SimpleCurrent || reviewedVisit != null) && quickPlayers?.IsEditing != true)
                     ShowMonitor(true);
                 if (search.Visible)
                 {
@@ -557,7 +557,7 @@ internal sealed partial class MainForm
         if (mapCard == null || historyScope.DroppedDown || dashboardLayout is not { } main)
             return;
         FitTechnicalStatus();
-        bool compact = !settings.Presentation.AdvancedMode || ClientSize.Height < 750;
+        bool compact = !settings.Presentation.AdvancedMode || ClientSize.Height < LogicalToDeviceUnits(750);
         mapCard.SetCompact(compact, simple: !settings.Presentation.AdvancedMode);
         int height =
             !settings.Presentation.AdvancedMode && browsingHistory

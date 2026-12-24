@@ -177,6 +177,24 @@ internal static partial class SelectionTests
         Reject(() => v.Data(3, 4), "weak pointer rejected", Check);
         var external = f.External("__DEBUG");
         Check(v.String(external) == "__DEBUG", "uncached Blink string decoded without invoking virtual code");
+        try
+        {
+            new Fixture(joinedRoom: true).ReadRows();
+            throw new Exception("A joined room was still treated as the Custom Games list");
+        }
+        catch (CefSelectionMissing missing)
+        {
+            Check(missing.ScreenMissing, "a mounted joined room has no Custom Games owner");
+        }
+        try
+        {
+            CefV8.Required([], "gameId");
+            throw new Exception("A missing row property was accepted");
+        }
+        catch (CefSelectionMissing missing)
+        {
+            Check(!missing.ScreenMissing, "a changing row does not mean the list closed");
+        }
         var hover = new Fixture(browserRows: true);
         hover.ChangeHoveredRow(7);
         Check(

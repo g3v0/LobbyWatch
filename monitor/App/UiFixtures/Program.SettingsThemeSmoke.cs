@@ -553,6 +553,36 @@ internal static partial class Program
                 );
             }
             timed.Presentation.AdvancedMode = false;
+            // The running monitor can await a provider change after writing the settings.
+            // Keep edits made in that interval distinct from the submitted values.
+            var pendingSave = new TaskCompletionSource();
+            using (var form = new SettingsForm(() => timed, _ => pendingSave.Task) { ShowInTaskbar = false })
+            {
+                form.Show();
+                var apply = (Button)form.Controls.Find("ApplySettings", true).Single();
+                var status = form.Controls.Find("SettingsChangeStatus", true).Single();
+                var label = (TextBox)form.Controls.Find("CategoryLabel.Unknown", true).Single();
+                var skill = (CheckBox)form.Controls.Find("LocalSkillSetting", true).Single();
+                label.Text = "First label";
+                ((Button)form.AcceptButton!).PerformClick();
+                Check(!apply.Enabled && status.Text == "Saving…", "Save shows its pending state");
+                label.Text = "Second label";
+                skill.Checked = !skill.Checked;
+                pendingSave.SetResult();
+                Application.DoEvents();
+                Check(
+                    form.Visible && apply.Enabled && label.Text == "Second label"
+                        && form.EditedSettings?.Presentation.Unknown.Label == "First label"
+                        && status.Text == "2 unsaved changes",
+                    "Finishing a save must leave later edits pending and the dialog open"
+                );
+                apply.PerformClick();
+                Check(
+                    !apply.Enabled && form.EditedSettings?.Presentation.Unknown.Label == "Second label"
+                        && form.EditedSettings.Presentation.LocalSkill == skill.Checked,
+                    "Apply persists the edits made during the last save"
+                );
+            }
             var store = new SettingsStore(Path.Combine(root, "apply-settings.json"));
             int writes = 0;
             bool failWrite = false;

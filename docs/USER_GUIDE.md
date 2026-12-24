@@ -8,13 +8,16 @@
 | Check a lobby or choose a map to host | [Custom Games and Create Game](#monitoring-lobbies-and-create-game) |
 | Understand a warning or compare hashes | [Reading the verdict](#verdicts-warnings-and-map-evidence) |
 | Review downloaded files, duplicates or missing maps | [Folder review](#review-a-folder) |
-| Switch modes or open a page in another window | [Interface and navigation](#simple-and-advanced-modes) |
+| Switch modes, detach windows or check shortcuts | [Interface and navigation](#simple-and-advanced-modes) and [keyboard shortcuts](#keyboard-shortcuts) |
+| Change lobby icons, host warnings or notifications | [In-game icons](#lobby-icons-and-host-warnings) and [desktop alerts](#badge-placement-and-notifications) |
 | Check which maps and editions LobbyWatch can verify | [Supported maps](SUPPORTED_MAPS.md) |
-| Browse releases or change map sources | [Map catalogs](#map-catalogs) and [catalog updates](#catalog-updates) |
+| Browse releases or change map sources *(Advanced)* | [Map catalogs](#map-catalogs) and [catalog updates](#catalog-updates) |
 | Look up a player, edit notes or open the HUD | [Players and displays](#players-game-hud-and-displays) |
-| Understand a result or import an older game | [Match history](#match-history-and-post-game-review) and [replay options](#replay-options-and-map-standing) |
+| Understand a result or import an older game *(Advanced)* | [Match history](#match-history-and-post-game-review) and [replay options](#replay-options-and-map-standing) |
 | Update the app or return to the previous build | [Updates and rollback](#app-and-definition-updates) |
-| Fix a connection problem or back up my data | [Troubleshooting](#troubleshooting-and-data-storage) |
+| Fix a connection problem, read exit logs or back up data | [Troubleshooting](#troubleshooting-and-data-storage) |
+
+Expand **Show…** beside a task to see the controls. The examples use sample folders and player records. In **Settings**, press **Ctrl+F** to search for an option.
 
 ## Getting started
 
@@ -24,38 +27,39 @@ On Windows x64, [extract the Windows ZIP](RELEASE_NOTES.md#install) and open `Lo
 2. Confirm the folder where Warcraft downloads maps. The default is `Documents\Warcraft III\Maps\Download`. You can change it under **Settings → Maps**.
 3. Choose your overlay, HUD and match review preferences. Select **Start LobbyWatch**. You can revisit these choices in **Settings → Run setup…**.
 
+<details>
+<summary>Show the three setup screens</summary>
+
+![Step 1 of setup with Monitor Warcraft III enabled and the option to check folders while paused](images/setup-welcome.png)
+
+![Step 2 with Choose folder next to the example download path and Offer map updates on startup switched off](images/setup-maps.png)
+
+![Step 3 with separate switches for lobby information, the players HUD and post-game review above Start LobbyWatch](images/setup-displays.png)
+
+</details>
+
 ### Try a first check
 
 **With Warcraft closed**, open **Check folder** in the sidebar. Review the prefilled path and choose **Start check**. Open a category to see individual files. Checking alone leaves your files in place.
 
+<details>
+<summary>Show where to choose a folder and start a check</summary>
+
+**Browse…** changes the folder for this check only. **Use download folder** returns to the path you set in **Settings → Maps**.
+
+![Check folder with the example path, Browse, Use download folder and Start check](images/simple-folder-path.png)
+
+</details>
+
 **With Warcraft open**, highlight a listing in **Custom Games**. On **Current**, select **Details** to compare what the host advertises with the files on your PC. Use **History** to revisit a lobby. To check a map before hosting, select its file in **Create Game**.
 
-Live game readers support Warcraft III **3.0.1.24371**. Local file checks and replay import work independently of the game build. The screenshots below use sample data.
+Live game readers support Warcraft III **3.0.1.24371**. Local file checks and replay import work independently of the game build.
 
 ![Folder check comparing a flagged file with an official copy already on disk](images/getting-started.png)
 
 ---
 
 ## Interface layout and modes
-
-### App and definition updates
-
-Open **Settings → Updates** in either mode. The page shows the installed version, the latest eligible release, signed map revision and last successful checks. A new app release also appears on the Settings button and in the tray menu.
-
-**Compare defaults** in Settings shows how your choices differ from a new profile. It includes unsaved edits, subscription settings and counts of saved layout preferences. It hides custom paths and feed addresses. Close the comparison to keep editing.
-
-**App checks** run when due, including at startup, with a one-hour retry after a failure. The default interval is 24 hours. Choose **Manual** or a preset from 6 hours to 7 days under **Settings → Updates**. A recent successful check carries over when you restart. This contacts GitHub even when game monitoring is paused. You can turn off scheduled checks and still use **Check now**. **Stable** is the default. **Stable and release candidates** includes previews and final versions. Apply changes to the channel before checking. Switching channels cannot downgrade the app.
-
-1. Read the release notes. **Remind me later** hides the notice for 24 hours. **Skip version** hides it for that version. Both leave manual installation available.
-2. Close Warcraft III. Choose **Download and install…** and confirm. A verified ZIP waits for the current session to end. You can close Settings during download. Return here to see progress or **Cancel update**.
-3. When the download finishes, choose **Exit** from the tray menu. Closing to the tray keeps the app running. An incomplete download is discarded on exit. If Warcraft is running or its status is uncertain, the app cancels installation. Request the update again after closing Warcraft.
-4. LobbyWatch reopens by default. Clear the restart option and apply before exit to reopen it yourself. Keep using your original shortcut. The original folder must be writable and have room for the new copy in `LobbyWatch.updates`. Leave that folder and its contents together. Portable configuration files stay next to the original executable.
-
-**Remove unused versions…** checks old installations against their signed package records before removing them. Close Warcraft III first. Current, rollback and backup versions stay in place. Older folders without a receipt and folders with extra or modified files are skipped.
-
-**Roll back…** switches to the previous app on exit. If a trial version fails to show its main window, use the original shortcut again to return to the previous version. Rollback leaves settings and history in place. An older app may not understand newer history formats. Back up your data before an upgrade if you may need to go back.
-
-**Check definitions** refreshes only the signed map catalog. Enabled definitions update every 30 minutes by default while monitoring and take effect immediately. For a failed check, the last verified catalog stays active. If a new format requires a newer app, upgrade first. [Catalog updates](#catalog-updates) controls feed addresses and subscriptions. **Maps → Offer map updates on startup** concerns the Warcraft map files themselves.
 
 ### Simple and Advanced modes
 
@@ -65,7 +69,7 @@ The **Notes** column previews each private note next to the pencil. Click the pe
 
 **History** on the left shows previous lobbies and map files. Choose **View details** for the map evidence and players grouped by team. Use **View players** to edit notes and ratings. If no players were recorded, the app says so. Use **Back to history** to return to the game you selected. A BattleTag search in Advanced mode only filters the Advanced roster.
 
-**Alt+1** opens Current and **Alt+2** opens History. Switching tabs keeps the window the same size. Each mode remembers its size while the app is running.
+In Simple mode, **Alt+1** opens Current, **Alt+2** opens History and **Alt+3** opens Check folder. While waiting for Warcraft, you can also choose **Check downloaded maps…** on Current. When monitoring is paused, that button changes to **Resume monitoring**. Switching tabs keeps the window the same size. Each mode remembers its size while the app is running.
 
 ![Current map and live roster in Simple mode](images/monitor.png)
 
@@ -76,16 +80,39 @@ Turn on **Advanced** above Settings to see the current card, history list and in
 - Switching pages keeps your filters, selections, and unsaved player notes in place.
 - Choose **Open in window** to detach **Check folder** in either mode or a workspace such as **Players** in Advanced. Close that window or choose **Bring back** to return it to the app.
 - Open **Settings** and press **Ctrl+F** to find a setting by name or option. Press **Enter** for the first match and **F3** for the next. **In game** covers lobby icons, notes and the HUD. **Displays** covers the desktop badge.
-- **Unsaved changes** in the Settings footer takes you to the next edited field. Blue dots mark edited fields and their tabs. Right-click an accent’s **Edit** button to read its exact color value. **Reset page…** asks for confirmation before restoring defaults on the current tab. Check the pending edits before saving. Other tabs, files, player notes and history stay intact.
+- **Unsaved changes** in the Settings footer takes you to the next edited field. Right-click an accent’s **Edit** button to read its exact color value. **Reset page…** asks for confirmation before restoring defaults on the current tab. Check the pending edits before saving. Other tabs, files, player notes and history stay intact.
 - In **Settings**, a blue dot marks each unsaved edit and each tab that contains one. **Apply** saves changes across all tabs and keeps the dialog open. **Save** saves and closes it. **Cancel** discards edits made since the last save. The mouse wheel scrolls the page and leaves dropdown choices and numbers alone.
 - Under **Settings → General → Main window**, configure window buttons independently:
   - **When minimized (−):** **Minimize to taskbar** (default) or **Minimize to tray**. Both keep monitoring active.
   - **When closed (×):** **Close application** (default) or **Close to tray** (keeps monitoring running).
 - Double-click the notification-area icon to reopen LobbyWatch. Choosing **Exit** from the tray menu always quits (checking for unsaved player notes first).
 
+<details>
+<summary>Show Settings → General and unsaved edits</summary>
+
+Here, **When closed** has changed to **Close to tray**. The dot on **Maps** means there’s another change on that tab. Choose **2 unsaved changes** to find it.
+
+![General tab with Close to tray selected, blue dots beside edited settings and two unsaved changes next to Reset page](images/settings-general-pending.png)
+
+</details>
+
 ### Built-in context help
 
 Right-click any history row, table cell, column header, or status value to read its full text. Right-click a button or action—including disabled ones—to see what it does or what it needs before it can run. Press **F1** (or click **Help (F1)**) for page or control help, and **Shift+F10** or the Menu key for keyboard context help. Press **Esc** or click outside to dismiss a help popup. Search and note text fields retain standard editing menus.
+
+### Keyboard shortcuts
+
+| Where | Shortcut | Action |
+| --- | --- | --- |
+| Main window (Simple) | **Alt+1** / **Alt+2** / **Alt+3** | Switch to **Current**, **History**, or **Check folder** |
+| Main window (Advanced) | **Alt+1** – **Alt+4** | Switch to **Map monitor**, **Players**, **Matches**, or **Local maps** |
+| Pages with search | **Ctrl+F** | Focus the search or filter box. In **Settings**, press **F3** for the next match. |
+| Any page | **F1** / **Shift+F10** | Open page help or keyboard context help for the focused control |
+| Players / Match review | **Ctrl+S** | Save the current player’s private note, rating, and Avoid flag |
+| Check folder (Review) | **Alt+Left** / **Alt+Right** | Move to the previous or next result without changing checkmarks |
+| Check folder (Guided cleanup) | **Space** / **Ctrl+A** | Toggle the highlighted file’s **Pick** box / select all eligible files |
+| In Warcraft III | **Ctrl+Shift+G** | Toggle the in-game **Players HUD** |
+| Players HUD | **1–5** / **Space** / **F2** | Select the matching cell first. Use **1–5** in **Rating**, **Space** in **Avoid**, or **F2** in **Note**. **Enter** saves a note and **Esc** cancels the edit. |
 
 ---
 
@@ -104,6 +131,15 @@ Choose the **Players** tab in the Advanced inspector to see the selected game's 
 
 An official map’s history card shows **Official release (Verified)** when LobbyWatch has matching local file evidence, or **Official release (Advertised)** when identification rests on the recorded hash alone. **Wrong file in use** takes priority when Warcraft used a file with a different hash from the one the host advertised. The **Selected history entry** heading identifies the row and time you’re inspecting, even if the current lobby has the same name. Open **Details** to see other local files with the same filename or in-game map title.
 
+<details>
+<summary>Show verified and advertised maps in History</summary>
+
+The first two lobbies show the same version. LobbyWatch verified the first against a local file. For the second it has only the advertised hash.
+
+![Simple History with the lobby filter and search above the list and View details and View players below it](images/simple-history.png)
+
+</details>
+
 An engraved scene spans each history card and fades behind the map name and verdict. Verified publisher releases also show the map family's lettering where space permits. A forked road marks a reviewed unofficial variant, a torn chart marks a file that needs attention, and a broken seal marks a known cheat. A gold **Win** or violet **Loss** pennant shows your recorded personal result for that played game. A detail in the verified map engraving picks up the same colour.
 
 - On narrow History cards the map and time share a line. The verdict moves below them. Right-click the card for the full map name and file details.
@@ -116,9 +152,17 @@ An engraved scene spans each history card and fades behind the map name and verd
 
 When you switch the History filter to **Local map files**, identical map files (same SHA-256) are grouped into a single steady entry. Enable **Settings → Maps → Show map location counts** (off by default) to display how many copies share that hash. Grouping never deletes files or hides changed files, conflicting verdicts, or hash failures; **View details** lists every path.
 
+Use **Settings → Maps → Choose map folder…** to change Warcraft’s download folder, or **Settings → Maps → Choose Warcraft executable…** if the game path is not detected automatically.
+
+<details>
+<summary>Show Settings → Maps, including the download folder and history options</summary>
+
+![Maps tab with separate buttons for the map folder and Warcraft executable, followed by history and search options](images/settings-maps.png)
+
+</details>
+
 ### Joining a lobby and mid-game behavior
 
-- Use **Settings → Maps → Choose map folder…** to change Warcraft’s download folder, or **Settings → Maps → Choose Warcraft executable…** if the game path is not detected automatically.
 - **Pause monitoring** pauses automatic game observation without blocking manual file checks.
 - You can open LobbyWatch inside a lobby. The next populated room update supplies the room, host and players. A quiet room can stay unknown until someone joins or changes a slot.
 - Open LobbyWatch during a match and leave menu following enabled. Once Warcraft writes more of its temporary replay, LobbyWatch can show the room, host, map and identified players. **Replay map SHA-1** identifies the digest in the recording. The start time can stay unknown if you missed the lobby.
@@ -147,6 +191,17 @@ Open **Settings → Monitoring** in Advanced mode to configure how LobbyWatch re
   - **Final scoreboard (ms):** 250–5,000 ms (default `2,000` ms). Controls how often LobbyWatch reads the in-game final scoreboard during a supported Legion TD match (results are saved once two reads agree, then polling stops).
 
 Choose **Apply** or **Save** to change intervals without restarting. Shorter intervals use more resources. Warcraft controls when new listings arrive. A final scoreboard can be missed if you leave between checks.
+
+<details>
+<summary>Show Settings → Monitoring and the check intervals</summary>
+
+![Monitoring tab with switches for menu access, session confirmation, local checks and following the highlighted lobby](images/settings-monitoring.png)
+
+Scroll down to **Custom Games** to find the advertised hash switch and the four intervals.
+
+![Monitoring tab scrolled to the advertised hash switch and intervals for list icons, listing hashes, highlights and the final scoreboard](images/settings-monitoring-intervals.png)
+
+</details>
 
 ---
 
@@ -234,7 +289,24 @@ The action button shows how many maps you checked. Review the list and confirm o
 2. **Restore names** offers the publisher’s filename for a verified copy. For example, moving a fake `River.w3x` frees that name for an official `River~1.w3x` or `River (2).w3x`. A filename that is still taken blocks the rename.
 3. **Missing maps** offers the newest stable release on file when there’s a single clear replacement for a flagged map. A signed warning can identify the series even if someone renamed the file. The details keep the original version claim for comparison. If you already have the suggested release under any filename, the suggestion disappears. Check the releases you want and choose **Get maps…**. After confirmation, LobbyWatch downloads direct files, verifies each publisher SHA-256 and adds matching files under their official names. When only a publisher page is available, it opens in your browser. Save the maps there, then check those releases and choose **Check downloads…** to select the saved files together. LobbyWatch matches them by hash regardless of order. For other releases, choose **Browse catalog**.
 
-Use the arrows to read another row without changing your checkmarks. **Skip** leaves the checked maps alone and advances to the next suggestion. With no checkmarks, it skips only the highlighted row. Choose **All files** to browse and resume later in the same window. **More views → Missing maps** also works outside the guide. **Finish review** summarizes changes, unreadable files and remaining warnings. **Review again** includes skipped suggestions. A folder with zero warnings can contain unverified maps.
+<details>
+<summary>Show the three Guided cleanup steps</summary>
+
+**1. Flagged files.** Select a row to read the finding. Use **Pick** to include a file in a batch.
+
+![Flagged files with Pick boxes and actions to quarantine, recycle or skip the selected file](images/cleanup-flagged.png)
+
+**2. Restore names.** Compare **Filename** with **Official name** before choosing **Rename…**.
+
+![Restore names comparing Legion TD 11.4 with a numbered filename and the publisher’s original filename](images/cleanup-rename.png)
+
+**3. Missing maps.** In this example, use **Download in browser…**, then **Check download…** to verify the saved file.
+
+![Missing maps with the suggested Legion TD 11.5 release, its source and the Check download and Download in browser buttons](images/cleanup-missing.png)
+
+</details>
+
+Use the arrows or press **Alt+Left** and **Alt+Right** to move between results without changing your checkmarks. **Skip** leaves the checked maps alone and advances to the next suggestion. With no checkmarks, it skips only the highlighted row. Choose **All files** to browse and resume later in the same window. **More views → Missing maps** also works outside the guide. **Finish review** summarizes changes, unreadable files and remaining warnings. **Review again** includes skipped suggestions. A folder with zero warnings can contain unverified maps.
 
 **Check download…** reads one saved map. If its SHA-256 matches a recorded publisher release, review the destination and both hashes before choosing **Copy to folder**. The destination is the folder you checked, normally Warcraft III’s Maps\Download folder. LobbyWatch keeps the original download and refuses to overwrite a file. If you saved directly into the checked folder, choose **Re-check folder** instead.
 
@@ -265,6 +337,15 @@ Click **Finding** to sort by priority or choose **In-game map name** or **Filena
 
 Under **Settings → Maps**, **Refresh publisher list** checks for new release metadata. **Offer map updates on startup** is off by default. With monitoring and local file checks enabled, it checks the configured download folder and subfolders while Warcraft is closed. An older verified installation and a recent publisher check can make **Map updates** appear on Map monitor. Open it to review the available versions, publishers and websites. No files are downloaded or installed automatically. After saving a map, **Re-check folder** opens the full results for the same folder and its subfolders.
 
+<details>
+<summary>Show Settings → Maps → Publisher releases</summary>
+
+Scroll past **Local map images** to find the startup switch and **Refresh publisher list**.
+
+![Maps tab scrolled to Load automatically, Offer map updates on startup and Refresh publisher list](images/settings-map-updates.png)
+
+</details>
+
 For a separate JSON report, open PowerShell in the extracted folder and run `.\runtime\LobbyWatch.Cli.exe --review-folder ".\Maps\Download" --recursive`. Omit `--recursive` for only that folder. Add `--refresh` to check the publisher and signed feed. The command uses a temporary catalog with bundled data and never changes map files. The report leaves out personal trust entries.
 
 For one map, `.\runtime\LobbyWatch.Cli.exe --check-source ".\Maps\Example.w3x"` refreshes publisher information and reports the local SHA-256 and any matching release. Both commands are optional. You can review maps in the desktop app without opening a terminal.
@@ -282,21 +363,24 @@ In **Advanced mode**, look under **Debug** in the sidebar for listings and conne
 
 Choose a map series on the left. Versions run newest first within each series. A date appears when the publisher supplies one. Use **All verdicts** to filter by classification, or search for a name, version or part of a hash. The counts on the left follow the filters. **Official release** identifies a publisher listing. **Verified** means an indexed copy on this PC matches its SHA-256. **Trusted release** can be your own decision in **My catalog**. Community claims cannot verify a release.
 
-**All enabled** combines matching publisher and built-in entries by SHA-256 and verdict. Different files with the same version stay separate and show a short hash. Select a row to copy the full hashes and inspect its sources. Use **Open source** or **Download** for available links. Drag the dotted divider above the details to resize them. Double-click to reset.
+**All enabled** combines matching publisher and built-in entries by SHA-256 and verdict. Different files with the same version stay separate and show a short hash. Select a row to copy the full hashes and inspect its sources. Drag the dotted divider above the details to resize them. Double-click to reset.
+
+Look below **Map details** for **Open source**, **Download** or **Download on Hive…**, depending on the selected release. Choose **Catalog updates** at the bottom of the window to manage sources.
 
 **On this PC** shows indexed SHA-256 matches under your configured Maps folder, including renamed copies. **No match** means the index has no current matching file. Use **Local maps → Check entire folder** to check additional files, then return to the catalog.
+
+<details>
+<summary>Show a release in Map catalogs</summary>
+
+Here, **Official release** identifies the publisher’s file. **No match** in the same row means LobbyWatch hasn’t found a matching copy on this PC.
+
+![Legion TD selected in Map catalogs with releases above the publisher, file hashes and local match details](images/catalog-series.png)
+
+</details>
 
 **Add…** next to **My catalog** records a decision by SHA-256. Enter a **Map series** to group related versions together. A blank series appears under **Uncategorized**. To use the fingerprint of a file selected in Map monitor, choose **My catalog → Add from Map monitor…**.
 
 Open **My catalog → View my entries** to inspect your decisions. Select one and choose **Remove entry…** to remove the decision and keep the file. The **My catalog** menu also lets you import and export JSON. A personal export includes your notes and excludes built-in warnings and subscriptions. Importing someone else’s decisions changes your verdicts after confirmation.
-
-### Shutdown diagnostics
-
-Open **Advanced mode → Debug → Game status**. **Last Warcraft exit** shows the last time LobbyWatch observed Warcraft disappear and the socket close result. Choose **Exit details…** to see local timestamps for events up to one minute before that check and ten seconds after it. A new game leaves the previous exit available. **Copy as text** copies the report without chat or account data. You can leave **Full bodies** off. Clearing the message buffer leaves this report intact.
-
-If no exit is recorded, keep monitoring on until Warcraft closes. A disconnected socket alone does not establish that Warcraft exited. If Warcraft freezes, note the time so you can compare it with the timeline.
-
-The local file `%LOCALAPPDATA%\LobbyWatch\shutdown.log` records UTC timestamps for game detection and exit, overlay tracking stopping, and socket events. `Socket.CloseAcknowledged` means LobbyWatch replied to the game's close request. `Socket.ReconnectDeferred` follows a going-away signal. `Socket.Aborted` can also occur during ordinary cancellation. `Game.ExitObserved` is the first poll that finds the game gone. The log cannot identify a keypress or prove why a hang happened. It keeps one previous file at about 64 KiB and contains no player names, session tokens or game messages.
 
 ## Catalog updates
 
@@ -317,6 +401,15 @@ In **Map catalogs**, the LobbyWatch view combines signed definitions, recorded L
 **Map sources** lists every covered series. Select one to see its publisher links, latest releases with file hashes, and the last successful checks on your PC. Stable and beta versions can both be current.
 
 The frequency dropdown saves your choice immediately. **Manual** stops scheduled requests and keeps saved matches. **Disable** withdraws that source's matches. Select the option marked **default** to restore the original interval. The signed feed has one schedule for all covered series. Choose presets from 15 minutes to daily for that feed, or hourly to daily for each community subscription. Other series have separate schedules only when this PC checks the publisher directly.
+
+<details>
+<summary>Show the update schedule for the signed catalog</summary>
+
+Select **LobbyWatch** on the left. Use the dropdown on the right to change its schedule or **Check selected** for a one-time refresh.
+
+![Catalog updates with LobbyWatch selected and the schedule, Check selected and Signed feed controls on the right](images/catalog-updates.png)
+
+</details>
 
 - **Legion TD** and **DBZ Tribute Reforged** each check GitHub about every 30 minutes by default while monitoring. Choose intervals from 5 minutes to daily. Choose **Check GitHub** to refresh one now or **Disable GitHub** to stop its checks and withdraw its direct matches. Signed entries stay available while the signed feed is enabled. **Awaiting hash** means a newly announced file still needs a hash. **GitHub downloads** opens the releases page in your browser.
 - **Direct Strike** offers **Check patch** and optional intervals from hourly to daily while monitoring. Existing six-hour schedules carry over. **Download on Hive…** opens the map page inside LobbyWatch. Downloads require your approval.
@@ -347,7 +440,7 @@ Game ELO comes from **Matches**. Right-click the figure for its source, date and
 
 ![Saved players with an Avoid flag, rating and private note editor](images/players.png)
 
-- Your own BattleTag (configured in **Matches → Replay options**) appears as **(You)** in match rosters and is omitted from ordinary saved-player lists (type your exact BattleTag to look yourself up).
+- Your own BattleTag (configured in **Advanced → Matches → Replay options**) appears as **(You)** in match rosters and is omitted from ordinary saved-player lists (type your exact BattleTag to look yourself up).
 - Personal ratings are color-coded (1/5 red, 2/5 orange, 3/5 amber, 4/5 light green, 5/5 green), and saved notes adopt that color—including host notes shown in lobby **Details**.
 - Under **Settings → General → Player names**, choose whether to italicize the numeric BattleTag suffix (default), the name, or neither.
 
@@ -359,13 +452,20 @@ A blue record beside the name shows locally tracked wins and losses, plus draws 
 
 The map verdict appears in colored text to the right of the game name, toward the Host field. A long game name moves the verdict just above that line. Ratings, notes and the verdict stay on the lobby while the HUD is open. You can turn them off under **Settings → In game → Joined lobbies**.
 
+<details>
+<summary>Show records and note buttons in a joined lobby</summary>
+
+![Joined lobby with blue records and plus buttons for adding notes beside the players’ names](images/joined-lobby.png)
+
+</details>
+
 ### Game HUD (`Ctrl+Shift+G`)
 
 While Warcraft III is in front, press **Ctrl+Shift+G** to toggle the in-game player HUD (can be disabled under **Settings → In game → Players HUD**; exclusive fullscreen may hide overlays):
 
 - **This game** — players in the current lobby or match.
 - **Last game** — the previous roster, with each player's personal outcome when known and the team outcome as a fallback.
-- **All players** — most recently seen players, with instant search across all saved records.
+- **All players** — most recently seen players, with instant search across all saved records (click the **×** inside the search box or press **Esc** to clear).
 
 The square beside a name is that player’s Warcraft color for the selected game. Right-click the name to read the color.
 
@@ -383,7 +483,20 @@ On very short screens the shortcut guide starts collapsed to make room for playe
 
 ### Desktop badge and alerts
 
+#### Lobby icons and host warnings
+
 In **Settings → In game → Custom Games**, choose **Before lobby name** (the default), **After ping**, or **Off**. This controls row icons in Warcraft and in LobbyWatch’s **Advanced mode → Debug → Custom games** table. In Warcraft, keep listing hash reads enabled. A check marks a trusted release, a warning calls for review, and a cross marks a known cheat. A question mark means evidence is pending or the map is unclassified. An outlined verdict uses the host’s advertised hash. A filled verdict uses a matching file checked on your PC. Right-click an icon or host in LobbyWatch’s table to see its details.
+
+<details>
+<summary>Show Settings → In game and the icons in Warcraft</summary>
+
+![In game tab with Before lobby name selected and separate switches for joined lobbies, the HUD shortcut and the map card](images/settings-in-game.png)
+
+![Warcraft III Custom Games with filled and outlined verdict icons before the lobby names](images/custom-games.png)
+
+Compare the filled warning in the first row with the outlined warning in the fourth. The [icon legend](../README.md#custom-games-list-icons) explains each pair.
+
+</details>
 
 The square **host icon** sits beside the round map verdict. It shows your rating from 1 to 5, a blue note symbol for a note alone, or a folded corner on the rating when you saved both. An amber person with a slash means **Avoid**. Hover over the square in the list or beside **Host** in the right pane to see the BattleTag, rating and note. Long notes are shortened here. Read them in full in **Players**. Clicks pass through to Warcraft.
 
@@ -405,6 +518,15 @@ A session counts as fake if **any** of its listings was fake. For example, one f
 
 When enabled, automatic warnings start at **three sessions** by default. A host gets a warning if **more than 50%** of all sessions were fake or **at least three of the last five** were fake. The recent check needs five sessions. You can change the minimum for both checks and adjust each threshold. Set the percentage to 100 to disable the overall check or the recent count to 0 to disable the recent check. These settings affect live icons only. The history filters keep their original thresholds.
 
+<details>
+<summary>Show Settings → In game → Advanced host warnings</summary>
+
+Scroll below **Players HUD**. Turn on automatic warnings to edit the three thresholds.
+
+![Advanced host warnings switched off with thresholds of 3 sessions, above 50 percent overall or at least 3 of the last 5](images/settings-host-warnings.png)
+
+</details>
+
 These are observations of advertised maps. LobbyWatch cannot tell from the list whether a match started or what the host knew. A new release can be flagged before the catalog catches up. Only you can change **Avoid**.
 
 On **Create Game**, enable highlight following in **Settings → Monitoring**. With **Before lobby name**, each icon fits between the player-count emblem and the map title. **After ping** places it at the right edge of the map row. LobbyWatch checks visible files under your configured Maps folder in the background and reuses their fingerprints while you browse. Two copies with the same title can show different verdicts. Folder and parent-directory rows stay clear.
@@ -413,11 +535,13 @@ When you switch apps, **Custom Games**, **Create Game** and joined-lobby icons k
 
 If the list icons are missing, right-click **Monitoring** in **Advanced mode → Debug → Custom games**. Its detail keeps the last Custom Games row check for the current LobbyWatch session, including the time and the number of rows measured or the reason the reader could not supply them. You can check it after joining a lobby or starting the match.
 
+#### Badge placement and notifications
+
 The default row colors are bright green for trusted releases, orange for review and red for known cheats. In **Settings → Labels and alerts**, each **Edit** button shows the current color and its hex code. Select the button to choose a different color. A publisher-name mismatch has its own orange warning.
 
 LobbyWatch checks advertised hashes in the background. On the supported Windows build it reads the visible row IDs, row positions and scroll offset from Warcraft’s menu renderer. The icons let clicks through and follow the list while you browse or use the Ctrl+Shift+G player HUD. The selected-lobby badge follows your desktop badge settings even when its row icon is visible. Windowed or borderless mode allows Windows to composite the overlay. You can also view the list in LobbyWatch.
 
-Configure under **Settings → Displays** and **Settings → Labels and alerts**:
+Use **Settings → Displays** for the desktop badge and **Settings → Labels and alerts** for notifications.
 
 - **Desktop badge** (click-through overlay while Warcraft is in front):
   - **Show for a few seconds when something changes** (uses **Badge duration (seconds)**)
@@ -425,7 +549,29 @@ Configure under **Settings → Displays** and **Settings → Labels and alerts**
   - **Never show automatically**
   - Opening the Game HUD shows the badge beside it; enable **Show the map card inside the HUD** to combine them into a single window.
 - **Initial display:** Chooses which monitor hosts the badge. If a saved monitor is disconnected, LobbyWatch falls back to a connected display while remembering your preference.
-- **Labels and alerts:** Customize verdict labels, accent colors, tray notifications, and sounds (sounds and extra displays start off).
+- In **Labels and alerts**, customize verdict labels, accent colors, tray notifications, and sounds. Sounds and extra displays start off. **Live badge preview** updates as you type or pick colors so you can check readability before saving.
+
+<details>
+<summary>Show Settings → Displays and the badge preview</summary>
+
+Choose a display and corner, then select **Preview badge (8 seconds)** to try the placement before saving.
+
+![Displays tab showing badge timing, monitor, corner, opacity and the Preview badge button](images/settings-displays.png)
+
+</details>
+
+<details>
+<summary>Show Settings → Labels and alerts</summary>
+
+Follow a verdict’s row across to **Tray** and **Sound**. You can enable a notification for one verdict and leave the others quiet.
+
+![Labels and alerts tab with one row per verdict and separate controls for label, accent, tray notifications and sound](images/settings-labels-and-alerts.png)
+
+To start over on this tab, choose **Reset page…**. Review the changes, then choose **Apply** or **Save** to keep them.
+
+![Reset Labels and alerts confirmation explaining that only this page’s draft will change](images/settings-reset.png)
+
+</details>
 
 ---
 
@@ -458,6 +604,15 @@ When a match has a recorded map hash, hover over its **SHA-1** to read the full 
 
 Click **Replay options** to set your Warcraft III replay folder and your BattleTag. Turn on **Auto-import new replays** to check for saves written after you enable the option for that folder. Automatic polling pauses during detected loading and play. Use a manual scan to import or upgrade older replays. Choose **Save options** to keep your changes. With monitoring enabled, post-game replay checks run independently of this folder option. Both stay offline. Post-game checks inspect at most 20 recent files per attempt and retry for up to two minutes without ever launching Warcraft.
 
+<details>
+<summary>Show the replay folder, BattleTag and import options</summary>
+
+Enter your full BattleTag in **Your BattleTag** at the bottom and choose **Save options**. The **Player** box at the top filters the match list.
+
+![Replay options expanded in Matches with the replay folder, BattleTag, scan limit, automatic import switch and Save options](images/matches-options.png)
+
+</details>
+
 Each Legion TD game displays its **Map file** standing. A map review under **Record result as** applies to other games with the same hash.
 
 - **Counted** — official or accepted map; contributes to W/L records.
@@ -469,6 +624,19 @@ In Advanced mode, **Columns…** lets you toggle and reorder match columns (widt
 ### Post-game match review
 
 When **Settings → General → Show match review after a game** is enabled, LobbyWatch opens **Match review** after an observed two-team game without stealing keyboard focus (pinned above ordinary windows by default; configurable independently of the main window). You can reopen it anytime from the tray menu (**Review last match**), or **Matches → Review players…**.
+
+<details>
+<summary>Show the post-game review and its settings</summary>
+
+Select a player on either team to edit their rating, **Avoid locally** flag or note. Choose **Save player** or press **Ctrl+S**.
+
+![Match review showing both teams and the selected player’s rating, Avoid flag and note editor](images/match-review.png)
+
+To change when the review opens or whether it stays on top, scroll to **Settings → General → Players and matches**.
+
+![Players and matches with automatic review and always on top enabled and experimental skill estimates off](images/settings-review-window.png)
+
+</details>
 
 - **Team and individual results.** The header shows the team result, its evidence source, and map standing. On a Legion TD draw, a time in the final scoreboard’s **Left At** row gives that player one **Loss** and one **Game left**, even if their result cell says **Draw**. Players who stayed keep their draw. A matching replay can also establish the departure, and the match counts once.
 - **Player colors.** A swatch beside a player’s name shows the Warcraft color recorded for that game. The current roster, player HUD, match participants and post-game review all use the same colors. Older observed games can show a color when their matching replay supplies it.
@@ -492,6 +660,13 @@ When **Settings → General → Show match review after a game** is enabled, Lob
 - **Choose multiple replays…** imports up to 64 selected replay files locally before asking about online recovery.
 - **Preview all missing stats in history** includes older recorded games outside the current filter. Set the replay folder in **Replay options** first.
 
+<details>
+<summary>Show the four Legion stats preview options</summary>
+
+![Legion TD stats showing the service address and separate previews for one player, one game, multiple replays or saved history](images/legion-recovery.png)
+
+</details>
+
 Review the number of games and player records, destination and data categories. Confirm only the operation you want. Each retry checks only missing eligible records. Cancel stops the batch and keeps previous successes and local imports. After a busy response, wait for the indicated retry delay. Open **import issues** to see individual problems.
 
 The service returns starting ELO, games played, wins and early departures. **Result evidence** shows the available starting values. These counters describe games before this replay. They cannot by themselves establish who won, who left, a final ELO or an ELO change. Comparing consecutive, compatible records can support an earlier result. If a version is unsupported or a startup pair is missing, ordinary local import still works for readable files.
@@ -511,6 +686,36 @@ Open **Matches** to see the recovered counters when you use the app's history fi
 
 LobbyWatch checks the replay format, player identities and startup timing locally. Successful recovery is recorded against replay content and decoder version. Repeating the command reuses the local result.
 
+## App and definition updates
+
+Open **Settings → Updates** in either mode. The page shows the installed version, the latest eligible release, signed map revision and last successful checks. A new app release also appears on the Settings button and in the tray menu.
+
+<details>
+<summary>Show Settings → Updates</summary>
+
+Choose a release channel and schedule at the top. **Check definitions** is in the lower section. This preview has online checks disabled.
+
+![Updates tab with Stable and Daily selected, the restart switch and separate controls for signed map definitions](images/settings-updates.png)
+
+</details>
+
+**Compare defaults** in Settings shows how your choices differ from a new profile. It includes unsaved edits, subscription settings and counts of saved layout preferences. It hides custom paths and feed addresses. Close the comparison to keep editing.
+
+**App checks** run when due, including at startup, with a one-hour retry after a failure. The default interval is 24 hours. Choose **Manual** or a preset from 6 hours to 7 days under **Settings → Updates**. A recent successful check carries over when you restart. This contacts GitHub even when game monitoring is paused. You can turn off scheduled checks and still use **Check now**. **Stable** is the default. **Stable and release candidates** includes previews and final versions. Apply changes to the channel before checking. Switching channels cannot downgrade the app.
+
+1. Read the release notes. **Remind me later** hides the notice for 24 hours. **Skip version** hides it for that version. Both leave manual installation available.
+2. Close Warcraft III. Choose **Download and install…** and confirm. A verified ZIP waits for the current session to end. You can close Settings during download. Return here to see progress or **Cancel update**.
+3. When the download finishes, choose **Exit** from the tray menu. Closing to the tray keeps the app running. An incomplete download is discarded on exit. If Warcraft is running or its status is uncertain, the app cancels installation. Request the update again after closing Warcraft.
+4. LobbyWatch reopens by default. Clear the restart option and apply before exit to reopen it yourself. Keep using your original shortcut. The original folder must be writable and have room for the new copy in `LobbyWatch.updates`. Leave that folder and its contents together. Portable configuration files stay next to the original executable.
+
+**Remove unused versions…** checks old installations against their signed package records before removing them. Close Warcraft III first. Current, rollback and backup versions stay in place. Older folders without a receipt and folders with extra or modified files are skipped.
+
+**Roll back…** switches to the previous app on exit. If a trial version fails to show its main window, use the original shortcut again to return to the previous version. Rollback leaves settings and history in place. An older app may not understand newer history formats. Back up your data before an upgrade if you may need to go back.
+
+**Check definitions** refreshes only the signed map catalog. Enabled definitions update every 30 minutes by default while monitoring and take effect immediately. For a failed check, the last verified catalog stays active. If a new format requires a newer app, upgrade first. [Catalog updates](#catalog-updates) controls feed addresses and subscriptions. **Maps → Offer map updates on startup** concerns the Warcraft map files themselves.
+
+---
+
 ## Troubleshooting and data storage
 
 | Symptom | What to check |
@@ -523,6 +728,14 @@ LobbyWatch checks the replay format, player identities and startup timing locall
 | **Access denied to game handles** | An optional elevation prompt appears only if the open-handle helper receives an access failure. |
 | **Settings could not be loaded** | Monitoring starts paused and the unreadable file is preserved. Review and save Settings (a `.bak` backup is retained). |
 | **Notes or ratings cannot be read** | LobbyWatch never silently resets personal data. Keep the reported file and its `.bak` backup before troubleshooting. |
+
+### Shutdown diagnostics
+
+Open **Advanced mode → Debug → Game status**. **Last Warcraft exit** shows the last time LobbyWatch observed Warcraft disappear and the socket close result. Choose **Exit details…** to see local timestamps for events up to one minute before that check and ten seconds after it. A new game leaves the previous exit available. **Copy as text** copies the report without chat or account data. You can leave **Full bodies** off. Clearing the message buffer leaves this report intact.
+
+If no exit is recorded, keep monitoring on until Warcraft closes. A disconnected socket alone does not establish that Warcraft exited. If Warcraft freezes, note the time so you can compare it with the timeline.
+
+The local file `%LOCALAPPDATA%\LobbyWatch\shutdown.log` records UTC timestamps for game detection and exit, overlay tracking stopping, and socket events. `Socket.CloseAcknowledged` means LobbyWatch replied to the game's close request. `Socket.ReconnectDeferred` follows a going-away signal. `Socket.Aborted` can also occur during ordinary cancellation. `Game.ExitObserved` is the first poll that finds the game gone. The log cannot identify a keypress or prove why a hang happened. It keeps one previous file at about 64 KiB and contains no player names, session tokens or game messages.
 
 ### Where your data lives
 

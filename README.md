@@ -1,18 +1,37 @@
 # LobbyWatch
 
-LobbyWatch is a Windows companion for **Warcraft III custom games**. Spot suspicious maps before you join, check your downloads before you host, and keep private notes on the people you play with.
+LobbyWatch is a Windows companion for **Warcraft III custom games**. It helps you spot suspicious maps before you join, check your downloads before you host, and keep notes on the people you play with.
 
-[Download for Windows](https://github.com/g3v0/LobbyWatch/releases) · [Supported maps](docs/SUPPORTED_MAPS.md) · [User guide](docs/USER_GUIDE.md) · [What LobbyWatch reads](docs/WHAT_LOBBYWATCH_READS.md)
+## Quickstart
 
-## Which lobby would you join?
+LobbyWatch runs on **Windows 10/11 (x64)**. Live monitoring supports **Warcraft III: Reforged 3.0.1.24371**.
 
-It feels like there's been an epidemic of hacked maps recently.
+1. Under **Assets** on the [latest release](https://github.com/g3v0/LobbyWatch/releases/latest), download the file ending in `-win-x64.zip`. You can [verify its SHA-256 checksum](docs/RELEASE_NOTES.md#install) before extracting it.
+2. Extract the ZIP to a new folder and run **LobbyWatch.exe**. Keep the `runtime` folder beside it. The ZIP includes .NET. Windows SmartScreen may show a warning because the executable is unsigned.
+3. Follow the [three setup screens](docs/USER_GUIDE.md#getting-started).
+   - Keep **Monitor Warcraft III** enabled for live lobbies or turn it off for folder checks only.
+   - Confirm your map download folder, usually `Documents\Warcraft III\Maps\Download`.
+   - Choose your overlay, HUD, and post-game review preferences.
+4. Open **Custom Games** in Warcraft III to see lobby verdicts right beside the game list.
 
 ![Warcraft III Custom Games showing six Legion TD lobbies. LobbyWatch marks the second with a green check and the other five with warnings.](docs/images/custom-games.png)
 
 *Yes, it really does get this bad sometimes.*
 
-The second lobby’s green check marks a **verified release**. Compare the red warnings in rows 1 and 4. In row 1, the **filled** icon means LobbyWatch checked a matching file on disk. In row 4, the **outlined** icon means it only has the hash the host advertised.
+The green check in row 2 marks a trusted release. Red icons warn of a fake map or known cheat. See [Custom Games List Icons](#custom-games-list-icons) for the full legend.
+
+[Releases](https://github.com/g3v0/LobbyWatch/releases) · [Supported maps](docs/SUPPORTED_MAPS.md) · [User guide](docs/USER_GUIDE.md) · [What LobbyWatch reads](docs/WHAT_LOBBYWATCH_READS.md)
+
+## Try it
+
+- **With Warcraft closed**, open **Check folder → Start check** to review suspicious files, duplicate copies, and missing official releases. Checking alone leaves your files in place. You approve any quarantine, rename, or download.
+- **With Warcraft open**, highlight a lobby in **Custom Games**, or select a map in **Create Game** to verify that exact local file before hosting.
+
+If overlays don’t appear in exclusive fullscreen, try windowed or borderless mode. Folder checks and replay imports work independently of the Warcraft III build.
+
+## Custom Games List Icons
+
+A **filled** icon means LobbyWatch found a file on your PC matching the advertised hash. An **outlined** icon means it has no matching local copy. Compare the red warnings in rows 1 and 4 above.
 
 | On disk | No local match | Verdict | What it means |
 | :---: | :---: | --- | --- |
@@ -29,23 +48,11 @@ The second lobby’s green check marks a **verified release**. Compare the red w
 
 Two files can have the same name and different contents. A **Fake map** warning alone doesn’t prove someone added cheats. Open **Details** to [see the evidence](docs/USER_GUIDE.md#advertised-vs-verified).
 
-## Try it
-
-1. On Windows 10 or 11 (x64), open [Releases](https://github.com/g3v0/LobbyWatch/releases) and download the file ending in `-win-x64.zip` under **Assets**.
-2. Choose **Extract All** and run `LobbyWatch.exe`. Keep the `runtime` folder beside it. The ZIP includes .NET.
-3. Confirm your Warcraft map folder in setup. The usual location is `Documents\Warcraft III\Maps\Download`.
-
-**With Warcraft closed**, open **Check folder → Start check**. Review suspicious files, duplicate copies and missing official releases. You choose what to quarantine, rename or download. Running the check alone leaves your files in place.
-
-**With Warcraft open**, highlight a lobby in **Custom Games**. Hosting instead? Select a file in **Create Game** to check that exact copy.
-
-Live monitoring supports **Warcraft III: Reforged 3.0.1.24371**. Use windowed or borderless mode for overlays. Exclusive fullscreen can hide them. Folder checks and replay imports work independently of the game build.
-
 ## Have I played with them before?
 
 ![A joined Legion TD lobby with player names hidden, blue win and loss records, and plus buttons for private notes.](docs/images/joined-lobby.png)
 
-Set your BattleTag under **Matches → Replay options**, then hover over a record to see how often **you** won with that player and against them.
+Turn on **Advanced** and set your BattleTag under **Matches → Replay options**, then hover over a record to see how often **you** won with that player and against them.
 
 Click **+** to leave a private note. Next time you see that player, hover over the note icon to remember why you wanted them on your team. Or why you didn’t.
 
@@ -67,12 +74,12 @@ On supported **Legion TD** versions, LobbyWatch can read the final scoreboard to
 
 ## Privacy and updates
 
-Live monitoring is optional. LobbyWatch reads selected game data without writing to game memory or sending input. Notes, ratings and history stay on your PC. [What LobbyWatch reads and when it connects](docs/WHAT_LOBBYWATCH_READS.md)
+Live monitoring is optional. LobbyWatch reads selected game data without injecting code, writing to game memory, or sending input to Warcraft. You approve changes to downloaded maps. Notes, ratings, and history stay on your PC. [What LobbyWatch reads and when it connects](docs/WHAT_LOBBYWATCH_READS.md)
 
-LobbyWatch sends no usage telemetry. You can configure periodic update checks in Settings. If you choose online Legion stats recovery, LobbyWatch asks before sending player names, sync codes and game counts to the recovery service.
+LobbyWatch sends no usage telemetry. You can configure periodic update checks in Settings. If you choose online Legion stats recovery, LobbyWatch asks before sending player names, sync codes, and game counts to the recovery service.
 
 Signed map definitions refresh automatically while monitoring. You decide when to install app updates.
 
-[Installation and checksums](docs/RELEASE_NOTES.md#install) · [Report a suspicious map or security issue](SECURITY.md) · [Build from source](CONTRIBUTING.md#build-and-test) · [Architecture](docs/ARCHITECTURE.md) · [MIT licence](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+[Installation and checksums](docs/RELEASE_NOTES.md#install) · [Report a suspicious map or security issue](SECURITY.md) · [Build from source](CONTRIBUTING.md#build-and-test) · [Architecture](docs/ARCHITECTURE.md) · [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
 LobbyWatch is independent of Blizzard Entertainment. Warcraft III is a trademark of Blizzard Entertainment.

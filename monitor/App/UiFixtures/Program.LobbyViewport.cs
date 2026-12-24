@@ -226,6 +226,7 @@ internal static partial class Program
         table.Paint += (_, e) => PaintTable(e.Graphics);
         table.Show();
         bool activeContext = true,
+            leaveDuringRead = false,
             missOnce = false,
             unavailable = false;
         int delay = 0;
@@ -249,6 +250,11 @@ internal static partial class Program
         Task<LobbyViewportSnapshot?> Read(int pid, CancellationToken token)
         {
             reads++;
+            if (leaveDuringRead)
+            {
+                activeContext = false;
+                return Task.FromResult<LobbyViewportSnapshot?>(null);
+            }
             if (suspended != null)
                 return suspended.Task;
             if (delay != 0)
@@ -632,6 +638,21 @@ internal static partial class Program
             "An edited rating did not reach both icons and the open card"
         );
         save?.Invoke(hover.Frame!, "warcraft-host-pane-hover");
+        // The renderer lost the list while the socket still reports browsing.
+        // The first such completion must remove the strip and the host card.
+        leaveDuringRead = true;
+        await WaitFor(() => !activeContext, "No list exit observation");
+        if (
+            overlay.Visible
+            || overlay.Drawn.Count != 0
+            || overlay.DisplayedFrame != null
+            || pane.Visible
+            || hover.Visible
+        )
+            throw new InvalidOperationException("Closing Custom Games left icons or host details until another poll");
+        leaveDuringRead = false;
+        activeContext = true;
+        await WaitFor(() => overlay.Visible && pane.Visible && hover.Visible, "List did not recover after reopening");
         field = null;
         await WaitFor(() => !pane.Visible && !hover.Visible, "A hidden host field retained its note");
         hostPointer = new(-20000, -20000);
@@ -767,6 +788,14 @@ internal static partial class Program
         await WaitFor(() => reads >= initial + 4, "Viewport polling stopped");
         if (frame != overlay.DisplayedFrame || !overlay.Visible)
             throw new InvalidOperationException("Unchanged marks repainted or disappeared");
+        initial = reads;
+        unavailable = true;
+        await WaitFor(() => reads >= initial + 2, "No consecutive renderer misses");
+        if (overlay.Visible || overlay.DisplayedFrame != null)
+            throw new InvalidOperationException("Two lost layouts left a stale strip during retry backoff");
+        unavailable = false;
+        await WaitFor(() => overlay.Visible, "List did not return after two misses");
+        frame = overlay.DisplayedFrame;
         marks[100] = trusted with { Label = "Updated classification text" };
         await WaitFor(() => overlay.Drawn[0].Mark == marks[100], "Row metadata did not update");
         if (frame != overlay.DisplayedFrame)
@@ -861,8 +890,17 @@ internal static partial class Program
         suspended = null;
         overlay.Track(table.Handle, 1, LobbyRowPlacement.BeforeGameName);
         await WaitFor(() => overlay.Visible, "Marks failed to return");
+        overlay.ClearIfRetired();
+        if (!overlay.Visible)
+            throw new InvalidOperationException("A delayed exit event cleared the newly opened list");
         activeContext = false;
-        await WaitFor(() => !overlay.Visible, "Marks survived the end of browsing");
+        overlay.ClearIfRetired();
+        if (overlay.Visible || overlay.Drawn.Count != 0)
+            throw new InvalidOperationException("Marks survived the end of browsing");
+        activeContext = true;
+        await WaitFor(() => overlay.Visible, "List did not recover after a menu transition");
+        activeContext = false;
+        await WaitFor(() => !overlay.Visible, "Polling did not retire an inactive list");
         overlay.Track(0, 0, LobbyRowPlacement.Off);
         await CheckBrowserRefresh(table, Path.Combine(state, "browser-refresh"));
         await CheckHostWarnings(Path.Combine(state, "host-warnings"), save);

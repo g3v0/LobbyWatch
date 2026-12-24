@@ -6,7 +6,10 @@ namespace Wc3.SimpleApi;
 
 internal sealed class CefReadRejected(string detail) : IOException(detail);
 
-internal sealed class CefSelectionMissing(string detail) : IOException(detail);
+internal sealed class CefSelectionMissing(string detail, bool screenMissing = false) : IOException(detail)
+{
+    internal bool ScreenMissing { get; } = screenMissing;
+}
 
 internal sealed class CefBudget(
     Func<ulong, int, byte[]> read,

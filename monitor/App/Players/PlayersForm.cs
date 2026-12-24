@@ -1428,7 +1428,8 @@ internal sealed class PlayersForm : WorkspaceForm
     void UpdateFooterVisibility()
     {
         bool legacy = playerTabs.SelectedTab == legacyRatings;
-        playersFooter?.SetVisible(!legacy && (reload.Visible || historyButton != null));
+        // A child reports Visible = false while this page or its footer is hidden.
+        playersFooter?.SetVisible(!legacy && (advancedMode || historyButton != null));
     }
 
     internal void SetAdvanced(bool advanced)

@@ -164,6 +164,15 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
         return false;
     }
 
+    internal void ClearIfRetired()
+    {
+        if ((drawn.Length > 0 || HostPane.Visible) && !current(pid, connection, activation))
+        {
+            proofs.Clear();
+            ClearMarks();
+        }
+    }
+
     async void Sample()
     {
         if (target == 0 || IsDisposed)
@@ -171,10 +180,8 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
         if (!Readable(out var initial))
             return;
         var bounds = initial.Bounds;
-        if (
-            (drawn.Length > 0 || HostPane.Visible)
-            && (lastClient != bounds || !current(pid, connection, activation) || polling.Expired)
-        )
+        ClearIfRetired();
+        if ((drawn.Length > 0 || HostPane.Visible) && (lastClient != bounds || polling.Expired))
             ClearMarks();
         using var attempt = polling.Begin();
         if (attempt == null)
@@ -324,14 +331,18 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
         }
         catch (OperationCanceledException) { }
         catch (Exception e)
-            when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
-        {
-            if (!attempt.IsCancellationRequested && polling.Expired)
-                ClearMarks();
-        }
+            when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) { }
         finally
         {
             polling.End(attempt, success);
+            // A join or Back can invalidate the view during the read. Don't
+            // wait for another poll. Allow one uncertain layout during a redraw.
+            if (!success && !attempt.IsCancellationRequested && !IsDisposed)
+            {
+                ClearIfRetired();
+                if ((drawn.Length > 0 || HostPane.Visible) && (polling.RepeatedMiss || polling.Expired))
+                    ClearMarks();
+            }
         }
     }
 

@@ -372,6 +372,35 @@ internal static class SelectionIntegrationTests
             result?.Listings.GetValueOrDefault(7)?.NativeBindingVerified == true && result.Viewport.SelectedId == -1,
             "visible rows receive hash proof without selecting a lobby or enabling highlight following"
         );
+        var shown = result!;
+        reader.Block = (_, _) => new(null, "row updating");
+        check(
+            await observer.ReadLobbyViewportAsync(1, default) == null
+                && observer.IsViewportCurrent(1, shown.Connection, shown.Activation),
+            "a transient failure does not retire the list"
+        );
+        reader.Block = (_, _) => new(null, "list closed") { ListScreenMissing = true };
+        check(
+            await observer.ReadLobbyViewportAsync(1, default) == null
+                && !observer.IsViewportCurrent(1, shown.Connection, shown.Activation),
+            "the renderer can retire list icons before the menu changes phase"
+        );
+        reader.Block = Sample;
+        foreach (string screen in new[] { "MAIN_MENU", "GAME_LOBBY" })
+        {
+            var reopened = await observer.ReadLobbyViewportAsync(1, default);
+            check(
+                reopened != null && observer.IsViewportCurrent(1, reopened.Connection, reopened.Activation),
+                "the list can return after its component disappeared"
+            );
+            transport.Event("SetGlueScreen", new { screen });
+            check(
+                !observer.IsViewportCurrent(1, reopened!.Connection, reopened.Activation),
+                $"switching to {screen} immediately retires list geometry"
+            );
+            transport.Event("SetGlueScreen", new { screen = "CUSTOM_LOBBIES" });
+            transport.List();
+        }
         bool requested = false,
             changeHost = false,
             scrollAway = false;

@@ -20,6 +20,7 @@ Menu overlays can keep tracking visible rows while you work in another window. L
 
 - **Maps.** LobbyWatch reads names, metadata, SHA-1 and SHA-256 hashes. A restricted helper reads embedded text and artwork. Folder checks keep names and hashes local. Guided cleanup asks before changing files.
 - **History.** Settings, map records, notes, ratings, lobby visits and matches live in `%LOCALAPPDATA%\LobbyWatch`. The [user guide](USER_GUIDE.md#where-your-data-lives) explains backups. Review diagnostic exports before sharing them.
+- **Hive downloads.** The built-in Hive Workshop browser saves downloads in `%LOCALAPPDATA%\LobbyWatch\HiveDownloads`. It keeps a separate WebView2 profile in `%LOCALAPPDATA%\LobbyWatch\HiveBrowser`.
 - **Replays.** Ordinary imports run locally. Folder polling has its own switch under **Matches → Replay options**. Scanning older replays is manual.
 
 ## Internet access
@@ -29,7 +30,7 @@ Menu overlays can keep tracking visible rows while you work in another window. L
 | Map catalogs | Requests for enabled publisher lists, signed definitions and community subscriptions. Hosts see your IP address. Signed definitions refresh while monitoring and stay available offline. |
 | Publisher pages and downloads | Requests to the selected sites for their pages or files. The Hive browser uses a separate local cookie profile. A web page may load third-party content. |
 | App updates | Requests to GitHub for a signed release list, daily by default. An approved update also requests the Windows ZIP. Before installing or rolling back, LobbyWatch checks for Warcraft processes. |
-| Optional **Legion stats…** recovery | After confirmation, `mapward-decoder.gevogk.workers.dev` receives username information, sync codes and game counts. These can identify players. The service sees your IP address. Replay files, chat and notes stay local. |
+| Optional **Legion stats…** recovery | After confirmation, `mapward-decoder.gevogk.workers.dev` receives username information, sync codes and game counts. These can identify players. The service sees your IP address. Replay files, chat and notes stay local. To disable online recovery, remove `decoder-host.txt` beside `LobbyWatch.exe` and restart the app. Local replay import still works. |
 
 **Pause monitoring** stops live observation and automatic map verification. App checks and configured replay imports have separate schedules. Choose **Manual** in **Settings → Updates** to turn off scheduled app checks.
 

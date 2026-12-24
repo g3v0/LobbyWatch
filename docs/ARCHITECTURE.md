@@ -9,7 +9,8 @@ LobbyWatch is a Windows Forms application. The UI coordinates live observation a
 | Follow menu activity | `library/Wc3.SimpleApi/` and `monitor/Core/Observation/MenuObserver.cs` |
 | Connect a selected map to a local file | `monitor/App/MapMonitor/MapActivity.cs`, `MapDiscovery.cs` and `monitor/Core/MapVerification/MapIdentityReport.cs` |
 | Evaluate a file or lobby hash | `monitor/Core/MapVerification/MapReputation.cs`, `OfficialSources.cs` and `ReviewedDefinitions.cs` |
-| Review files and approve changes | `monitor/App/LocalMaps/MapReviewForm.cs` and `monitor/Core/MapFiles/MapFolderReview*.cs` |
+| Review files and approve changes | `monitor/App/LocalMaps/MapReviewForm*.cs` and `monitor/Core/MapFiles/MapFolderReview*.cs` |
+| Render the main monitor, roster and first-run guide | `monitor/App/Shell/MainForm*.cs`, `monitor/App/MapMonitor/QuickRosterControl.cs` and `GettingStartedControl.cs` |
 | Browse map releases and indexed copies | `monitor/App/MapMonitor/MainForm.CatalogBrowser.cs` handles filters, selection and background lookups. `monitor/App/Controls/EvidenceView.cs` lays out the selected entry. |
 | Maintain sources and the SQLite catalog | `monitor/Core/Catalog/MapCatalogs*.cs` and `Catalog*.cs` |
 | Follow a match and review evidence | `monitor/App/Matches/`, `monitor/Core/Matches/` and `monitor/Core/Replays/` |

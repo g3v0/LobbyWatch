@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.13.8
+
+- Hide the Custom Games icons and host tooltip promptly when you join a lobby or go back. Keep icons steady during a brief list refresh.
+- Find setup steps in the README and a keyboard shortcut table, update instructions and Warcraft exit diagnostics in the user guide.
+
+## 1.13.7
+
+- Preview map labels and accent colors together in Settings. Edits made while an earlier save finishes stay marked as unsaved.
+- Clear a player search from the HUD and spot keyboard shortcuts more easily in the tips.
+- Keep the **Local maps** heading visible at minimum size and find map catalog actions below the details. Hive downloads show progress even when the file size is unknown.
+- Reduce repeated work when refreshing an unchanged roster or drawing colored map names. Text measurements refresh when you move a window between displays with different scaling.
+
+## 1.13.6
+
+- Use **Alt+Left** and **Alt+Right** to move between folder check results without losing checked files.
+- In Simple mode, **Current** shows a single way to resume monitoring and hides the folder shortcut while Warcraft III is running.
+- Scroll to the end of map details in a small **Local maps** window. **Reload saved notes** stays available in **Players** even when match history is unavailable.
+- See illustrated setup, settings and cleanup examples in the user guide and a Custom Games icon legend in the README.
+
 ## 1.13.5
 
 - See whether monitoring is active in Simple mode's History view.

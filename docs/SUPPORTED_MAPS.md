@@ -14,6 +14,8 @@
 
 **Tower Survivors: Endless Ascension** is a separate series. Its catalog covers known cheats and unofficial variants only.
 
+**Direct Strike**, **Tower Survivors**, and **Xnd Hero Siege** also support the built-in **Hive Workshop** browser from Folder check and Map catalogs, letting you download and verify files without leaving LobbyWatch.
+
 Open **Advanced → [Map catalogs](USER_GUIDE.md#map-catalogs)** to check a specific version. File comparisons, duplicate detection and player notes work with any custom map.
 
 ## Map-specific features
@@ -25,4 +27,4 @@ Open **Advanced → [Map catalogs](USER_GUIDE.md#map-catalogs)** to check a spec
 - **Individual results.** LobbyWatch tracks early departures separately from the team result. In a draw, a player who left early can receive a loss while teammates who stayed keep their draw.
 - **[Replay recovery](USER_GUIDE.md#older-replay-recovery).** Open **Matches → Replay options → Legion stats…** to recover starting ELO, games played, wins and early departures from saved replays. Online recovery requires confirmation each time.
 
-Other maps may gain their own scoreboard or replay features in future releases.
+Other maps may gain their own scoreboard or replay features in future releases. To report a suspicious map or request coverage for another map series, [open a map report](https://github.com/g3v0/LobbyWatch/issues/new?template=map_report.yml) or review [SECURITY.md](../SECURITY.md).

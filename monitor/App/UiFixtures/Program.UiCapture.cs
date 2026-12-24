@@ -26,6 +26,7 @@ internal static partial class Program
         MapDetails,
         PaneDrags,
         Branding,
+        GuideOptions,
         FolderAndMatches,
         FolderCleanup,
     }
@@ -257,269 +258,6 @@ internal static partial class Program
             );
     }
 
-    static async Task CaptureFolderAndMatches(MainForm form, Func<Form, string, Task> shot)
-    {
-        static void Click(Control parent, string name) =>
-            ((Button)parent.Controls.Find(name, true).Single()).PerformClick();
-
-        static void CheckFooter(Control page, params string[] names)
-        {
-            Rectangle client = page.RectangleToScreen(page.ClientRectangle);
-            var occupied = new List<Rectangle>();
-            foreach (string name in names)
-            {
-                var button = (Button)page.Controls.Find(name, true).Single();
-                var bounds = button.Parent!.RectangleToScreen(button.Bounds);
-                if (
-                    !button.Visible
-                    || !client.Contains(bounds)
-                    || bounds.Bottom < client.Bottom - button.Height
-                    || bounds.Width < TextRenderer.MeasureText(button.Text, button.Font).Width
-                    || occupied.Any(r => r.IntersectsWith(bounds))
-                )
-                    throw new InvalidOperationException(
-                        $"{name} is missing, clipped or outside the footer at {bounds} in {client}."
-                    );
-                occupied.Add(bounds);
-            }
-        }
-
-        static void CheckFolderAction(Control page, string name)
-        {
-            var action = (WardButton)page.Controls.Find(name, true).Single();
-            var preceding = page
-                .Controls.Find(name == "FolderCheckCancel" ? "FolderCheckProgress" : "FolderCheckStatus", true)
-                .Single();
-            var bounds = action.RectangleToScreen(action.ClientRectangle);
-            int gap = bounds.Top - preceding.RectangleToScreen(preceding.ClientRectangle).Bottom;
-            if (
-                !preceding.Visible
-                || !action.CanSelect
-                || !action.CanShowText(action.Text, action.Width)
-                || !page.RectangleToScreen(page.ClientRectangle).Contains(bounds)
-                || gap < 0
-                || gap > action.Height
-            )
-                throw new InvalidOperationException($"{name} is clipped or detached from the form (gap {gap}).");
-        }
-
-        static WardGrid CheckResults(Control page)
-        {
-            CheckFooter(page, "FolderCheckStart", "FolderResultsOpen", "FolderResultsAttention");
-            var grid = (WardGrid)page.Controls.Find("FolderResultsGrid", true).Single();
-            if (
-                grid.RowCount != 5
-                || grid.Rows[0].Cells[0].Value?.ToString() != "Fake map"
-                || grid.DisplayedRowCount(false) < 2
-                || grid.Controls.OfType<HScrollBar>().Any(b => b.Visible)
-            )
-                throw new InvalidOperationException(
-                    $"Inline results missing, out of order or clipped at {grid.Bounds}."
-                );
-            foreach (string name in new[] { "FolderCheckStart", "FolderResultsOpen", "FolderResultsAttention" })
-            {
-                var button = (WardButton)page.Controls.Find(name, true).Single();
-                if (!button.CanSelect || !button.CanShowText(button.Text, button.Width))
-                    throw new InvalidOperationException($"{name} is clipped or unselectable at {button.Bounds}.");
-            }
-            return grid;
-        }
-
-        static void CheckProgress(Control container, string stop)
-        {
-            if (container is FolderCheckForm)
-            {
-                CheckFolderAction(container, stop);
-                var path = (TextBox)container.Controls.Find("FolderCheckPath", true).Single();
-                int lines = path.GetLineFromCharIndex(path.TextLength) + 1;
-                if (
-                    lines * path.Font.Height > path.ClientSize.Height
-                    || !path.Parent!.Parent!.ClientRectangle.Contains(path.Parent.Bounds)
-                )
-                    throw new InvalidOperationException($"Folder path needs {lines} lines at {path.Bounds}.");
-            }
-            var cancel = container.Controls.Find(stop, true).Single();
-            var bar = Descendants(container).OfType<ProgressBar>().Single(b => b.Visible);
-            if (
-                !cancel.CanSelect
-                || bar.Width < bar.Parent!.ClientSize.Width * 0.8
-                || !bar.Parent.ClientRectangle.Contains(bar.Bounds)
-                || bar.Maximum != 228
-                || bar.Value != 103
-            )
-                throw new InvalidOperationException($"Folder progress clipped at {bar.Bounds} or missing {stop}.");
-        }
-
-        string folder = form.DiagnosticSettings.MapsFolder;
-        using (var empty = EmptyMonitorFixture(Path.GetDirectoryName(folder)!))
-        {
-            empty.Show(form);
-            Click(empty, "MenuAction.Recent");
-            empty.SetMapsFolder(folder);
-            await shot(empty, "simple-configured");
-            if (empty.Controls.Find("GettingStarted", true).Single().Visible)
-                throw new InvalidOperationException("Setup is still visible after saving a folder.");
-            empty.DiagnosticExit();
-        }
-        form.DiagnosticWatchFolder(folder);
-        Click(form, "CheckMapFolder");
-        var page = (FolderCheckForm)form.DiagnosticWorkspace("FolderCheck")!;
-        var normal = form.Size;
-        await shot(form, "simple-folder");
-        CheckFolderAction(page, "FolderCheckStart");
-        var original = form.Bounds;
-        var area = Screen.FromControl(form).WorkingArea;
-        if (area.Width >= 1260 && area.Height >= 800)
-        {
-            form.Bounds = new(area.Left + (area.Width - 1260) / 2, area.Top + (area.Height - 800) / 2, 1260, 800);
-            var resized = form.Bounds;
-            await shot(form, "simple-resized");
-            form.DiagnosticAdvanced(true);
-            await shot(form, "advanced-after-resize");
-            CheckFolderAction(page, "FolderCheckStart");
-            if (form.Bounds != resized)
-                throw new InvalidOperationException(
-                    $"Advanced changed resized bounds from {resized} to {form.Bounds}."
-                );
-            form.DiagnosticAdvanced(false);
-            if (form.Bounds != resized)
-                throw new InvalidOperationException("Switching back to Simple moved the resized window.");
-            form.Bounds = original;
-        }
-        await form.CaptureFolderProgress(async () =>
-        {
-            await shot(form, "simple-progress");
-            CheckProgress(page, "FolderCheckCancel");
-            form.Size = form.MinimumSize;
-            await shot(form, "simple-folder-progress-minimum");
-            CheckProgress(page, "FolderCheckCancel");
-            Click(form, "MenuAction.Recent");
-            await shot(form, "simple-progress-minimum");
-            CheckProgress(form, "CancelScan");
-            Click(form, "CheckMapFolder");
-            Click(form, "WorkspaceWindow");
-            page.Size = page.MinimumSize;
-            await shot(page, "detached-progress-minimum");
-            CheckProgress(page, "FolderCheckCancel");
-            Click(form, "WorkspaceWindow");
-        });
-        await form.CheckMapFolder(folder);
-        await shot(form, "simple-results-minimum");
-        var inline = CheckResults(page);
-        form.Size = normal;
-        await shot(form, "simple-results");
-        var views = (WardComboBox)page.Controls.Find("FolderResultsView", true).Single();
-        views.SelectedIndex = views.FindString("Flagged");
-        if (inline.RowCount != 1 || inline.Rows[0].Cells[0].Value?.ToString() != "Fake map")
-            throw new InvalidOperationException("The flagged view must show only flagged files.");
-        views.SelectedIndex = views.FindString("Updates");
-        if (inline.RowCount != 1 || inline.Rows[0].Cells[2].Value?.ToString() != "Legion_TD_11.5_Team_OZE.w3x")
-            throw new InvalidOperationException("The updates view must show the installed map upgrade.");
-        await shot(form, "simple-results-updates");
-        views.SelectedIndex = 0;
-        var filter = (TextBox)page.Controls.Find("FolderResultsSearch", true).Single();
-        filter.Text = "no such file";
-        if (inline.RowCount != 0 || page.Controls.Find("FolderResultsOpen", true).Single().Enabled)
-            throw new InvalidOperationException("An empty search must disable opening the previous map.");
-        filter.Text = "Forest";
-        await shot(form, "simple-results-filter");
-        if (inline.RowCount != 1 || inline.CurrentRow?.Cells[2].Value?.ToString() != "Forest.w3m")
-            throw new InvalidOperationException("Filtering should show the single matching map.");
-        Exception? openError = null;
-        form.BeginInvoke(() =>
-        {
-            try
-            {
-                Click(page, "FolderResultsOpen");
-            }
-            catch (Exception error)
-            {
-                openError = error;
-            }
-        });
-        for (int i = 0; i < 120 && !Application.OpenForms.OfType<MapReviewForm>().Any(); i++)
-        {
-            if (openError != null)
-                throw new InvalidOperationException("Opening a folder result failed.", openError);
-            await Task.Delay(40);
-        }
-        using (var review = Application.OpenForms.OfType<MapReviewForm>().Single())
-        {
-            var grid = (WardGrid)review.Controls.Find("ReviewGrid", true).Single();
-            await shot(review, "folder-review");
-            if (grid.CurrentRow?.Cells[2].Value?.ToString() != "Forest.w3m")
-                throw new InvalidOperationException("Review must open on the selected file.");
-            review.Size = review.MinimumSize;
-            grid.CurrentCell = grid
-                .Rows.Cast<DataGridViewRow>()
-                .First(r => r.Cells[0].Value?.ToString() == "Fake map")
-                .Cells[0];
-            await shot(review, "folder-fake-minimum");
-            Click(review, "ReviewTechnical");
-            await shot(review, "folder-detail-minimum");
-            Click(review, "ReviewGuide");
-            await shot(review, "folder-cleanup-minimum");
-            var commands = review.Controls.Find("ReviewGuide", true).Single().Parent!;
-            CheckFooter(review, "ReviewRecheck", "ReviewSkip", "ReviewGuide");
-            var evidence = review.Controls.Find("ReviewDetails", true).Single();
-            var commandBounds = commands.RectangleToScreen(commands.ClientRectangle);
-            int space = commandBounds.Top - evidence.RectangleToScreen(evidence.ClientRectangle).Bottom;
-            if (!review.RectangleToScreen(review.ClientRectangle).Contains(commandBounds) || space < 0)
-                throw new InvalidOperationException(
-                    $"Cleanup commands clipped or overlapping the file details, gap {space}."
-                );
-            review.Close();
-        }
-        await Task.Delay(100);
-        if (filter.Text != "Forest" || inline.RowCount != 1)
-            throw new InvalidOperationException("Closing review lost the active search.");
-        filter.Clear();
-        form.DiagnosticAdvanced(true);
-        Click(form, "CheckMapFolder");
-        var large = form.Size;
-        await form.CaptureFolderProgress(async () =>
-        {
-            await shot(form, "advanced-progress");
-            form.Size = form.MinimumSize;
-            await shot(form, "advanced-progress-minimum");
-            CheckProgress(page, "FolderCheckCancel");
-        });
-        await shot(form, "advanced-cancelled-recheck");
-        CheckResults(page);
-        await form.CheckMapFolder(folder);
-        await shot(form, "advanced-results-minimum");
-        CheckResults(page);
-        form.Size = large;
-        await shot(form, "advanced-results");
-        form.Size = form.MinimumSize;
-        Click(form, "MenuAction.LocalMaps");
-        await shot(form, "advanced-local-minimum");
-        CheckFooter(form.DiagnosticWorkspace("LocalMaps")!, "ReviewFolder");
-        Click(form, "MenuAction.History");
-        var matches = (MatchHistoryForm)form.DiagnosticWorkspace("History")!;
-        form.DiagnosticIdleTick();
-        await Task.Delay(400);
-        matches.SelectMatch(new string('f', 64));
-        await shot(form, "matches-cheat-minimum");
-        matches.SelectMatch(new string('7', 64));
-        await shot(form, "matches-fake-minimum");
-        var recorded = (DataGridView)matches.Controls.Find("RecordedMatches", true).Single();
-        var host = recorded.Columns["HostColumn"]!;
-        var hostBounds = recorded.GetColumnDisplayRectangle(host.Index, true);
-        if (hostBounds.Width != host.Width)
-            throw new InvalidOperationException($"Host is clipped at minimum width ({hostBounds.Width}/{host.Width}).");
-        matches.SelectMatch(new string('a', 64));
-        await shot(form, "matches-win-minimum");
-        matches.SelectMatch(new string('7', 64));
-        form.Size = large;
-        await shot(form, "matches-fake");
-        matches.SelectMatch(new string('6', 64));
-        await shot(form, "matches-short");
-        using var recovery = matches.RecoveryDialog();
-        recovery.Show(form);
-        await shot(recovery, "matches-recovery");
-    }
-
     static async Task CaptureWalkthrough(
         MainForm form,
         string root,
@@ -584,6 +322,17 @@ internal static partial class Program
                     throw new InvalidOperationException("Unexpected control in verification view: " + name);
         }
         void Click(Control owner, string name) => ((Button)owner.Controls.Find(name, true).Single()).PerformClick();
+        const string exampleFolder = @"C:\Games\Warcraft III\Maps\Download";
+        if (pages == CapturePages.GuideOptions)
+        {
+            await CaptureSetup();
+            Click(form, "CheckMapFolder");
+            var page = (FolderCheckForm)form.DiagnosticWorkspace("FolderCheck")!;
+            page.Controls.Find("FolderCheckPath", true).Single().Text = exampleFolder;
+            await Shot(form, "simple-folder-path");
+            await CaptureSettings();
+            return;
+        }
         if (pages == CapturePages.FolderAndMatches)
         {
             await CaptureFolderAndMatches(form, (window, name) => Shot(window, name));
@@ -591,8 +340,8 @@ internal static partial class Program
         }
         if (pages == CapturePages.FolderCleanup)
         {
-            await CaptureCleanup();
-            await ApplyCleanup();
+            await CaptureCleanup(form, state, (window, name) => Shot(window, name));
+            await ApplyCleanup(form, state, (window, name) => Shot(window, name));
             // Exercise both actions with the same newest-only offers in independent folders.
             await CaptureCleanupBatch(form, state, (window, name) => Shot(window, name), copy: false);
             await CaptureCleanupBatch(
@@ -715,23 +464,41 @@ internal static partial class Program
         }
         if (pages == CapturePages.Workspaces)
         {
+            using (var current = EmptyMonitorFixture(state))
+            {
+                current.Show(form);
+                current.Size = current.MinimumSize;
+                await Shot(current, "simple-waiting-minimum");
+                Descendants(current).OfType<Button>().Single(b => b.Text == "Pause monitoring").PerformClick();
+                await Shot(current, "simple-paused-minimum");
+                Click(current, "QuickEmptyAction");
+                current.DiagnosticExit();
+            }
             await CaptureWorkspaceSizes(form, state, Shot);
             var workspaceSample = form.DiagnosticSettings;
             workspaceSample.Presentation.AdvancedMode = true;
             using var workspaceSettings = new SettingsForm(workspaceSample, [Screen.AllScreens[0]]);
             workspaceSettings.Show(form);
             var workspaceTabs = workspaceSettings.Controls.Find("SettingsTabs", true).OfType<TabControl>().Single();
-            foreach (var pageName in new[] { "Displays", "Monitoring" })
+            foreach (var pageName in new[] { "Displays", "Monitoring", "In game", "Labels and alerts" })
             {
                 var workspaceTab = workspaceTabs.TabPages.Cast<TabPage>().Single(p => p.Text == pageName);
                 workspaceTabs.SelectedTab = workspaceTab;
-                if (pageName == "Monitoring")
+                if (pageName is "Monitoring" or "In game" or "Labels and alerts")
                 {
                     var workspaceScroll = workspaceTab.Controls.OfType<ScrollableControl>().Single();
                     workspaceScroll.AutoScrollPosition = new(0, workspaceScroll.VerticalScroll.Maximum);
                 }
-                await Shot(workspaceSettings, "settings-" + pageName.ToLowerInvariant());
+                await Shot(workspaceSettings, "settings-" + pageName.ToLowerInvariant().Replace(' ', '-'));
+                if (pageName == "Labels and alerts")
+                {
+                    var label = Find<TextBox>(workspaceSettings, "CategoryLabel.Unknown");
+                    label.Text = "Waiting for publisher verification";
+                    await Shot(workspaceSettings, "settings-badge-edit");
+                }
             }
+            workspaceSettings.Close();
+            await CaptureHud();
             return;
         }
         if (pages == CapturePages.HistoryCards)
@@ -846,11 +613,9 @@ internal static partial class Program
         else
             throw new InvalidOperationException("No recorded game for the history roster check.");
         Click(form, "MenuAction.Monitor");
-        static WardButton Filter(MapReviewForm view, string name) =>
-            (WardButton)view.Controls.Find("Review" + name, true).Single();
         static void OtherView(MapReviewForm view, string name)
         {
-            var more = Filter(view, "More");
+            var more = ReviewFilter(view, "More");
             var menu = more.ContextMenuStrip!;
             more.PerformClick();
             try
@@ -861,93 +626,8 @@ internal static partial class Program
             {
                 menu.Close();
             }
-            if (!more.Selected || Filter(view, "All").Selected)
+            if (!more.Selected || ReviewFilter(view, "All").Selected)
                 throw new InvalidOperationException("Mark the active secondary view.");
-        }
-        async Task CancelReview(MapReviewForm review, string button, string screen, params string[] required)
-        {
-            var trigger = (Button)review.Controls.Find(button, true).Single();
-            if (!trigger.Visible || !trigger.Enabled)
-                throw new InvalidOperationException("Unavailable review action " + button);
-            review.BeginInvoke(() => trigger.PerformClick());
-            await Task.Delay(220);
-            var confirm = Application
-                .OpenForms.Cast<Form>()
-                .Single(w => w.Owner == review && w.Modal && w.Name == "ReviewConfirmation");
-            try
-            {
-                if (button == "MoveAllOlder")
-                {
-                    var choices = (CheckedListBox)confirm.Controls.Find("ArchiveFiles", true).Single();
-                    var move = (Button)confirm.Controls.Find("ReviewConfirm", true).Single();
-                    var counter = confirm.Controls.Find("ArchiveCount", true).Single();
-                    if (
-                        choices.CheckedItems.Count != 2
-                        || counter.Text != "2 of 2 selected"
-                        || !choices
-                            .Items.Cast<string>()
-                            .SequenceEqual([
-                                "Legion TD 10.7   ·   Legion_TD_10.7_Team_OZE.w3x",
-                                "Legion TD 10.9   ·   Legion_TD_10.9_Team_OZE.w3x",
-                            ])
-                    )
-                        throw new InvalidOperationException(
-                            "Show each series, version and filename before moving a batch."
-                        );
-                    Click(confirm, "ArchiveClear");
-                    if (move.Enabled || choices.CheckedItems.Count != 0 || counter.Text != "0 of 2 selected")
-                        throw new InvalidOperationException("No move without selected files.");
-                    Click(confirm, "ArchiveAll");
-                    if (choices.CheckedItems.Count != 2 || !move.Enabled)
-                        throw new InvalidOperationException("Restore both choices.");
-                    choices.SetItemChecked(0, false);
-                    if (!move.Enabled || !move.Text.Contains("(1)") || counter.Text != "1 of 2 selected")
-                        throw new InvalidOperationException("The move and count must agree.");
-                    confirm.Controls.Find("ReviewCancel", true).Single().Focus();
-                }
-                await Shot(confirm, screen);
-                var cancel = (Button)confirm.Controls.Find("ReviewCancel", true).Single();
-                var body = (WardEvidence)confirm.Controls.Find("ReviewFacts", true).Single();
-                if (screen is "folder-fake-confirm" or "folder-duplicate-confirm")
-                {
-                    var pair = body
-                        .Document.OfType<EvidenceField>()
-                        .Where(f => f.Label is "Keep" or "Recycle")
-                        .ToArray();
-                    if (
-                        pair.Length != 2
-                        || body.Document.OfType<EvidenceField>().Count(f => f.Label == "Folder") != 1
-                        || pair.Any(f => Path.IsPathRooted(f.Value))
-                        || !pair[1]
-                            .Runs!.Any(run =>
-                                run.Role == TextRole.Alarm && run.Text == (screen == "folder-fake-confirm" ? "~1" : "_")
-                            )
-                    )
-                        throw new InvalidOperationException(
-                            "Keep and Recycle need distinct filenames and a shared folder."
-                        );
-                }
-                if (
-                    confirm.AcceptButton != cancel
-                    || confirm.CancelButton != cancel
-                    || !cancel.ContainsFocus && confirm.ActiveControl != cancel
-                    || required.Any(word => !body.PlainText().Contains(word))
-                    || body.Height > body.Parent!.ClientSize.Height
-                )
-                    throw new InvalidOperationException(
-                        "Confirmation needs Cancel by default and visible file details on "
-                            + screen
-                            + ". "
-                            + body.PlainText()
-                    );
-                cancel.PerformClick();
-            }
-            finally
-            {
-                if (confirm.Visible)
-                    confirm.Close();
-            }
-            await Task.Delay(80);
         }
         var checkFolder = Path.Combine(state, "Sample maps", "Download");
         Click(form, "CheckMapFolder");
@@ -977,7 +657,7 @@ internal static partial class Program
         using (var results = Application.OpenForms.OfType<MapReviewForm>().Single())
         {
             var files = (WardGrid)results.Controls.Find("ReviewGrid", true).Single();
-            if (files.RowCount != 5 || !Filter(results, "All").Selected)
+            if (files.RowCount != 5 || !ReviewFilter(results, "All").Selected)
                 layoutProblems.Add("Folder check must start on All files with the review categories available.");
             var firstResult = files.Rows[0].Cells[0].Value?.ToString();
             if (firstResult is not ("Fake map" or "Known cheat"))
@@ -1030,6 +710,7 @@ internal static partial class Program
                     throw new InvalidOperationException("All sample filters need to fit in one row at minimum width.");
                 await CancelReview(
                     results,
+                    (window, name) => Shot(window, name),
                     "ReviewAction",
                     "folder-fake-confirm",
                     checkFolder,
@@ -1139,6 +820,7 @@ internal static partial class Program
             await Shot(actions, "simple-folder-duplicate");
             await CancelReview(
                 actions,
+                (window, name) => Shot(window, name),
                 "ReviewAction",
                 "folder-duplicate-confirm",
                 "Keep",
@@ -1175,257 +857,17 @@ internal static partial class Program
                 throw new InvalidOperationException("An empty category must point to remaining flags.");
             Click(actions, "ReviewReturn");
             if (
-                !Filter(actions, "Flagged").Selected
+                !ReviewFilter(actions, "Flagged").Selected
                 || files.RowCount != 1
                 || actions.Controls.Find("ReviewNext", true).Single().Visible
             )
                 throw new InvalidOperationException("Go directly to the flagged file without redundant navigation.");
             Click(actions, "ReviewAll");
             Click(actions, "ReviewFlagged");
-            if (!Filter(actions, "Flagged").Selected)
+            if (!ReviewFilter(actions, "Flagged").Selected)
                 throw new InvalidOperationException("The flagged count must be a working filter.");
         }
-        await CaptureCleanup();
-        async Task CaptureCleanup()
-        {
-            using var missing = await ReviewFixture(
-                Path.Combine(state, "missing-copy"),
-                simple: true,
-                missingOfficial: true
-            );
-            missing.Show(form);
-            Click(missing, "ReviewFlagged");
-            var files = (WardGrid)missing.Controls.Find("ReviewGrid", true).Single();
-            files.CurrentCell = files
-                .Rows.Cast<DataGridViewRow>()
-                .Single(r => r.Cells[2].Value?.ToString() == "Legion_TD_10.9_Team_OZE~2.w3x")
-                .Cells[0];
-            if (
-                missing.Controls.Find("ReviewPublisher", true).Single()
-                    is not { Visible: true, Text: "Publisher releases…" }
-                || !((WardEvidence)missing.Controls.Find("ReviewDetails", true).Single())
-                    .PlainText()
-                    .Contains("filename says 10.9. The in-game name says 11.5")
-            )
-                throw new InvalidOperationException(
-                    "Conflicting titles need a version explanation and only the publisher index."
-                );
-            await Shot(missing, "folder-conflicting-versions");
-            files.CurrentCell = files
-                .Rows.Cast<DataGridViewRow>()
-                .Single(r => r.Cells[2].Value?.ToString() == "Legion_TD_11.5_Team_OZE.w3x")
-                .Cells[0];
-            if (
-                !((WardEvidence)missing.Controls.Find("ReviewDetails", true).Single())
-                    .PlainText()
-                    .Contains("another folder")
-            )
-                throw new InvalidOperationException("Warn before downloading to an occupied name.");
-            await Shot(missing, "folder-official-missing");
-            await CancelReview(
-                missing,
-                "ReviewQuarantine",
-                "folder-quarantine-confirm",
-                "From",
-                "Move to",
-                Path.Combine("Quarantine", "Legion_TD_11.5_Team_OZE.w3x.disabled")
-            );
-            if (Directory.Exists(Path.Combine(state, "missing-copy", "review-example", "Download", "Quarantine")))
-                throw new InvalidOperationException("Cancelling quarantine must not create a destination.");
-            await CancelReview(
-                missing,
-                "ReviewPublisher",
-                "folder-official-link",
-                "Legion_TD_11.5_Team_OZE.w3x",
-                "/download/11.5/"
-            );
-            await CancelReview(
-                missing,
-                "ReviewAction",
-                "folder-recycle-only",
-                "No replacement",
-                "Legion_TD_11.5_Team_OZE.w3x"
-            );
-            // ReviewFixture substitutes a move within this disposable sample directory.
-            missing.BeginInvoke(() => Click(missing, "ReviewAction"));
-            await Task.Delay(200);
-            Form? Prompt() =>
-                Application
-                    .OpenForms.Cast<Form>()
-                    .SingleOrDefault(w => w.Owner == missing && w.Name == "ReviewConfirmation");
-            var prompt = Prompt() ?? throw new InvalidOperationException("Recycle requires confirmation.");
-            Click(prompt, "ReviewConfirm");
-            for (int i = 0; i < 120 && (Prompt() == null || Prompt() == prompt); i++)
-                await Task.Delay(40);
-            var follow = Prompt() ?? throw new InvalidOperationException("Offer the missing release after recycling.");
-            await Shot(follow, "folder-after-recycle");
-            if (
-                follow == prompt
-                || follow.AcceptButton != follow.CancelButton
-                || follow.Controls.Find("ReviewCancel", true).Single().Text != "Skip download"
-                || !follow.Text.Contains("Download the official copy?")
-                || !((WardEvidence)follow.Controls.Find("ReviewFacts", true).Single())
-                    .Document.OfType<EvidenceField>()
-                    .Any(f => f.Label == "Download" && f.Value == "Legion_TD_11.5_Team_OZE.w3x")
-                || !((WardEvidence)follow.Controls.Find("ReviewFacts", true).Single())
-                    .PlainText()
-                    .Contains("/download/11.5/")
-            )
-                throw new InvalidOperationException(
-                    "The follow-up must offer the same release and default to Skip download."
-                );
-            Click(follow, "ReviewCancel");
-            await Task.Delay(100);
-            if (
-                files.RowCount != 2
-                || !files.Enabled
-                || !File.Exists(Path.Combine(state, "missing-copy", "review-example", "recycled-example.w3x"))
-                || missing.Controls.Find("ReviewPublisher", true).Single()
-                    is { Visible: true, Text: "Official download…" }
-            )
-                throw new InvalidOperationException(
-                    "After recycling, refresh the files and clear the previous download."
-                );
-            await Shot(missing, "folder-refreshed");
-            missing.Size = missing.MinimumSize;
-            void CheckStep(string name, int count)
-            {
-                if (
-                    missing.Controls.Find("Step" + name, true).Single()
-                        is not WardButton { Visible: true, Selected: true }
-                    || !Filter(missing, "Skip").Enabled
-                    || files.RowCount != count
-                    || Filter(missing, "All").Visible
-                )
-                    throw new InvalidOperationException("Unexpected cleanup step " + name);
-            }
-            Click(missing, "ReviewGuide");
-            CheckStep("Flagged", 2);
-            await Shot(missing, "cleanup-flagged");
-            Click(missing, "ReviewSkip");
-            Click(missing, "ReviewSkip");
-            CheckStep("Names", 1);
-            await Shot(missing, "cleanup-rename");
-            Click(missing, "ReviewSkip");
-            CheckStep("Missing", 1);
-            if (
-                files.CurrentRow?.Cells[2].Value?.ToString() != "Legion_TD_11.5_Team_OZE.w3x"
-                || !Filter(missing, "Download").Visible
-                || Filter(missing, "Quarantine").Visible
-            )
-                throw new InvalidOperationException("Keep the exact missing download after the fake has moved.");
-            await Shot(missing, "cleanup-missing");
-            var info = (WardEvidence)missing.Controls.Find("ReviewDetails", true).Single();
-            if (info.PlainText().Contains("Publisher SHA-256"))
-                throw new InvalidOperationException(
-                    "The compact view should keep download hashes under Details and paths."
-                );
-            Click(missing, "ReviewTechnical");
-            if (!info.PlainText().Contains("Publisher SHA-256"))
-                throw new InvalidOperationException("Download details must retain the publisher hash.");
-            await Shot(missing, "cleanup-missing-details");
-            Click(missing, "ReviewTechnical");
-            await CancelReview(missing, "ReviewAction", "cleanup-download-confirm", "/download/11.5/", "SHA-256");
-            Click(missing, "ReviewSkip");
-            string skipped = ((WardEvidence)missing.Controls.Find("ReviewDetails", true).Single()).PlainText();
-            if (
-                Filter(missing, "Guide").Text != "Review again"
-                || !Filter(missing, "All").Visible
-                || !skipped.Contains("1 recycled")
-                || !skipped.Contains("1 official copy")
-            )
-                throw new InvalidOperationException("The summary must keep completed changes separate from skips.");
-            await Shot(missing, "cleanup-summary");
-            Click(missing, "ReviewAll");
-            string scratch = Path.Combine(state, "missing-copy", "review-example");
-            string newer = "Legion_TD_11.5_Team_OZE.w3x";
-            File.Copy(Path.Combine(scratch, newer), Path.Combine(scratch, "Download", newer));
-            var previous = files.CurrentRow!.Cells[2].Value;
-            Click(missing, "ReviewRecheck");
-            for (int i = 0; i < 120 && !files.Enabled; i++)
-                await Task.Delay(40);
-            if (
-                !files.Enabled
-                || !Equals(files.CurrentRow?.Cells[2].Value, previous)
-                || !Filter(missing, "All").Selected
-            )
-                throw new InvalidOperationException("Re-check must keep the current file and category.");
-            files.CurrentCell = files
-                .Rows.Cast<DataGridViewRow>()
-                .Single(r => r.Cells[2].Value?.ToString() == newer)
-                .Cells[0];
-            if (files.CurrentRow!.Cells[0].Value?.ToString() != "Official release")
-                throw new InvalidOperationException("A new publisher file must be verified on re-check.");
-            await Shot(missing, "folder-rechecked");
-        }
-        async Task ApplyCleanup()
-        {
-            string sample = Path.Combine(state, "apply-cleanup");
-            using var view = await ReviewFixture(sample, missingOfficial: true);
-            string scratch = Path.Combine(sample, "review-example");
-            string folder = Path.Combine(scratch, "Download");
-            const string original = "Legion_TD_11.4_Team_OZE.w3x",
-                missing = "Legion_TD_11.5_Team_OZE.w3x";
-            string numbered = Path.Combine(folder, "Legion_TD_11.4_Team_OZE~1.w3x");
-            string target = Path.Combine(folder, missing);
-            string source = Path.Combine(scratch, missing);
-            byte[] fake = File.ReadAllBytes(target),
-                official = File.ReadAllBytes(numbered);
-            view.Show(form);
-            var grid = (WardGrid)view.Controls.Find("ReviewGrid", true).Single();
-            async Task ConfirmSample(Action trigger, string verb, string screen)
-            {
-                Form? Prompt() =>
-                    Application
-                        .OpenForms.Cast<Form>()
-                        .SingleOrDefault(w => w.Owner == view && w.Name == "ReviewConfirmation");
-                view.BeginInvoke(trigger);
-                for (int i = 0; i < 150 && Prompt() == null; i++)
-                    await Task.Delay(40);
-                var prompt = Prompt() ?? throw new InvalidOperationException("No confirmation for " + verb);
-                var apply = (Button)prompt.Controls.Find("ReviewConfirm", true).Single();
-                if (apply.Text != verb || prompt.AcceptButton != prompt.CancelButton)
-                    throw new InvalidOperationException("Unexpected confirmation for " + verb);
-                await Shot(prompt, screen);
-                apply.PerformClick();
-                for (int i = 0; i < 200 && (Prompt() != null || !grid.Enabled); i++)
-                    await Task.Delay(40);
-                if (Prompt() != null || !grid.Enabled || view.IsDisposed)
-                    throw new InvalidOperationException("Did not finish " + verb);
-            }
-            Click(view, "ReviewGuide");
-            for (int i = 0; i < 2 && grid.CurrentRow?.Cells[2].Value?.ToString() != missing; i++)
-                Click(view, "ReviewSkip");
-            if (grid.CurrentRow?.Cells[2].Value?.ToString() != missing || Filter(view, "Publisher").Visible)
-                throw new InvalidOperationException("The guide should defer the exact download until step 3.");
-            await Shot(view, "cleanup-selected-fake");
-            await ConfirmSample(() => Click(view, "ReviewQuarantine"), "Move to Quarantine", "cleanup-quarantine");
-            if (
-                File.Exists(target)
-                || !File.ReadAllBytes(Path.Combine(folder, "Quarantine", missing + ".disabled")).SequenceEqual(fake)
-                || grid.CurrentRow?.Cells[2].Value?.ToString() != Path.GetFileName(numbered)
-            )
-                throw new InvalidOperationException(
-                    "Quarantine must preserve the sample and advance to its next suggestion."
-                );
-            await ConfirmSample(() => Click(view, "ReviewAction"), "Rename", "cleanup-rename-confirm");
-            if (
-                File.Exists(numbered)
-                || !File.ReadAllBytes(Path.Combine(folder, original)).SequenceEqual(official)
-                || grid.CurrentRow?.Cells[2].Value?.ToString() != missing
-            )
-                throw new InvalidOperationException(
-                    "Rename must preserve the verified bytes and advance to the missing release."
-                );
-            await ConfirmSample(() => _ = view.CheckSampleDownload(source), "Copy to folder", "cleanup-add-confirm");
-            var summary = ((WardEvidence)view.Controls.Find("ReviewDetails", true).Single()).PlainText();
-            if (
-                !File.ReadAllBytes(source).SequenceEqual(File.ReadAllBytes(target))
-                || !new[] { "1 quarantined", "1 renamed", "1 added", "0 official copies" }.All(summary.Contains)
-            )
-                throw new InvalidOperationException("Cleanup summary or installed file differs. " + summary);
-            await Shot(view, "cleanup-applied");
-        }
+        await CaptureCleanup(form, state, (window, name) => Shot(window, name));
         var defaultSize = new Size(1320, 880);
         CheckPublicControls(form, "ScanFile", "AnalyzeSelected", "AnalyzeCurrentLobby", "AnalysisOffer");
 
@@ -1506,13 +948,11 @@ internal static partial class Program
             return;
         }
 
-        using (
-            var wizard = new SetupWizard(
-                new Settings { MapsFolder = @"C:\Games\Warcraft III\Maps\Download" },
-                firstRun: true
-            )
-        )
+        await CaptureSetup();
+
+        async Task CaptureSetup()
         {
+            using var wizard = new SetupWizard(new Settings { MapsFolder = exampleFolder }, firstRun: true);
             wizard.Show(form);
             await Shot(wizard, "setup-welcome");
             Click(wizard, "SetupNext");
@@ -1533,7 +973,7 @@ internal static partial class Program
             var pause = Descendants(fresh).OfType<Button>().Single(button => button.Text == "Pause monitoring");
             pause.PerformClick();
             await Shot(fresh, "monitor-paused");
-            pause.PerformClick();
+            Click(fresh, "QuickEmptyAction");
             await Shot(fresh, "monitor-resumed");
             fresh.DiagnosticAdvanced(true);
             Click(fresh, "MenuAction.Players");
@@ -1594,9 +1034,11 @@ internal static partial class Program
         Click(localEvidence, "OpenPublisherCatalog");
         if (
             form.DiagnosticActiveWorkspace != "Catalog"
-            || !((WardComboBox)form.Controls.Find("CatalogFilter", true).Single()).Text.Contains("Team OZE")
+            || Find<WardComboBox>(form, "CatalogFilter").ChosenItem?.ToString() != "LobbyWatch"
+            || Find<WardComboBox>(form, "CatalogVerdict").ChosenItem?.ToString() != "Releases"
+            || !Equals(Find<DataGridView>(form, "CatalogSeries").CurrentRow?.Cells["Label"].Value, "Legion TD")
         )
-            throw new InvalidOperationException("Publisher action did not select the official catalog.");
+            throw new InvalidOperationException("Publisher action did not select Legion TD releases in LobbyWatch.");
         ((TextBox)form.Controls.Find("CatalogSearch", true).Single()).Text = "hide the verified release";
         Click(form, "MenuAction.LocalMaps");
         Click(localEvidence, "OpenCatalogRelease");
@@ -1650,11 +1092,10 @@ internal static partial class Program
         if (
             folderLine.TextInset + WardText.Measure(folderLine.VisibleRuns()) > folderLine.Width
             || !ControlHelp.DetailFor(folderLine).EndsWith("Download")
-            || localEvidence.Height > localEvidence.Parent!.ClientSize.Height
+            || !localEvidence.Document.OfType<EvidenceField>().Any(f => f.Label == "Map header")
         )
-            throw new InvalidOperationException(
-                $"Minimum Local maps must fit the folder, header and hashes. Detail needs {localEvidence.Height} of {localEvidence.Parent!.ClientSize.Height}."
-            );
+            throw new InvalidOperationException("Minimum Local maps must show the folder and map header.");
+        await CheckMapDetailScroll(localEvidence, () => Shot(form, "local-maps-details-scrolled"));
         var libraryFilter = (TextBox)library.Controls.Find("LocalMapFilter", true).Single();
         var sizeCheck = library.ConfirmFixtureSize(12_600_000_000);
         await Shot(form, "local-maps-confirm-folder");
@@ -1708,8 +1149,8 @@ internal static partial class Program
             var suggestions = (WardGrid)review.Controls.Find("ReviewGrid", true).Single();
             var reviewAction = (Button)review.Controls.Find("ReviewAction", true).Single();
             if (
-                !Filter(review, "More").Selected
-                || !Filter(review, "More").Text.Contains("Needs attention")
+                !ReviewFilter(review, "More").Selected
+                || !ReviewFilter(review, "More").Text.Contains("Needs attention")
                 || !reviewAction.Visible
                 || !reviewAction.Text.Contains("Move cheat to Recycle Bin")
             )
@@ -1743,6 +1184,7 @@ internal static partial class Program
             await Shot(review, "folder-review-rename");
             await CancelReview(
                 review,
+                (window, name) => Shot(window, name),
                 "ReviewAction",
                 "folder-rename-confirm",
                 "New name",
@@ -1794,7 +1236,7 @@ internal static partial class Program
             if (searchReleases.Visible || searchReleases.TextLength != 0)
                 throw new InvalidOperationException("Catalog queries must stay in the catalog.");
             await Shot(review, "folder-review-older");
-            await CancelReview(review, "MoveAllOlder", "folder-older-confirm", "Move to", "older");
+            await CancelReview(review, (window, name) => Shot(window, name), "MoveAllOlder", "folder-older-confirm", "Move to", "older");
             if (
                 suggestions.Rows.Count != 2
                 || !review.Controls.Find("MoveAllOlder", true).Single().Visible
@@ -1904,7 +1346,7 @@ internal static partial class Program
                     .Document.OfType<EvidenceField>()
                     .Any(f => f.Label == "Source" && f.Value.Contains("Team OZE") && f.Value.Contains("github.com"))
                 || !updates.Controls.Find("ReviewStatus", true).Single().Text.Contains("won’t install")
-                || Filter(updates, "All").Visible
+                || ReviewFilter(updates, "All").Visible
             )
                 throw new InvalidOperationException(
                     "Startup needs a publisher, an installation reminder and a focused list."
@@ -1916,8 +1358,8 @@ internal static partial class Program
                 await Task.Delay(40);
             if (
                 !grid.Enabled
-                || !Filter(updates, "All").Selected
-                || !Filter(updates, "All").Visible
+                || !ReviewFilter(updates, "All").Selected
+                || !ReviewFilter(updates, "All").Visible
                 || grid.RowCount != 6
             )
                 throw new InvalidOperationException(
@@ -2247,10 +1689,16 @@ internal static partial class Program
         }
         Click(form, "MenuAction.Monitor");
 
-        var savedDisplay = form.DiagnosticSettings;
-        savedDisplay.Presentation.MonitorIndex = 2;
-        using (var settings = new SettingsForm(savedDisplay, [Screen.AllScreens[0]]))
+        await CaptureSettings();
+
+        async Task CaptureSettings()
         {
+            var savedDisplay = form.DiagnosticSettings;
+            // Keep the disposable profile path and the Windows user name out of shared screenshots.
+            savedDisplay.MapsFolder = exampleFolder;
+            savedDisplay.Presentation.AdvancedMode = true;
+            savedDisplay.Presentation.MonitorIndex = pages == CapturePages.GuideOptions ? 0 : 2;
+            using var settings = new SettingsForm(savedDisplay, [Screen.AllScreens[0]]);
             settings.StartPosition = FormStartPosition.Manual;
             settings.Location = new(form.Left + 40, form.Top + 40);
             settings.Show(form);
@@ -2260,7 +1708,7 @@ internal static partial class Program
             {
                 tabs.SelectedIndex = i;
                 await Shot(settings, "settings-" + tabs.TabPages[i].Text.ToLowerInvariant().Replace(' ', '-'));
-                if (tabs.TabPages[i].Text is "General" or "Displays" or "Maps")
+                if (tabs.TabPages[i].Text is "General" or "Displays" or "Maps" or "In game")
                 {
                     var scroll = tabs.TabPages[i].Controls.OfType<ScrollableControl>().Single();
                     scroll.AutoScrollPosition = new(0, scroll.VerticalScroll.Maximum);
@@ -2271,6 +1719,7 @@ internal static partial class Program
                             {
                                 "General" => "settings-review-window",
                                 "Maps" => "settings-map-updates",
+                                "In game" => "settings-host-warnings",
                                 _ => "settings-display-previews",
                             }
                         );
@@ -2309,6 +1758,7 @@ internal static partial class Program
             await Shot(settings, "settings-search");
             settings.Close();
         }
+
         advanced.Checked = false;
 
         var scenes = BadgeScenes();
@@ -2341,79 +1791,88 @@ internal static partial class Program
                 24
             );
         }
-        using (var hud = new GameHudForm(scene.Notes, Screen.FromControl(form).WorkingArea, scene.History))
+        await CaptureHud();
+
+        async Task CaptureHud()
         {
-            hud.Render(
-                scene.Card,
-                scene.Players,
-                MenuPhase.Lobby,
-                legion: true,
-                lastRoster: scene.Players,
-                winner: 0,
-                namedLast: true
-            );
-            hud.Show();
-            if (hud.Controls.Find("CurrentMapCard", true).Single().Visible)
-                throw new InvalidOperationException("The default Players HUD contains the inline card");
-            await Shot(hud, "game-hud");
-            var guide = hud.Controls.Find("HudGuide", true).SingleOrDefault();
-            var toggle = hud.Controls.Find("HudGuideToggle", true).OfType<Button>().SingleOrDefault();
-            if (
-                guide?.Visible != true
-                || toggle == null
-                || !hud.ClientRectangle.Contains(hud.RectangleToClient(guide.RectangleToScreen(guide.ClientRectangle)))
-            )
-                throw new InvalidOperationException("The HUD opens with a readable guide to player controls");
-            toggle.PerformClick();
-            if (guide.Visible)
-                throw new InvalidOperationException("HUD guide was not dismissed");
-            toggle.PerformClick();
-            if (!guide.Visible)
-                throw new InvalidOperationException("HUD guide cannot be reopened");
-            toggle.PerformClick();
-            var tabs = (TabControl)hud.Controls.Find("HudTabs", true).Single();
-            await Shot(hud, "game-hud-this-game");
-            var roster = (DataGridView)hud.Controls.Find("HudPlayers", true).Single();
-            int self = roster
-                .Rows.Cast<DataGridViewRow>()
-                .Single(r => r.DataBoundItem is PlayersForm.Row { IsOwner: true })
-                .Index;
-            hud.DiagnosticClickCell("Rating", self);
-            await Shot(hud, "game-hud-owner");
-            tabs.SelectedIndex = 1;
-            await Shot(hud, "game-hud-last-game");
-            tabs.SelectedIndex = 2;
-            var query = (TextBox)hud.Controls.Find("HudSearch", true).Single();
-            query.Text = scene.Players.Single(p => p.IsSelf).Identity!.Display;
-            await Task.Delay(350);
-            await Shot(hud, "game-hud-all-players");
-            hud.Render(
-                new("Create Game", "No active selection", "Select a map", "#5D6675", false),
-                [],
-                MenuPhase.Browser
-            );
-            ((TextBox)hud.Controls.Find("HudSearch", true).Single()).Text = "Sample";
-            await Task.Delay(300);
-            var results = (DataGridView)hud.Controls.Find("HudSearchResults", true).Single();
-            if (
-                !results.Visible
-                || results.Rows.Count != scene.Players.Length - 1
-                || hud.Controls.Find("HudPlayers", true).Single().Visible
-            )
-                throw new InvalidOperationException(
-                    "Create Game HUD did not show the searchable history without a roster"
+            using (var hud = new GameHudForm(scene.Notes, Screen.FromControl(form).WorkingArea, scene.History))
+            {
+                hud.Render(
+                    scene.Card,
+                    scene.Players,
+                    MenuPhase.Lobby,
+                    legion: true,
+                    lastRoster: scene.Players,
+                    winner: 0,
+                    namedLast: true
                 );
-            await Shot(hud, "game-hud-player-search");
-        }
-        using (
-            var hud = new GameHudForm(scene.Notes, Screen.FromControl(form).WorkingArea, scene.History, showsCard: true)
-        )
-        {
-            hud.Render(scene.Card, scene.Players, MenuPhase.Lobby, legion: true);
-            hud.Show();
-            if (!hud.Controls.Find("CurrentMapCard", true).Single().Visible)
-                throw new InvalidOperationException("The inline HUD card is missing");
-            await Shot(hud, "game-hud-with-card");
+                hud.Show();
+                if (hud.Controls.Find("CurrentMapCard", true).Single().Visible)
+                    throw new InvalidOperationException("The default Players HUD contains the inline card");
+                await Shot(hud, "game-hud");
+                var guide = hud.Controls.Find("HudGuide", true).SingleOrDefault();
+                var toggle = hud.Controls.Find("HudGuideToggle", true).OfType<Button>().SingleOrDefault();
+                if (
+                    guide?.Visible != true
+                    || toggle == null
+                    || !hud.ClientRectangle.Contains(hud.RectangleToClient(guide.RectangleToScreen(guide.ClientRectangle)))
+                )
+                    throw new InvalidOperationException("The HUD opens with a readable guide to player controls");
+                toggle.PerformClick();
+                if (guide.Visible)
+                    throw new InvalidOperationException("HUD guide was not dismissed");
+                toggle.PerformClick();
+                if (!guide.Visible)
+                    throw new InvalidOperationException("HUD guide cannot be reopened");
+                toggle.PerformClick();
+                var tabs = (TabControl)hud.Controls.Find("HudTabs", true).Single();
+                await Shot(hud, "game-hud-this-game");
+                var roster = (DataGridView)hud.Controls.Find("HudPlayers", true).Single();
+                int self = roster
+                    .Rows.Cast<DataGridViewRow>()
+                    .Single(r => r.DataBoundItem is PlayersForm.Row { IsOwner: true })
+                    .Index;
+                hud.DiagnosticClickCell("Rating", self);
+                await Shot(hud, "game-hud-owner");
+                tabs.SelectedIndex = 1;
+                await Shot(hud, "game-hud-last-game");
+                tabs.SelectedIndex = 2;
+                var query = (TextBox)hud.Controls.Find("HudSearch", true).Single();
+                query.Text = scene.Players.Single(p => p.IsSelf).Identity!.Display;
+                await Task.Delay(350);
+                await Shot(hud, "game-hud-all-players");
+                var clear = Find<Button>(hud, "ClearHudSearch");
+                clear.PerformClick();
+                if (query.TextLength != 0 || clear.Visible)
+                    throw new InvalidOperationException("The HUD search did not clear.");
+                hud.Render(
+                    new("Create Game", "No active selection", "Select a map", "#5D6675", false),
+                    [],
+                    MenuPhase.Browser
+                );
+                ((TextBox)hud.Controls.Find("HudSearch", true).Single()).Text = "Sample";
+                await Task.Delay(300);
+                var results = (DataGridView)hud.Controls.Find("HudSearchResults", true).Single();
+                if (
+                    !results.Visible
+                    || results.Rows.Count != scene.Players.Length - 1
+                    || hud.Controls.Find("HudPlayers", true).Single().Visible
+                )
+                    throw new InvalidOperationException(
+                        "Create Game HUD did not show the searchable history without a roster"
+                    );
+                await Shot(hud, "game-hud-player-search");
+            }
+            using (
+                var hud = new GameHudForm(scene.Notes, Screen.FromControl(form).WorkingArea, scene.History, showsCard: true)
+            )
+            {
+                hud.Render(scene.Card, scene.Players, MenuPhase.Lobby, legion: true);
+                hud.Show();
+                if (!hud.Controls.Find("CurrentMapCard", true).Single().Visible)
+                    throw new InvalidOperationException("The inline HUD card is missing");
+                await Shot(hud, "game-hud-with-card");
+            }
         }
 
         var ended = new PostGameSession(
@@ -3139,579 +2598,6 @@ internal static partial class Program
         }
     }
 
-    static Button ScrollToNamesakeHeading(Form details)
-    {
-        details.PerformLayout();
-        var scroll = details.Controls.OfType<WardScrollPanel>().Single();
-        var toggle = details.Controls.Find("ToggleSameNameFiles", true).OfType<Button>().Single();
-        int y = scroll.PointToClient(toggle.PointToScreen(Point.Empty)).Y - scroll.AutoScrollPosition.Y;
-        scroll.AutoScrollPosition = new(0, Math.Max(0, y - 16));
-        return toggle;
-    }
-
-    static async Task CaptureLobbyMapFile(string state, Size size, Func<Form, string, Task> shot)
-    {
-        var (fixture, observed, _) = WriteObservedLobbyFileFixture(state);
-        using var form = new MainForm(true, state, false);
-        form.DiagnosticAdvanced(true);
-        form.Size = size;
-        form.Show();
-        void ScrollToFile(WardScrollPanel scroll, string path, int contextHeight)
-        {
-            var reveal = scroll.Controls.Find("RevealEvidenceFile", true).First(c => Equals(c.Tag, path));
-            int pathTop = scroll.PointToClient(reveal.PointToScreen(Point.Empty)).Y - scroll.AutoScrollPosition.Y;
-            scroll.AutoScrollPosition = new(0, Math.Max(0, pathTop - WardChip.Px(contextHeight, scroll.DeviceDpi)));
-        }
-        async Task CaptureModal(string name, string relation, string? expectedPath = null, bool playing = false)
-        {
-            var open = form.Controls.Find("CurrentMapEvidence", true).OfType<Button>().Single();
-            form.BeginInvoke(open.PerformClick);
-            await Task.Delay(500);
-            var dialog = Application.OpenForms.Cast<Form>().Single(w => w.Modal && w.Owner == form);
-            try
-            {
-                dialog.Size = new(740, 790);
-                var scroll = dialog.Controls.OfType<WardScrollPanel>().Single();
-                var evidence = scroll.Controls.OfType<WardEvidence>().Single();
-                string title = playing ? "This game's map file" : "This lobby's map file";
-                var first = evidence.Document.OfType<EvidenceFile>().FirstOrDefault();
-                if (
-                    !evidence.Document.OfType<EvidenceHeading>().Any(h => h.Text == title)
-                    || first == null
-                    || first.Relation != relation
-                    || first.Sha256 != observed.Sha256
-                    || expectedPath != null && first.Path != expectedPath
-                    || relation == "Matches the advertised hash"
-                        && !evidence
-                            .Document.OfType<EvidenceField>()
-                            .Any(f => f is { Label: "Local match", Value: "2 copies of the same file", Note: "" })
-                    || playing && dialog.Text != "LobbyWatch · Current game evidence"
-                )
-                    throw new InvalidOperationException(
-                        $"Capture {name} did not show {title} with {relation}; first file: {first?.Relation ?? "none"}."
-                    );
-                ScrollToFile(scroll, first.Path, relation == "Matches the advertised hash" ? 230 : 176);
-                await shot(dialog, name);
-            }
-            finally
-            {
-                dialog.Close();
-            }
-        }
-        form.DiagnosticMonitoringView(fixture.Highlighted(observed.Sha1));
-        await CaptureModal("details-lobby-map-match-only", "Matches the advertised hash");
-        var joined = fixture.Joined(observed.Sha1);
-        SettleObservedLobbyFileFixture(form, joined, observed);
-        await CaptureModal("details-lobby-map-observed", "Observed in use by Warcraft III", observed.Path);
-
-        form.Size = form.MinimumSize;
-        ((WardSplit)form.Controls.Find("MonitorSplit", true).Single()).Share = 0.75;
-        form.DiagnosticMonitoringView(joined);
-        form.PerformLayout();
-        var narrow = (WardScrollPanel)form.Controls.Find("DetailsScroll", true).Single();
-        ScrollToFile(narrow, observed.Path, 82);
-        await shot(form, "details-lobby-map-observed-narrow");
-        var fileToggle = narrow
-            .Controls.Find("ToggleFileEvidence", true)
-            .OfType<Button>()
-            .First(b => Equals(b.Tag, observed.Path));
-        fileToggle.PerformClick();
-        ScrollToFile(narrow, observed.Path, 12);
-        await shot(form, "details-lobby-map-hashes-narrow");
-        form.DiagnosticMonitoringView(fixture.Joined(observed.Sha1, MenuPhase.Playing));
-        await CaptureModal(
-            "details-game-map-observed",
-            "Observed in use by Warcraft III",
-            observed.Path,
-            playing: true
-        );
-    }
-
-    static async Task CaptureDownloadedOfficialGame(string state, Size size, Func<Form, string, Task> shot)
-    {
-        const string verdict = "Official release (Verified)";
-        var (fixture, file) = WriteDownloadedOfficialFixture(state);
-        using var form = new MainForm(true, state, false);
-        form.DiagnosticAdvanced(true);
-        form.Size = size;
-        form.Show();
-        var highlighted = fixture.Highlighted(file.Sha1);
-        if (form.DiagnosticMonitoringView(highlighted).Badge != verdict)
-            throw new InvalidOperationException(
-                "The downloaded-file capture needs a verified listing before the join."
-            );
-        var joined = fixture.Joined("");
-        joined = joined with
-        {
-            Menu = joined.Menu with
-            {
-                Host = "",
-                JoinedListing = null,
-                BeforeJoin = new(
-                    IdentityFixture.Lobby,
-                    IdentityFixture.Listed,
-                    file.Sha1,
-                    highlighted.Highlight.Selection!.ObservedUtc
-                ),
-            },
-        };
-        if (form.DiagnosticMonitoringView(joined).Badge != "Lobby map unconfirmed")
-            throw new InvalidOperationException("The unbound join must wait until the settled local file is checked.");
-        SettleObservedLobbyFileFixture(form, joined, file);
-        form.DiagnosticMonitoringView(joined with { Menu = joined.Menu with { Phase = MenuPhase.Playing } });
-
-        var grid = (DataGridView)form.Controls.Find("RecentLobbies", true).Single();
-        var played = grid.Rows.Cast<DataGridViewRow>().Single(r => r.DataBoundItem is LobbyVisit { Stage: "Played" });
-        grid.CurrentCell = played.Cells[0];
-        var card = form.Controls.Find("CurrentMapCard", true).OfType<CurrentMapCard>().Single();
-        if (
-            played.DataBoundItem is not LobbyVisit visit
-            || visit.Sha1.Length != 0
-            || visit.CheckedFileInUse != file
-            || form.StateFor(visit).Verdict != verdict
-            || card.Display is not { Body: verdict, Activity: "Checks paused", Flags: MapFlags.None } display
-            || display.SavedAs != Path.GetFileName(file.Path)
-        )
-            throw new InvalidOperationException(
-                "The capture needs the green in-game verdict and the numbered file without a recorded game hash."
-            );
-        await shot(form, "monitor-played-downloaded-official");
-
-        var open = form.Controls.Find("InspectFile", true).OfType<Button>().Single();
-        form.BeginInvoke(open.PerformClick);
-        await Task.Delay(500);
-        var dialog = Application.OpenForms.Cast<Form>().Single(w => w.Modal && w.Owner == form);
-        try
-        {
-            dialog.Size = new(780, 880);
-            var scroll = dialog.Controls.OfType<WardScrollPanel>().Single();
-            var evidence = scroll.Controls.OfType<WardEvidence>().Single();
-            if (
-                scroll.AutoScrollPosition.Y != 0
-                || evidence.Document.OfType<EvidenceBadge>().FirstOrDefault()?.Text != verdict
-                || !evidence
-                    .Document.OfType<EvidenceCheck>()
-                    .Any(c => c.Label == "Catalog" && c.Value.Contains("Team OZE") && c.State == WardIcon.Check)
-                || !evidence
-                    .Document.OfType<EvidenceCheck>()
-                    .Any(c => c.Label == "File used by Warcraft" && c.State == WardIcon.Check)
-                || !evidence
-                    .Document.OfType<EvidenceField>()
-                    .Any(f => f.Label == "Lobby SHA-1" && f.Value == "Unconfirmed")
-                || !evidence
-                    .Document.OfType<EvidenceField>()
-                    .Any(f => f.Label == "Selected listing SHA-1" && f.Value == file.Sha1)
-                || !evidence
-                    .Document.OfType<EvidenceField>()
-                    .Any(f => f.Label == "File comparison" && f.Value == "Matches the selected listing’s SHA-1")
-                || evidence.Document.OfType<EvidenceFile>().FirstOrDefault()
-                    is not { Relation: "Observed in use by Warcraft III" } observed
-                || observed.Path != file.Path
-                || observed.Sha1 != file.Sha1
-                || observed.Sha256 != file.Sha256
-            )
-                throw new InvalidOperationException(
-                    "Played Details must show the checked publisher file separately from the missing game hash."
-                );
-            await shot(dialog, "details-played-downloaded-official");
-        }
-        finally
-        {
-            dialog.Close();
-        }
-    }
-
-    static async Task CaptureVerdictDetails(string state, Size size, Func<Form, string, Task> shot)
-    {
-        // A separate catalog keeps the scans and personal trust choices out of the other capture scenes.
-        var fixture = WriteIdentityFixture(state);
-        var scenes = new (string Name, string? Scan, string? Catalog, string Expected)[]
-        {
-            ("catalog-cheat", null, "known_cheat", "Known cheat (Verified)"),
-            ("trusted-release", null, "trusted_release", "Trusted release (Verified)"),
-            ("personal-trust", null, "personal_trust", "Personally trusted (Verified)"),
-            ("unknown", null, null, "Unknown map"),
-        };
-        var files = new Dictionary<string, FileFingerprint>();
-        using (var catalog = new Catalog(Path.Combine(state, "catalog.sqlite")))
-        {
-            foreach (var scene in scenes)
-            {
-                string path = Path.Combine(fixture.Maps, "Sample-" + scene.Name + ".w3x");
-                File.WriteAllText(path, "Synthetic capture file " + scene.Name);
-                var file = await Fingerprints.Hash(path, requiredRoot: fixture.Maps);
-                files.Add(scene.Name, file);
-                catalog.RecordFingerprint(file);
-                if (scene.Catalog != null)
-                    catalog.Import(
-                        new(1, [new(file.Sha256, "Sample release", "1", "https://example.test/sample", scene.Catalog)])
-                    );
-            }
-        }
-        using var form = new MainForm(true, state, false);
-        form.DiagnosticAdvanced(true);
-        form.Size = size;
-        form.Show();
-        var grid = (DataGridView)form.Controls.Find("RecentLobbies", true).Single();
-        var page = (WardEvidence)form.Controls.Find("SelectionEvidence", true).Single();
-        var divider = (WardSplit)form.Controls.Find("MonitorSplit", true).Single();
-        divider.Share = 0.35;
-        async Task Scene(
-            string name,
-            string path,
-            string sha1,
-            string caption,
-            MapFlags warning = MapFlags.None,
-            FileFingerprint? inUse = null,
-            string stage = "Joined"
-        )
-        {
-            var visit = new LobbyVisit(
-                "fixture-" + name,
-                "Sample Lobby",
-                "SampleAlder#4127",
-                Path.GetFileNameWithoutExtension(path),
-                path,
-                sha1,
-                stage,
-                DateTimeOffset.UtcNow
-            );
-            if (inUse != null)
-                visit = visit with { WrongFileInUse = inUse };
-            form.DiagnosticLobbyArrives(visit);
-            grid.CurrentCell = grid
-                .Rows.Cast<DataGridViewRow>()
-                .Single(r => r.DataBoundItem is LobbyVisit row && row.Id == visit.Id)
-                .Cells[0];
-            if (
-                inUse != null
-                && (
-                    form.DiagnosticLobbyCard(visit).Warning != MapFlags.NotTheAdvertisedFile
-                    || !page
-                        .Document.OfType<EvidenceCheck>()
-                        .Any(c => c.Label == "File used by Warcraft" && c.State == WardIcon.Cross)
-                    || form.DiagnosticLobbyCard(visit).VerdictBar != AppTheme.Danger
-                    || page.Document.OfType<EvidenceBadge>().Count() != 1
-                    || !page
-                        .Document.OfType<EvidenceField>()
-                        .Any(f => f.Label == "Lobby hash" && f.Value == "Matches an official release")
-                )
-            )
-                throw new InvalidOperationException("Wrong-file evidence missing from history card");
-            if (
-                name == "official-release"
-                && !page
-                    .Document.OfType<EvidenceCheck>()
-                    .Any(c =>
-                        c.Label == "File used by Warcraft" && c.State == WardIcon.Dash && c.Value == "Unconfirmed"
-                    )
-            )
-                throw new InvalidOperationException(
-                    "A verified local copy does not confirm the file used by Warcraft."
-                );
-            if (name == "ascension-variant" && form.StateFor(visit).Icon != WardIcon.Source)
-                throw new InvalidOperationException(
-                    "The reviewed unofficial variant needs its source icon in lobby history"
-                );
-            var badges = page.Document.OfType<EvidenceBadge>().ToArray();
-            if (
-                badges.FirstOrDefault()?.Text != caption
-                || !page.Document.OfType<EvidenceCheck>().Any()
-                || badges.Any(b => b.Note.Length > 240)
-                || !badges
-                    .Select(b => b.Flag | b.Reason)
-                    .Where(f => f != MapFlags.None)
-                    .SequenceEqual(MapFlagText.Each(warning))
-            )
-                throw new InvalidOperationException("Unexpected Details page for " + name);
-            if (page.Parent is ScrollableControl scroll)
-                scroll.AutoScrollPosition = Point.Empty;
-            await shot(form, "details-" + name);
-            if (inUse != null)
-            {
-                var card = form.DiagnosticLobbyCard(visit);
-                // Exercise the minimum pane at both sizes without moving the pointer.
-                divider.Share = 0.1;
-                foreach (var window in new[] { size, form.MinimumSize })
-                {
-                    form.Size = window;
-                    if (window == form.MinimumSize)
-                        await shot(form, "history-minimum-split");
-                    foreach (var sample in new[] { card, card with { When = "Highlighted @ 21:27" } })
-                    {
-                        var layout = sample.Measure(
-                            new(0, 0, grid.Columns[0].Width, grid.CurrentRow!.Height),
-                            grid.DeviceDpi
-                        );
-                        if (
-                            layout.Map.Width < grid.LogicalToDeviceUnits(135)
-                            || layout.Stage.Bottom > layout.Warning.Top
-                            || layout.Stage.Width
-                                < TextRenderer
-                                    .MeasureText(sample.When, AppTheme.Small, Size.Empty, TextFormatFlags.NoPadding)
-                                    .Width
-                        )
-                            throw new InvalidOperationException(
-                                $"Narrow History lost the map name or time. {sample.When} {layout}"
-                            );
-                    }
-                }
-                form.Size = size;
-                divider.Share = 0.35;
-            }
-        }
-        foreach (var scene in scenes)
-        {
-            var file = files[scene.Name];
-            if (scene.Scan != null)
-            {
-                string coverage = scene.Scan switch
-                {
-                    "scan_error" => "incomplete",
-                    "partial_no_known_signature_match" => "partial_unreadable_members",
-                    _ => "all_enumerated_live_members",
-                };
-                form.DiagnosticSaveScan(file.Sha256, file.Sha1, scene.Scan, coverage, "Synthetic scan report.");
-            }
-            await Scene(scene.Name, file.Path, file.Sha1, scene.Expected);
-        }
-        await Scene(
-            "official-release",
-            fixture.OfficialPath,
-            IdentityFixture.OfficialSha1,
-            "Official release (Verified)"
-        );
-        await Scene("missing-hash", "Sample Ridge.w3x", "", "Map hash unavailable");
-        await Scene(
-            "advertised",
-            "Sample Summit.w3x",
-            LobbyWatch.Replays.LegionReplayMaps.Supported[0].Sha1,
-            "Official release (Advertised)"
-        );
-        await Scene(
-            "ascension-gold",
-            "TowerSurvivors-EndlessAscension-v3.2.w3x",
-            "b8e8b1973b4f97474d06522ac926ea96c55f814d",
-            "Known cheat (Advertised)",
-            stage: "Selected"
-        );
-        await Scene(
-            "ascension-variant",
-            "TowerSurvivors-EndlessAscension-v3.4.w3x",
-            "97c1ae9e90c0c0ca82e8eba8e8e708876d1d10ac",
-            "Unofficial variant (Advertised)",
-            stage: "Selected"
-        );
-        await Scene(
-            "wrong-file",
-            fixture.OfficialPath,
-            IdentityFixture.OfficialSha1,
-            "Wrong file in use",
-            MapFlags.NotTheAdvertisedFile,
-            fixture.Saved
-        );
-        await Scene(
-            "hash-failure",
-            IdentityFixture.File,
-            IdentityFixture.OtherSha1,
-            CompactMapStatus.SuspiciousCaption,
-            MapFlags.OfficialNameDifferentHash
-        );
-        await Scene(
-            "unlisted-series",
-            "Legion_TD_11_2c-hf1_TeamOZE.w3x",
-            files["unknown"].Sha1,
-            "Fake map",
-            MapFlags.OfficialNameDifferentHash
-        );
-        var releaseToggle = (WardButton)page.Controls.Find("TogglePublisher", false).Single();
-        if (
-            releaseToggle.Symbol != WardIcon.ChevronRight
-            || !page.PlainText().Contains("No matching release")
-            || page.Document.OfType<EvidenceField>().Any(f => f.Label == "Lists")
-            || !page
-                .Document.OfType<EvidenceField>()
-                .Any(f => f.Label == "Source" && f.Value == OfficialSources.LegionPage)
-        )
-            throw new InvalidOperationException(
-                "A missing series hash must explain the mismatch without inventing an official version."
-            );
-        int shortHeight = page.Height;
-        releaseToggle.PerformClick();
-        if (releaseToggle.Symbol != WardIcon.ChevronDown || page.Height <= shortHeight)
-            throw new InvalidOperationException("The publisher evidence did not expand.");
-        if (page.Parent is ScrollableControl expandedScroll)
-            expandedScroll.AutoScrollPosition = new(0, page.Height);
-        await shot(form, "details-unlisted-series-source");
-        releaseToggle.PerformClick();
-        await Scene(
-            "same-name",
-            files["unknown"].Path,
-            new string('f', 40),
-            "Unknown map",
-            MapFlags.SameNameDifferentFile
-        );
-    }
-
-    static SelectedLocalMap WriteCreateGameFixture(string state, bool suspicious = false)
-    {
-        const string name = "Sample Crossing.w3x";
-        string maps = Path.Combine(state, "Maps");
-        Directory.CreateDirectory(maps);
-        List<OfficialRelease> releases = [];
-        using var catalog = new Catalog(Path.Combine(state, "catalog.sqlite"));
-        string folder = "";
-        for (int i = 0; i < 5; i++)
-        {
-            folder = Directory.CreateDirectory(Path.Combine(maps, $"Copy {i + 1}")).FullName;
-            string path = Path.Combine(folder, name);
-            File.WriteAllText(path, $"Synthetic map contents {i + 1}");
-            var fp = Task.Run(() => Fingerprints.Hash(path, requiredRoot: maps)).GetAwaiter().GetResult();
-            catalog.RecordFingerprint(fp);
-            if (i < 2)
-                releases.Add(
-                    new(
-                        name,
-                        $"sample-{i}",
-                        fp.Sha256,
-                        OfficialSources.LegionPage + "/tag/sample-" + i,
-                        OfficialSources.LegionPage + "/download/sample-" + i + "/" + name,
-                        i + 1,
-                        DateTime.UtcNow,
-                        false
-                    )
-                );
-            else if (!suspicious || i < 4)
-                catalog.Import(new(1, [new(fp.Sha256, "Sample cheat", "1", "sample", "known_cheat")]));
-        }
-        File.WriteAllText(
-            Path.Combine(state, "official-sources.json"),
-            Json.Write(new OfficialSnapshot(DateTime.UtcNow, releases))
-        );
-        new SettingsStore(Path.Combine(state, "settings.json")).Save(new Settings { MapsFolder = maps });
-        // Only the fifth copy is in this displayed folder.
-        return new(folder, name, 0, 1);
-    }
-
-    static void SettleCreateGameFixture(MainForm form, SelectedLocalMap selection, bool suspicious = false)
-    {
-        var view = new MenuActivityView(
-            new(MenuPhase.Browser),
-            new(null, null, "fixture", false)
-            {
-                CreateGameOpen = true,
-                LocalMap = selection,
-                LocalMapRevision = 1,
-            },
-            true,
-            1,
-            1
-        );
-        var pending = form.DiagnosticMonitoringView(view, localChecks: false);
-        var analyze = form.Controls.Find("AnalyzeCurrentLobby", true).OfType<Button>().SingleOrDefault();
-        if (analyze?.Enabled == true)
-            throw new InvalidOperationException("Create Game offered to scan a file before its selection was verified");
-        if (!pending.Card.Contains("Hashing…") || pending.Card.Contains("(Verified)"))
-            throw new InvalidOperationException("The selection inherited a verdict before hashing");
-        form.DiagnosticDiscoveryTick();
-        var limit = Environment.TickCount64 + 6000;
-        while (form.DiagnosticWork.Hashing && Environment.TickCount64 < limit)
-        {
-            Application.DoEvents();
-            Thread.Sleep(10);
-        }
-        var shown = form.DiagnosticMonitoringView(view, localChecks: false);
-        if (analyze?.Enabled == true || form.Controls.Find("AnalysisOffer", true).Length != 0)
-            throw new InvalidOperationException("Create Game displayed an unexpected action");
-        var copies = form.CurrentEvidencePage()
-            .OfType<EvidenceFile>()
-            .Where(copy => copy.Relation == "Doesn’t match the selected file (different SHA-256)")
-            .ToArray();
-        if (
-            !form.Controls.Find("CurrentMapCard", true).OfType<CurrentMapCard>().Single().Display!.CreateGameFile
-            || !shown.Card.Contains(
-                suspicious ? CompactMapStatus.SuspiciousCaption : "Known cheat (Verified)",
-                StringComparison.OrdinalIgnoreCase
-            )
-            || !shown.Color.Equals(
-                suspicious ? CompactMapStatus.FakeMapRgb : form.DiagnosticSettings.Presentation.KnownCheat.ColorRgb,
-                StringComparison.OrdinalIgnoreCase
-            )
-            || form.DiagnosticWork.HashStarts != 1
-            || copies.Length != 4
-            || copies.Count(copy => copy.StandingArgb == AppTheme.Good.ToArgb()) != 2
-            || copies.Count(copy => copy.StandingArgb == AppTheme.Danger.ToArgb()) != 2
-        )
-            throw new InvalidOperationException(
-                "Create Game did not show the selected verdict and four separately classified namesakes"
-            );
-    }
-
-    static StatusDisplayForm PreviewBadge()
-    {
-        var badge = new StatusDisplayForm();
-        badge.Configure(new());
-        badge.Render(BadgeScenes()["official-verified"]);
-        return badge;
-    }
-
-    static (
-        SelectedLobbyDisplay Card,
-        LobbyPlayer[] Players,
-        PlayerNotesStore Notes,
-        MatchHistoryStore History
-    ) HudScene(string scratch)
-    {
-        var notes = new PlayerNotesStore(Path.Combine(scratch, "hud-" + Guid.NewGuid().ToString("N"), "players.json"));
-        string[] names =
-        [
-            "SampleBirch",
-            "SampleWren",
-            "SampleAsh",
-            "SampleFern",
-            "SampleElm",
-            "SamplePine",
-            "SampleIris",
-            "SampleReed",
-        ];
-        var roster = names
-            .Select(
-                (name, i) =>
-                {
-                    BattleTag.TryParse(name + "#" + (3100 + i), out var tag);
-                    return new LobbyPlayer(i, i + 1, i / 4, tag!.Display, tag, i == 1, false, "", "")
-                    {
-                        ColorIndex = i,
-                    };
-                }
-            )
-            .ToArray();
-        notes.SaveWithRating(roster[0].Identity!, "", true, 1, null);
-        notes.SaveWithRating(roster[1].Identity!, "Calls waves early.", false, 4, null);
-        for (int rating = 2; rating <= 5; rating++)
-            notes.SaveWithRating(roster[rating].Identity!, "", false, rating, null);
-        var history = new MatchHistoryStore(
-            Path.Combine(scratch, "hud-history-" + Guid.NewGuid().ToString("N") + ".json")
-        );
-        history.SavePreferences(new() { OwnBattleTag = roster[1].Identity!.Display });
-        AddHudFixtureMatch(history, roster.Take(6));
-        history.Observe(new(1, 1, 1, "Sample.w3x", DateTimeOffset.UtcNow.AddDays(-1), false, roster));
-        history.Observe(new(2, 1, 2, "Sample.w3x", DateTimeOffset.UtcNow, false, [roster[^1]]));
-        return (
-            new("Sample Lobby", "Official release (Verified)", "", "#237A48", true)
-            {
-                Category = MapDisplayCategory.Trusted,
-                Strong = true,
-                Flags = MapFlags.SameNameDifferentFile,
-                MapName = ColouredMapName,
-                HostName = roster[0].Name,
-            },
-            roster,
-            notes,
-            history
-        );
-    }
-
     static void PaintWindow(Control control, Bitmap image)
     {
         using var graphics = Graphics.FromImage(image);
@@ -3728,514 +2614,7 @@ internal static partial class Program
         }
     }
 
-    static async Task CaptureWorkspaceSizes(
-        MainForm form,
-        string state,
-        Func<Form, string, ToolStripDropDown?, Task> shot
-    )
-    {
-        static T Find<T>(Control owner, string name)
-            where T : Control => (T)owner.Controls.Find(name, true).Single();
-        void Click(string name) => Find<Button>(form, name).PerformClick();
-        async Task Both(Form window, string name)
-        {
-            var size = window.Size;
-            await shot(window, name, null);
-            window.Size = window.MinimumSize;
-            await shot(window, name + "-minimum", null);
-            window.Size = size;
-        }
-        async Task Page(WorkspaceForm page, string name)
-        {
-            await Both(form, name);
-            Click("WorkspaceWindow");
-            page.Size = page.MinimumSize;
-            await shot(page, name + "-detached-minimum", null);
-            Click("WorkspaceWindow");
-        }
-        // Exercise the real separator, leaving native grid dividers and the pointer alone.
-        async Task ResizePanes(Form window, string name)
-        {
-            var split = Find<WardSplit>(window, name);
-            var grip = split.Controls.Cast<Control>().Single(c => c.AccessibleRole == AccessibleRole.Separator);
-            var initial = grip.Bounds;
-            void Press(Keys key) => SendWindowMessage(grip.Handle, 0x0100, (nint)key, 0);
-            bool stacked = grip.Width > grip.Height;
-            for (int i = 0; i < 12; i++)
-                Press(stacked ? Keys.Down : Keys.Right);
-            if (grip.Bounds == initial)
-                for (int i = 0; i < 12; i++)
-                    Press(stacked ? Keys.Up : Keys.Left);
-            if (grip.Bounds == initial)
-                throw new InvalidOperationException(name + " could not resize the inspector.");
-            await shot(window, name + "-resized", null);
-            Press(Keys.Home);
-            if (grip.Bounds != initial)
-                throw new InvalidOperationException(name + " did not reset.");
-        }
+    static T Find<T>(Control owner, string name)
+        where T : Control => (T)owner.Controls.Find(name, true).Single();
 
-        form.DiagnosticAdvanced(true);
-        form.Size = new Size(1320, 880);
-        await Both(form, "monitor");
-        await ResizePanes(form, "MonitorSplit");
-
-        Click("MenuAction.Players");
-        var players = (PlayersForm)form.DiagnosticWorkspace("Players")!;
-        var roster = Find<TabControl>(players, "PlayerTabs");
-        var saved = Find<DataGridView>(players, "SavedPlayers");
-        var player = saved
-            .Rows.Cast<DataGridViewRow>()
-            .Select(r => r.DataBoundItem)
-            .OfType<PlayersForm.Row>()
-            .First(r => r.Avoid);
-        players.SelectIdentity(player.Identity!);
-        await Page(players, "players");
-        await ResizePanes(form, "PlayersSplit");
-        roster.SelectedIndex = 0;
-        await Both(form, "players-current");
-        roster.SelectedIndex = 2;
-        await Both(form, "players-hosts");
-        roster.SelectedIndex = 1;
-        await CaptureRatingHistory(
-            players,
-            state,
-            async name =>
-            {
-                await Both(form, name);
-                if (name == "players-rating-history")
-                    await ResizePanes(form, "RatingHistorySplit");
-            },
-            null
-        );
-
-        Click("MenuAction.History");
-        var matches = (MatchHistoryForm)form.DiagnosticWorkspace("History")!;
-        await Page(matches, "matches");
-        await ResizePanes(form, "MatchesSplit");
-        Click("ReplayOptions");
-        await Both(form, "matches-options");
-        using (var online = matches.RecoveryDialog())
-        {
-            online.Show(form);
-            await shot(online, "legion-recovery", null);
-            online.Close();
-        }
-        Click("ReplayOptions");
-        var matchTabs = Descendants(matches).OfType<TabControl>().Single();
-        matchTabs.SelectedIndex = 1;
-        await Both(form, "matches-participants");
-        matchTabs.SelectedIndex = 2;
-        await Both(form, "matches-evidence");
-        matchTabs.SelectedIndex = 0;
-        Click("ReviewMatchPlayers");
-        await Task.Delay(300);
-        using (var review = Application.OpenForms.OfType<PostGameReviewForm>().Single())
-        {
-            Descendants(review).OfType<WardGrid>().First(g => g.RowCount > 1).DiagnosticClickCell(0, 1);
-            await Both(review, "match-review");
-            await ResizePanes(review, "MatchReviewSplit");
-            review.Close();
-        }
-
-        Click("MenuAction.LocalMaps");
-        var library = (LocalMapsForm)form.DiagnosticWorkspace("LocalMaps")!;
-        for (int i = 0; i < 120 && library.IsProcessing; i++)
-            await Task.Delay(40);
-        await library.ReadFolder(Path.Combine(state, "Sample maps", "Download"));
-        var files = Find<DataGridView>(library, "LocalMapsGrid");
-        files.CurrentCell = files
-            .Rows.Cast<DataGridViewRow>()
-            .Single(r => (string?)r.Cells[1].Value == "River_Crossing_2.0.w3x")
-            .Cells[0];
-        var preview = Find<PictureBox>(library, "LocalMapPreview");
-        for (int i = 0; i < 100 && preview.Image == null; i++)
-            await Task.Delay(20);
-        if (preview.Image == null)
-            throw new IOException("Missing sample map thumbnail.");
-        await Page(library, "local-maps");
-        await ResizePanes(form, "LocalMapsSplit");
-        await ResizePanes(form, "LocalMapPreviewSplit");
-        using (var review = await ReviewFixture(state, form))
-        {
-            review.Show(form);
-            await Both(review, "folder-review");
-            await ResizePanes(review, "ReviewSplit");
-            review.Close();
-        }
-
-        Click("MenuAction.Listings");
-        var listings = (ListingsForm)form.DiagnosticWorkspace("Listings")!;
-        listings.RefreshRows(FixtureListings(1, 20), null);
-        Descendants(listings).OfType<WardGrid>().Single().DiagnosticClickCell(0, 3);
-        Click("PauseListings");
-        await Page(listings, "custom-games");
-        await ResizePanes(form, "ListingsSplit");
-        Descendants(listings).OfType<TabControl>().Single().SelectedIndex = 1;
-        await Both(form, "custom-games-file-check");
-
-        Click("MenuAction.Catalog");
-        var catalog = (CatalogWorkspace)form.DiagnosticWorkspace("Catalog")!;
-        await Page(catalog, "map-catalogs");
-        var series = Find<DataGridView>(catalog, "CatalogSeries");
-        series.CurrentCell = series
-            .Rows.Cast<DataGridViewRow>()
-            .Single(r => Equals(r.Cells["Label"].Value, "Legion TD"))
-            .Cells[0];
-        await Both(form, "catalog-series");
-        await ResizePanes(form, "CatalogSeriesSplit");
-        await ResizePanes(form, "CatalogBrowserSplit");
-        var personal = Find<Button>(catalog, "PersonalCatalogMenu");
-        personal.PerformClick();
-        var menu = personal.ContextMenuStrip!;
-        try
-        {
-            await shot(form, "my-catalog-menu", menu);
-        }
-        finally
-        {
-            menu.Close();
-        }
-
-        Click("MenuAction.Sources");
-        var sources = (CatalogWorkspace)form.DiagnosticWorkspace("Sources")!;
-        await Page(sources, "catalog-updates");
-        await ResizePanes(form, "CatalogSourcesSplit");
-        Find<TabControl>(sources, "CatalogUpdateTabs").SelectedIndex = 1;
-        await Both(form, "supported-maps");
-        await ResizePanes(form, "SupportedMapsSplit");
-
-        Click("MenuAction.Status");
-        var messages = (MenuMessagesForm)form.DiagnosticWorkspace("Status")!;
-        messages.RenderMessages(Enumerable.Range(1, 8).Select(FixtureMessage).ToArray());
-        Click("PauseMessages");
-        await Page(messages, "game-status");
-        await ResizePanes(form, "MessagesSplit");
-    }
-
-    // Inspect the handles assigned to Windows without registering a notification icon on the desktop.
-    static void CaptureWindowsIcons(MainForm form, string root, List<string> saved)
-    {
-        static Icon ExecutableIcon(int size) =>
-            Icon.ExtractIcon(Application.ExecutablePath, 0, size)
-            ?? throw new InvalidOperationException($"Missing executable icon at {size} px.");
-
-        int[] sizes = [16, 24, 32, 48, 64];
-        int width = Math.Max(80, form.LogicalToDeviceUnits(80));
-        int heading = form.LogicalToDeviceUnits(48),
-            row = width + 16;
-        using var icons = new Bitmap((3 + sizes.Length) * width, heading + row * 2);
-        using var g = Graphics.FromImage(icons);
-        g.Clear(AppTheme.Rail);
-        g.FillRectangle(Brushes.WhiteSmoke, 0, heading + row, icons.Width, row);
-        void Column(int index, string name, Icon icon)
-        {
-            var area = new Rectangle(index * width, 0, width, heading);
-            TextRenderer.DrawText(
-                g,
-                $"{name}\n{icon.Width} px",
-                AppTheme.Small,
-                area,
-                AppTheme.Ink,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter
-            );
-            for (int top = heading; top < icons.Height; top += row)
-                g.DrawIcon(
-                    icon,
-                    new Rectangle(
-                        area.X + (width - icon.Width) / 2,
-                        top + (row - icon.Height) / 2,
-                        icon.Width,
-                        icon.Height
-                    )
-                );
-        }
-        Column(0, "Tray", form.DiagnosticTrayIcon);
-        // WM_GETICON returns borrowed handles. FromHandle leaves ownership with the form.
-        using var small = Icon.FromHandle(SendWindowMessage(form.Handle, 0x007F, 0, 0));
-        using var large = Icon.FromHandle(SendWindowMessage(form.Handle, 0x007F, 1, 0));
-        Column(1, "Caption", small);
-        Column(2, "Window", large);
-        for (int i = 0; i < sizes.Length; i++)
-        {
-            using var icon = ExecutableIcon(sizes[i]);
-            Column(i + 3, "EXE", icon);
-        }
-        icons.Save(Path.Combine(root, "windows-icons.png"));
-        saved.Add("windows-icons.png");
-        using var explorer = ExecutableIcon(256);
-        using var bitmap = explorer.ToBitmap();
-        bitmap.Save(Path.Combine(root, "executable-256.png"));
-        saved.Add("executable-256.png");
-    }
-
-    static void CaptureWindow(Form window, string path, ToolStripDropDown? popup = null)
-    {
-        using var image = new Bitmap(window.Width, window.Height);
-        PaintWindow(window, image);
-        if (popup != null)
-        {
-            // The help is a separate native window. Put its capture at its actual
-            // screen position relative to the parent window.
-            if (!popup.Visible || !window.Bounds.Contains(popup.Bounds))
-                throw new InvalidOperationException(
-                    $"Popup for {Path.GetFileName(path)} must be visible within its window. Visible {popup.Visible}, bounds {popup.Bounds}, window {window.Bounds}."
-                );
-            using var overlay = new Bitmap(popup.Width, popup.Height);
-            PaintWindow(popup, overlay);
-            using var drawing = Graphics.FromImage(image);
-            drawing.DrawImageUnscaled(overlay, popup.Left - window.Left, popup.Top - window.Top);
-        }
-        image.Save(path);
-    }
-
-    static async Task CaptureRatingHistory(
-        PlayersForm page,
-        string state,
-        Func<string, Task> capture,
-        Action<DataGridView, string, int>? dragDivider
-    )
-    {
-        var store = new PlayerRatingHistoryStore(Path.Combine(state, "player-ratings.json"));
-        var date = new DateTimeOffset(2026, 11, 12, 18, 0, 0, TimeSpan.Zero);
-        var older = new LobbyWatch.Replays.ImportedRatingReplay(
-            new string('3', 64),
-            "sample-provider",
-            "Legion TD Team OZE",
-            "11.5-beta",
-            new string('5', 64),
-            "sample-schema",
-            "unspecified",
-            "unspecified",
-            "replay-startup-reported",
-            date,
-            date,
-            [new("SampleSedge#3134", 1, 1712, 70), new("SampleThyme#3135", 2, 1833, 90)],
-            []
-        );
-        var newer = older with
-        {
-            ReplaySha256 = new string('4', 64),
-            ReplaySavedUtc = date.AddDays(1),
-            ImportedUtc = date.AddDays(1),
-            Players = [new("SampleSedge#3134", 1, 1720, 71), new("SampleThyme#3135", 2, 1825, 91)],
-        };
-        store.Import(older);
-        store.Import(newer);
-
-        var tabs = (TabControl)page.Controls.Find("PlayerTabs", true).Single();
-        var panel = page.DiagnosticRatings;
-        panel.ReloadHistory();
-        var previous = tabs.SelectedTab;
-        var tabsTop = tabs.PointToScreen(Point.Empty).Y;
-        tabs.SelectedTab = tabs.TabPages.Cast<TabPage>().Single(tab => tab.Text == "Replay archive");
-        if (
-            tabs.PointToScreen(Point.Empty).Y != tabsTop
-            || page.ActiveSearch != page.DiagnosticRatings.Search
-            || !page.ActiveSearch.Visible
-        )
-            throw new InvalidOperationException(
-                "Replay archive must keep the tabs in place and expose the replay filter."
-            );
-        var reload = Descendants(panel).OfType<Button>().Single(button => button.Text == "Reload");
-        Descendants(panel).OfType<Button>().Single(button => button.Text == "All players").PerformClick();
-        reload.PerformClick();
-        var grid = (DataGridView)panel.Controls.Find("RatingHistory", true).Single();
-        var row = grid
-            .Rows.Cast<DataGridViewRow>()
-            .Single(r =>
-                r.DataBoundItem is PlayerRatingHistoryEntry item
-                && item.ReplaySha256 == older.ReplaySha256
-                && item.BattleTag == older.Players[1].BattleTag
-            );
-        grid.CurrentCell = row.Cells[0];
-        if (
-            grid.Rows.Count != 4
-            || row.Index == 0
-            || !Descendants(panel).OfType<TextBox>().Single(box => box.Multiline).Text.Contains(older.ReplaySha256)
-        )
-            throw new InvalidOperationException(
-                "The older replay and its selected player must be visible in the archive."
-            );
-        await capture("players-rating-history");
-        dragDivider?.Invoke(grid, nameof(PlayerRatingHistoryEntry.MapFamily), -24);
-
-        store.RemoveReplay(older.ReplaySha256);
-        store.RemoveReplay(newer.ReplaySha256);
-        reload.PerformClick();
-        if (
-            !tabs
-                .TabPages.Cast<TabPage>()
-                .Select(t => t.Text)
-                .SequenceEqual(["Current lobby / match", "Saved players", "Hosts"])
-            || tabs.SelectedIndex != 1
-            || !page.ActiveSearch.Visible
-        )
-            throw new InvalidOperationException(
-                "Removing the final archive entry must return to Saved players and hide the archive."
-            );
-        await capture("players-public-after-last-import");
-        tabs.SelectedTab = previous;
-    }
-
-    static void WriteCaptureFixtures(string state, bool includeExclusions = false)
-    {
-        var notes = new PlayerNotesStore(Path.Combine(state, "players.json"));
-        foreach (
-            var (name, note, avoid, rating) in new (string, string, bool, int?)[]
-            {
-                ("SampleVetch#3136", "Coordinates lanes before starting.", false, 4),
-                ("SampleSedge#3134", "Left two games early without a word.", true, 1),
-                ("SampleThyme#3135", "Good communication.", false, 5),
-                ("SampleSage#3133", "", false, null),
-                ("SampleMountainHarbor#12345", "Usually plays East.", false, null),
-                ("SampleAspen#3130", "Sends early; hold extra value on wave 5.", false, 3),
-                ("SampleAster#3131", "", false, 2),
-            }
-        )
-        {
-            BattleTag.TryParse(name, out var tag);
-            notes.SaveWithRating(tag!, note, avoid, rating, null);
-        }
-
-        var store = new MatchHistoryStore(Path.Combine(state, "match-history.json"));
-        var games = new List<RecordedMatch>();
-        string[] lobbies = ["Legion TD pros only", "ltd 3v3 no leavers", "LEGION beta test", "ltd fast"];
-        for (int i = 0; i < lobbies.Length; i++)
-        {
-            string id = new((char)('a' + i), 64);
-            games.Add(
-                new RecordedMatch(
-                    id,
-                    id,
-                    $"Sample match {i + 1}.w3g",
-                    DateTimeOffset.UtcNow.AddDays(-i).AddHours(-2),
-                    DateTimeOffset.UtcNow,
-                    "Legion TD 11.5-beta2",
-                    LobbyWatch.Replays.LegionReplayMaps.Supported[2].Sha1,
-                    "Legion TD · 11.5-beta2",
-                    LobbyWatch.Replays.LegionReplayMaps.CounterProfile,
-                    1500000 + i * 240000,
-                    true,
-                    "Sample teams",
-                    [],
-                    null,
-                    "Sample replay"
-                )
-                {
-                    ReplayEvidenceVersion = ReplayMatchImporter.EvidenceVersion,
-                    LobbyName = lobbies[i],
-                    Host = "SampleVetch#3136",
-                    Players =
-                    [
-                        new("Example#1234", 1, 0, 0, 1807 + i * 9, 100, 55, 0, false),
-                        new("SampleVetch#3136", 2, 0, 1, 1760, 80, 42, 0, false),
-                        new("SampleSedge#3134", 3, 1, 4, 1712, 70, 40, 0, false),
-                        new("SampleThyme#3135", 4, 1, 5, 1833, 90, 48, 0, false),
-                    ],
-                }
-            );
-            // Simulate a partial Worker reply without sending anything in preview.
-            games[i] = games[i] with
-            {
-                RemoteStartupVersion = 1,
-                Players = games[i].Players.Select(p => p with { RemoteStartupVerified = p.PlayerId != 4 }).ToArray(),
-            };
-        }
-        store.Import(games);
-        for (int i = 0; i < games.Count; i++)
-            store.Decide(games[i].Id, MatchResultKind.TeamWin, i % 2);
-        // One game on a map file nobody has recognised (listed, flagged, not
-        // counted) and one on a cheat map (discarded, hidden unless asked for).
-        var unrecognised = games[0] with
-        {
-            Id = new string('e', 64),
-            ReplaySha256 = new string('e', 64),
-            FileName = "Sample match 5.w3g",
-            SavedUtc = DateTimeOffset.UtcNow.AddHours(-1),
-            MapName = "Legion TD 11.6-beta1",
-            MapSha1 = new string('8', 40),
-            Pool = "Legion TD · 11.6-beta1",
-            CounterProfile = LobbyWatch.Replays.LegionReplayMaps.CounterProfile,
-            TeamEvidence = ReplayMatchImporter.UnpinnedEvidence,
-            ExplicitWinnerTeam = 0,
-            OutcomeEvidence = "Sample replay",
-            LobbyName = "ltd new version test",
-        };
-        store.Import([
-            unrecognised,
-            unrecognised with
-            {
-                Id = new string('f', 64),
-                ReplaySha256 = new string('f', 64),
-                FileName = "Sample match 6.w3g",
-                SavedUtc = DateTimeOffset.UtcNow.AddHours(-30),
-                MapName = "Legion TD 11.4c-hf9",
-                MapSha1 = new string('9', 40),
-                Pool = "Legion TD · 11.4c-hf9",
-                LobbyName = "ltd x3 fast",
-            },
-        ]);
-        // What makes it a cheat map is knowledge of the file; here, a manual map review.
-        store.ReviewMap(new string('9', 40), true);
-        if (includeExclusions)
-        {
-            var named = LobbyWatch.Replays.LegionReplayMaps.Supported.First(m => m.Sha1 != games[0].MapSha1);
-            store.Import([
-                games[0] with
-                {
-                    Id = new string('7', 64),
-                    ReplaySha256 = new string('7', 64),
-                    SavedUtc = DateTimeOffset.UtcNow,
-                    FileName = "Short mismatch.w3g",
-                    MapFile = $"Legion_TD_{named.Version}_Team_OZE.w3x",
-                    LobbyName = "Legion TD quick lobby",
-                    DurationMilliseconds = 88000,
-                },
-                games[0] with
-                {
-                    Id = new string('6', 64),
-                    ReplaySha256 = new string('6', 64),
-                    SavedUtc = DateTimeOffset.UtcNow.AddMinutes(-15),
-                    FileName = "Short recording.w3g",
-                    LobbyName = "Legion TD restart",
-                    DurationMilliseconds = 67000,
-                },
-            ]);
-        }
-        store.SavePreferences(
-            new() { OwnBattleTag = "Example#1234", Folder = @"C:\Warcraft III\Replays\Autosaved\Multiplayer" }
-        );
-
-        using var catalog = new Catalog(Path.Combine(state, "catalog.sqlite"));
-        string[] hosts =
-        [
-            "SampleVetch#3136",
-            "SampleThyme#3135",
-            "SampleMountainHarbor#12345",
-            "SampleSedge#3134",
-            "SampleAspen#3130",
-            "SampleAster#3131",
-        ];
-        string[] stages = ["Played", "Played", "Joined", "Selected", "Played", "Joined"];
-        for (int i = 0; i < hosts.Length; i++)
-            catalog.SaveLobby(
-                new LobbyVisit(
-                    "capture-" + i,
-                    i < lobbies.Length ? lobbies[i] : "ltd x" + i,
-                    hosts[i],
-                    // Every other row carries the name as Warcraft sends it, colour markup included.
-                    i % 2
-                    == 0
-                        ? "Legion TD 11.5-beta2"
-                        : ColouredMapName,
-                    "Maps/Download/Legion_TD_11.5-beta2_Team_OZE.w3x",
-                    "",
-                    stages[i],
-                    DateTimeOffset.UtcNow.AddHours(-i * 7 - 1)
-                )
-                {
-                    ReplayId = i < 2 ? games[i].Id : "",
-                }
-            );
-    }
 }

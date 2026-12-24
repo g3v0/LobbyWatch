@@ -106,6 +106,7 @@ internal sealed class ViewportPolling : IDisposable
     internal static bool Fresh(long at) => Environment.TickCount64 - at < MaximumAge;
 
     internal bool Expired => !Fresh(confirmed) || misses > 0 && Environment.TickCount64 - confirmed >= 3 * interval;
+    internal bool RepeatedMiss => misses >= 2;
 
     internal void Confirm(long at) => confirmed = at;
 

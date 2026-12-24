@@ -48,7 +48,6 @@ internal sealed partial class StatusDisplayForm : Form
     bool sizingBadge;
     readonly WardSymbol resultIcon = new() { Name = "DisplayResultIcon", Symbol = WardIcon.Guard };
     readonly Panel accent = new() { Dock = DockStyle.Left, Width = 4 };
-    readonly Font displayFont = new("Segoe UI", 10);
     int monitorIndex = -1;
     DisplayCorner corner;
     Rectangle configuredWorkArea;
@@ -88,7 +87,7 @@ internal sealed partial class StatusDisplayForm : Form
         Text = "LobbyWatch status badge";
         body.Name = "BadgeVerdict";
         cue.Name = "BadgeActivity";
-        Font = displayFont;
+        Font = AppTheme.Body;
         AutoScaleDimensions = new(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
         StartPosition = FormStartPosition.Manual;
@@ -141,6 +140,12 @@ internal sealed partial class StatusDisplayForm : Form
     }
 
     protected override bool ShowWithoutActivation => true;
+
+    protected override void OnDpiChanged(DpiChangedEventArgs e)
+    {
+        WardText.ClearCache();
+        base.OnDpiChanged(e);
+    }
 
     protected override void OnHandleCreated(EventArgs e)
     {
@@ -472,7 +477,6 @@ internal sealed partial class StatusDisplayForm : Form
         {
             resourcesDisposed = true;
             badgeFade.Dispose();
-            displayFont.Dispose();
         }
         base.Dispose(disposing);
     }

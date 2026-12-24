@@ -125,13 +125,20 @@ public sealed partial class MenuObserver
         }
     }
 
+    // The renderer can leave the list before the socket changes phase. Retire
+    // old pixels without stopping the reads that detect the list's return.
+    bool listScreenMissing;
+
+    bool ViewportScopeCurrentLocked(int pid, long connection, long activation) =>
+        observedGame?.Game.Pid == pid
+        && connection == connectionGeneration
+        && activation == identityActivationGeneration
+        && ViewportActiveLocked();
+
     public bool IsViewportCurrent(int pid, long connection, long activation)
     {
         lock (gate)
-            return observedGame?.Game.Pid == pid
-                && connection == connectionGeneration
-                && activation == identityActivationGeneration
-                && ViewportActiveLocked();
+            return !listScreenMissing && ViewportScopeCurrentLocked(pid, connection, activation);
     }
 
     public async Task<LobbyViewportSnapshot?> ReadLobbyViewportAsync(int pid, CancellationToken token)
@@ -200,11 +207,13 @@ public sealed partial class MenuObserver
                 if (
                     retiringViewport
                     || cancellation.IsCancellationRequested
-                    || !IsViewportCurrent(pid, connection, attempt.Activation)
+                    || !ViewportScopeCurrentLocked(pid, connection, attempt.Activation)
                 )
                     return null;
                 if (result.Viewport is not { } view || view.CreateGame != create)
                 {
+                    if (result.ListScreenMissing || result.Viewport != null)
+                        listScreenMissing = true;
                     if (!create)
                         lastBrowserViewport = (
                             DateTimeOffset.UtcNow,
@@ -213,6 +222,7 @@ public sealed partial class MenuObserver
                         );
                     return null;
                 }
+                listScreenMissing = false;
                 if (create)
                     return new(
                         view with

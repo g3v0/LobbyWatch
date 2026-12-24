@@ -46,11 +46,11 @@ def main():
     parser.add_argument('output_directory', type=Path, help='new directory for suite receipts and summary JSON')
     parser.add_argument('--visible', action='store_true',
                         help='open the windows on the desktop in use instead of a hidden one; ask whoever is at the computer first')
-    choices = SUITES
+    choices = (*SUITES, 'perf-benchmark')
     parser.add_argument('--suite', action='append', choices=choices,
                         help='run a named suite during development (repeatable). Omit for the full release run')
     args = parser.parse_args()
-    suites = [name for name in SUITES if not args.suite or name in args.suite]
+    suites = [name for name in choices if (not args.suite and name in SUITES) or (args.suite and name in args.suite)]
     arguments = [args.app_directory, args.output_directory]
     for name in args.suite or ():
         arguments.extend(['--suite', name])
@@ -102,7 +102,7 @@ def run_suites(args, suites, step):
         results.append(dict(suite=suite, checks=count))
         print(f'{suite}: {count} checks passed ({seconds[suite]:.1f}s)', flush=True)
     (root / 'ui-results.json').write_text(json.dumps(dict(results=results, failures=failures,
-        requestedSuites=suites, fullRun=len(suites) == len(SUITES), seconds=seconds,
+        requestedSuites=suites, fullRun=set(SUITES).issubset(suites), seconds=seconds,
         totalChecks=sum(item['checks'] for item in results), gameAccess=False), indent=2) + '\n', encoding='utf-8')
     if failures:
         raise SystemExit(f'{len(failures)} of {len(suites)} suites failed:\n' + '\n'.join(failures))

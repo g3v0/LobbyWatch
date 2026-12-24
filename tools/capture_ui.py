@@ -57,6 +57,7 @@ def main():
     parser.add_argument('--state', type=Path, help='state folder to copy realistic data from')
     pages = parser.add_mutually_exclusive_group()
     pages.add_argument('--branding', action='store_true', help='capture the sidebar, setup and Windows icons only')
+    pages.add_argument('--guide-options', action='store_true', help='capture setup, Check folder and Settings with sample paths for the user guide')
     pages.add_argument('--folder-cleanup', action='store_true', help='exercise the cleanup wizard using disposable maps only')
     pages.add_argument('--folder-and-matches', action='store_true', help='capture folder progress, review and match warnings using sample data')
     pages.add_argument('--lobby-overlays', action='store_true', help='exercise and capture only the Warcraft overlay fixtures')
@@ -77,6 +78,10 @@ def main():
         if args.state or args.visible:
             parser.error('--branding requires an isolated hidden desktop and sample data')
         arguments.append('--branding')
+    if args.guide_options:
+        if args.state or args.visible:
+            parser.error('--guide-options requires an isolated hidden desktop and sample data')
+        arguments.append('--guide-options')
     if args.folder_cleanup:
         if args.state or args.visible:
             parser.error('--folder-cleanup requires an isolated hidden desktop and sample data')
@@ -123,6 +128,8 @@ def main():
     mode = '--ui-capture-no-drags'
     if args.branding:
         mode = '--branding-capture'
+    elif args.guide_options:
+        mode = '--guide-options-capture'
     elif args.folder_cleanup:
         mode = '--folder-cleanup-capture'
     elif args.folder_and_matches:

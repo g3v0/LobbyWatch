@@ -20,7 +20,7 @@ internal sealed partial class MainForm
         return new Bitmap(source);
     }
 
-    sealed class QuickPlayerCell : DataGridViewTextBoxCell
+    internal sealed class QuickPlayerCell : DataGridViewTextBoxCell
     {
         protected override Size GetPreferredSize(
             Graphics graphics,
@@ -133,7 +133,7 @@ internal sealed partial class MainForm
         return (font, lines.ToArray());
     }
 
-    static void DrawQuickHeadings(Graphics g, Rectangle bounds, int dpi, bool compact, string playerHeading)
+    internal static void DrawQuickHeadings(Graphics g, Rectangle bounds, int dpi, bool compact, string playerHeading)
     {
         var columns = QuickColumns(bounds, dpi, compact);
         using var fill = new SolidBrush(AppTheme.Rail);
@@ -276,7 +276,7 @@ internal sealed partial class MainForm
         g.Restore(state);
     }
 
-    static int LayoutQuickPlayer(QuickPlayer player, Rectangle cell, int dpi, Graphics? g = null, bool selected = false)
+    internal static int LayoutQuickPlayer(QuickPlayer player, Rectangle cell, int dpi, Graphics? g = null, bool selected = false)
     {
         int Px(int n) => WardChip.Px(n, dpi);
         bool narrowPane = !player.Compact && cell.Width < Px(386);

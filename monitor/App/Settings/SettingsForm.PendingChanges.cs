@@ -141,27 +141,22 @@ internal sealed partial class SettingsForm
         // Clear those too when an edit is reverted after a tab switch.
         editor.Face.Parent!.Invalidate(Rectangle.Inflate(editor.MarkerBounds(), 1, 1));
         tabs.SetPendingChanges(editor.Page, editors.Values.Any(item => item.Page == editor.Page && item.Changed));
+        if (!saving)
+            ShowPendingChanges("");
+    }
+
+    void ShowPendingChanges(string whenClean)
+    {
         int count = editors.Values.Count(item => item.Changed);
         ShowChangeStatus(
             count switch
             {
-                0 => "",
+                0 => whenClean,
                 1 => "1 unsaved change",
                 _ => $"{count} unsaved changes",
             },
             count > 0
         );
         apply.Enabled = count > 0;
-    }
-
-    void AcceptEditorValues()
-    {
-        foreach (var (field, editor) in editors)
-        {
-            editor.Saved = editor.Read();
-            if (editor.Changed)
-                UpdateEditor(field);
-        }
-        ShowChangeStatus("Changes saved");
     }
 }

@@ -9,20 +9,20 @@ internal sealed partial class MainForm
 
     internal void DiagnosticSimpleRoster()
     {
-        if (!preview || notifications || !SimpleCurrent || quickRows.Count < 4)
+        if (!preview || notifications || !SimpleCurrent || quickPlayers is not { Rows.Count: >= 4 })
             throw new InvalidOperationException("An isolated Simple roster preview is required");
-        quickRows[1] = quickRows[1] with { Elo = "1972", LastElo = true };
-        quickRows[2] = quickRows[2] with { Rating = 4, Note = "Coordinates lanes and calls waves early." };
-        quickRows[3] = quickRows[3] with { Rating = 1, Avoid = true, Elo = "1815", Note = "Left early." };
+        quickPlayers.Rows[1] = quickPlayers.Rows[1] with { Elo = "1972", LastElo = true };
+        quickPlayers.Rows[2] = quickPlayers.Rows[2] with { Rating = 4, Note = "Coordinates lanes and calls waves early." };
+        quickPlayers.Rows[3] = quickPlayers.Rows[3] with { Rating = 1, Avoid = true, Elo = "1815", Note = "Left early." };
     }
 
     internal void DiagnosticRosterScores()
     {
-        if (!preview || notifications || quickRows.Count < 2)
+        if (!preview || notifications || quickPlayers is not { Rows.Count: >= 2 })
             throw new InvalidOperationException("Scoreboard examples require an isolated two-player preview");
-        quickRows[0] = quickRows[0] with { Elo = "1807 → 1824 (+17)", LastElo = false };
-        quickRows[1] = quickRows[1] with { Elo = "1760 → 1743 (-17)", LastElo = false };
-        quickRoster.AutoResizeRows(DataGridViewAutoSizeRowsMode.AllCellsExceptHeaders);
+        quickPlayers.Rows[0] = quickPlayers.Rows[0] with { Elo = "1807 → 1824 (+17)", LastElo = false };
+        quickPlayers.Rows[1] = quickPlayers.Rows[1] with { Elo = "1760 → 1743 (-17)", LastElo = false };
+        quickPlayers.AutoResizeRows();
     }
 
     // Hold the real layout steady for the compositor, even on a very fast disk.

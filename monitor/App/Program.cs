@@ -60,6 +60,11 @@ internal static partial class Program
             UiCapture(args[1], null, CapturePages.Branding);
             return;
         }
+        if (args.Length == 2 && args[0] == "--guide-options-capture")
+        {
+            UiCapture(args[1], null, CapturePages.GuideOptions);
+            return;
+        }
         if (args.Length == 2 && args[0] == "--folder-and-matches-capture")
         {
             UiCapture(args[1], null, CapturePages.FolderAndMatches);
@@ -194,6 +199,11 @@ internal static partial class Program
         if (args.Length == 2 && args[0] == "--hash-workflow-smoke")
         {
             HashWorkflowSmoke(args[1]);
+            return;
+        }
+        if (args.Length == 2 && args[0] == "--perf-benchmark-smoke")
+        {
+            PerformanceBenchmarkSmoke(args[1]);
             return;
         }
         bool handled = false;

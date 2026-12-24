@@ -472,9 +472,15 @@ internal sealed partial class HiveMapBrowser : Form
         if (current.TotalBytesToReceive is ulong total && total > 0)
         {
             double fraction = Math.Clamp((double)received / total, 0, 1);
-            progress.SetBounds(0, 0, (int)(footer.Width * fraction), Dip(3));
+            progress.Style = ProgressBarStyle.Continuous;
+            progress.Value = (int)Math.Round(fraction * progress.Maximum);
             progress.Visible = true;
             size += $" of {total / 1048576d:N1} MB   ·   {fraction:P0}";
+        }
+        else
+        {
+            progress.Style = ProgressBarStyle.Marquee;
+            progress.Visible = true;
         }
         detail.Text = size;
     }

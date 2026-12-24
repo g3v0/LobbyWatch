@@ -25,6 +25,12 @@ internal class PinnableForm : Form
         }
     }
 
+    protected override void OnDpiChanged(DpiChangedEventArgs e)
+    {
+        WardText.ClearCache();
+        base.OnDpiChanged(e);
+    }
+
     internal void RaiseWithoutActivation() => Place(pinned ? -1 : 0); // Top of the chosen band.
 
     void Place(nint after) => SetWindowPos(Handle, after, 0, 0, 0, 0, 0x0213); // NOSIZE | NOMOVE | NOACTIVATE | NOOWNERZORDER

@@ -230,7 +230,7 @@ internal sealed partial class LocalMapsForm : WorkspaceForm
         foreach (
             var style in new RowStyle[]
             {
-                new(SizeType.Absolute, 42),
+                new(SizeType.AutoSize),
                 new(SizeType.AutoSize),
                 new(SizeType.AutoSize),
                 new(SizeType.AutoSize),
@@ -241,16 +241,9 @@ internal sealed partial class LocalMapsForm : WorkspaceForm
             }
         )
             layout.RowStyles.Add(style);
-        var header = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 2,
-            Margin = Padding.Empty,
-        };
-        header.ColumnStyles.Add(new(SizeType.Percent, 100));
-        header.ColumnStyles.Add(new(SizeType.AutoSize));
-        header.Controls.Add(AppTheme.Label("Local maps", AppTheme.Heading), 0, 0);
-        header.RowStyles.Add(new(SizeType.Percent, 100));
+        var headerCommands = new List<Control>();
+        var header = TitleRow("Local maps", [.. headerCommands]);
+        header.Name = "LocalMapsHeader";
         layout.Controls.Add(header, 0, 0);
         layout.Controls.Add(CreateFolderRow(), 0, 1);
         layout.Controls.Add(CreateFilterRow(), 0, 2);
@@ -279,28 +272,21 @@ internal sealed partial class LocalMapsForm : WorkspaceForm
         };
         split.SetPanes(grid, SelectionPanel());
         layout.Controls.Add(split, 0, 4);
-        var actions = new TableLayoutPanel
-        {
-            ColumnCount = 7,
-            RowCount = 1,
-            AutoSize = true,
-            Dock = DockStyle.Fill,
-            Margin = Padding.Empty,
-        };
-        actions.ColumnStyles.Add(new(SizeType.Percent, 100));
-        for (int i = 0; i < 6; i++)
-            actions.ColumnStyles.Add(new(SizeType.AutoSize));
         status.Name = "LocalMapsStatus";
         status.AutoEllipsis = true;
-        actions.Controls.Add(status, 0, 0);
-        actions.Controls.Add(cancel, 3, 0);
         rereadTitles.Visible = false;
-        actions.Controls.Add(rereadTitles, 4, 0);
-        actions.Controls.Add(readerStats, 5, 0);
-        actions.Controls.Add(reviewFolder, 6, 0);
-        layout.Controls.Add(actions, 0, 5);
+        var footerButtons = new List<Control>();
+        footerButtons.Add(cancel);
+        footerButtons.Add(rereadTitles);
+        footerButtons.Add(readerStats);
+        footerButtons.Add(reviewFolder);
+        layout.Controls.Add(
+            ActionFooter("LocalMapsFooter", [], footerButtons, divider: true, status: status),
+            0,
+            5
+        );
         // Reclaim the progress row for the list and file details when the folder is idle.
-        progress.Height = 9;
+        progress.Height = LogicalToDeviceUnits(9);
         layout.Controls.Add(progress, 0, 6);
         readerReport.Name = "LocalReaderReport";
         readerReport.AutoSize = true;
@@ -578,6 +564,9 @@ internal sealed partial class LocalMapsForm : WorkspaceForm
         imageHost.Controls.Add(canvas);
         imageHost.Controls.Add(bar);
         detailScroll.Padding = new(4, 0, 4, 0);
+        // A vertical scrollbar narrows the docked document and can wrap an extra line.
+        // Keep the scroll range in sync with the final measured height.
+        selected.SizeChanged += (_, _) => detailScroll.AutoScrollMinSize = new(0, selected.Height);
         detailScroll.Controls.Add(selected);
         var details = new WardCard { Padding = new(4) };
         details.Controls.Add(WardScrollTrack.Wrap(detailScroll));
