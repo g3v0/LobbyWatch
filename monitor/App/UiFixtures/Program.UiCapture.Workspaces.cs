@@ -38,8 +38,14 @@ internal static partial class Program
         {
             var header = Find<TableLayoutPanel>(window, "LocalMapsHeader");
             var title = (Label)header.GetControlFromPosition(0, 0)!;
-            if (!title.Visible || title.Height < title.PreferredHeight || !header.ClientRectangle.Contains(title.Bounds))
-                throw new InvalidOperationException($"Clipped Local maps heading: {title.Bounds} in {header.ClientRectangle}.");
+            if (
+                !title.Visible
+                || title.Height < title.PreferredHeight
+                || !header.ClientRectangle.Contains(title.Bounds)
+            )
+                throw new InvalidOperationException(
+                    $"Clipped Local maps heading: {title.Bounds} in {header.ClientRectangle}."
+                );
         }
 
         async Task Both(Form window, string name)

@@ -129,7 +129,8 @@ public sealed class CefSelectedListingReader(GameProcess game) : ISelectedListin
                             && !request.JoinedRoom
                             && selected == null
                             && missingOnFirstWalk
-                            && e.ScreenMissing)
+                            && e.ScreenMissing
+                        )
                     {
                         token.ThrowIfCancellationRequested();
                         RejectedSamples++;

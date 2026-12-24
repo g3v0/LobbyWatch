@@ -280,11 +280,7 @@ internal sealed partial class LocalMapsForm : WorkspaceForm
         footerButtons.Add(rereadTitles);
         footerButtons.Add(readerStats);
         footerButtons.Add(reviewFolder);
-        layout.Controls.Add(
-            ActionFooter("LocalMapsFooter", [], footerButtons, divider: true, status: status),
-            0,
-            5
-        );
+        layout.Controls.Add(ActionFooter("LocalMapsFooter", [], footerButtons, divider: true, status: status), 0, 5);
         // Reclaim the progress row for the list and file details when the folder is idle.
         progress.Height = LogicalToDeviceUnits(9);
         layout.Controls.Add(progress, 0, 6);

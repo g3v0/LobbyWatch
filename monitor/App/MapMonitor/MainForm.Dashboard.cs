@@ -223,7 +223,9 @@ internal sealed partial class MainForm
         LobbyVisit? selected
     )
     {
-        bool simple = key.Simple, currentOnly = key.CurrentOnly, historical = key.Historical;
+        bool simple = key.Simple,
+            currentOnly = key.CurrentOnly,
+            historical = key.Historical;
         string query = key.Query;
         var phase = key.Phase;
         bool inGame = phase is MenuPhase.Playing or MenuPhase.Loading;

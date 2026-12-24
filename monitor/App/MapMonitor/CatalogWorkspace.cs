@@ -70,7 +70,12 @@ internal sealed class CatalogWorkspace : WorkspaceForm
         return tab;
     }
 
-    static WardCard Inspector(WardEvidence details, Control commands, Control? header = null, bool actionsAtBottom = false)
+    static WardCard Inspector(
+        WardEvidence details,
+        Control commands,
+        Control? header = null,
+        bool actionsAtBottom = false
+    )
     {
         var scroll = new WardScrollPanel
         {
@@ -148,7 +153,15 @@ internal sealed class CatalogWorkspace : WorkspaceForm
         card.Controls.Add(grid);
         var caption = AppTheme.Label("Map details", AppTheme.Strong, AppTheme.Info);
         caption.AutoSize = true;
-        var entryBar = CommandRow(new Panel { Dock = DockStyle.Fill, Height = 1, Margin = Padding.Empty }, entryActions);
+        var entryBar = CommandRow(
+            new Panel
+            {
+                Dock = DockStyle.Fill,
+                Height = 1,
+                Margin = Padding.Empty,
+            },
+            entryActions
+        );
         entryBar.Name = "CatalogEntryActions";
         entryBar.MinimumSize = new(0, entryActions.Max(button => button.PreferredSize.Height + button.Margin.Vertical));
         var split = new WardSplit(stacked: true, label: "Resize catalog entries and details")

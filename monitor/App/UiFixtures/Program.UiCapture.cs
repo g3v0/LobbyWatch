@@ -1236,7 +1236,14 @@ internal static partial class Program
             if (searchReleases.Visible || searchReleases.TextLength != 0)
                 throw new InvalidOperationException("Catalog queries must stay in the catalog.");
             await Shot(review, "folder-review-older");
-            await CancelReview(review, (window, name) => Shot(window, name), "MoveAllOlder", "folder-older-confirm", "Move to", "older");
+            await CancelReview(
+                review,
+                (window, name) => Shot(window, name),
+                "MoveAllOlder",
+                "folder-older-confirm",
+                "Move to",
+                "older"
+            );
             if (
                 suggestions.Rows.Count != 2
                 || !review.Controls.Find("MoveAllOlder", true).Single().Visible
@@ -1815,7 +1822,9 @@ internal static partial class Program
                 if (
                     guide?.Visible != true
                     || toggle == null
-                    || !hud.ClientRectangle.Contains(hud.RectangleToClient(guide.RectangleToScreen(guide.ClientRectangle)))
+                    || !hud.ClientRectangle.Contains(
+                        hud.RectangleToClient(guide.RectangleToScreen(guide.ClientRectangle))
+                    )
                 )
                     throw new InvalidOperationException("The HUD opens with a readable guide to player controls");
                 toggle.PerformClick();
@@ -1864,7 +1873,12 @@ internal static partial class Program
                 await Shot(hud, "game-hud-player-search");
             }
             using (
-                var hud = new GameHudForm(scene.Notes, Screen.FromControl(form).WorkingArea, scene.History, showsCard: true)
+                var hud = new GameHudForm(
+                    scene.Notes,
+                    Screen.FromControl(form).WorkingArea,
+                    scene.History,
+                    showsCard: true
+                )
             )
             {
                 hud.Render(scene.Card, scene.Players, MenuPhase.Lobby, legion: true);
@@ -2616,5 +2630,4 @@ internal static partial class Program
 
     static T Find<T>(Control owner, string name)
         where T : Control => (T)owner.Controls.Find(name, true).Single();
-
 }

@@ -12,8 +12,18 @@ internal sealed partial class MainForm
         if (!preview || notifications || !SimpleCurrent || quickPlayers is not { Rows.Count: >= 4 })
             throw new InvalidOperationException("An isolated Simple roster preview is required");
         quickPlayers.Rows[1] = quickPlayers.Rows[1] with { Elo = "1972", LastElo = true };
-        quickPlayers.Rows[2] = quickPlayers.Rows[2] with { Rating = 4, Note = "Coordinates lanes and calls waves early." };
-        quickPlayers.Rows[3] = quickPlayers.Rows[3] with { Rating = 1, Avoid = true, Elo = "1815", Note = "Left early." };
+        quickPlayers.Rows[2] = quickPlayers.Rows[2] with
+        {
+            Rating = 4,
+            Note = "Coordinates lanes and calls waves early.",
+        };
+        quickPlayers.Rows[3] = quickPlayers.Rows[3] with
+        {
+            Rating = 1,
+            Avoid = true,
+            Elo = "1815",
+            Note = "Left early.",
+        };
     }
 
     internal void DiagnosticRosterScores()

@@ -571,14 +571,17 @@ internal static partial class Program
                 pendingSave.SetResult();
                 Application.DoEvents();
                 Check(
-                    form.Visible && apply.Enabled && label.Text == "Second label"
+                    form.Visible
+                        && apply.Enabled
+                        && label.Text == "Second label"
                         && form.EditedSettings?.Presentation.Unknown.Label == "First label"
                         && status.Text == "2 unsaved changes",
                     "Finishing a save must leave later edits pending and the dialog open"
                 );
                 apply.PerformClick();
                 Check(
-                    !apply.Enabled && form.EditedSettings?.Presentation.Unknown.Label == "Second label"
+                    !apply.Enabled
+                        && form.EditedSettings?.Presentation.Unknown.Label == "Second label"
                         && form.EditedSettings.Presentation.LocalSkill == skill.Checked,
                     "Apply persists the edits made during the last save"
                 );

@@ -125,8 +125,8 @@ internal sealed partial class MapReviewForm
                     Offer: offer
                 ))
                 .ToArray()
-            : review.Files
-                .Where(item => Includes(item, category, failure?.Invoke(item)))
+            : review
+                .Files.Where(item => Includes(item, category, failure?.Invoke(item)))
                 .Select(item => CachedFileEntry(review, item, showingOlder, failure?.Invoke(item)))
                 .ToArray();
         if (query.Length > 0)

@@ -102,6 +102,7 @@ internal sealed partial class GameHudForm : Form
         ColumnCount = 4,
         RowCount = 2,
     };
+
     sealed class HudGuideLabel : Label
     {
         public HudGuideLabel()
@@ -129,7 +130,8 @@ internal sealed partial class GameHudForm : Form
                 Math.Max(Padding.Left + 1, Width - Padding.Right),
                 Math.Max(Padding.Top + 1, Height - Padding.Bottom)
             );
-            const TextFormatFlags flags = TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine;
+            const TextFormatFlags flags =
+                TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine;
             int lineHeight = Font.Height;
             int x = area.Left,
                 y = area.Top;

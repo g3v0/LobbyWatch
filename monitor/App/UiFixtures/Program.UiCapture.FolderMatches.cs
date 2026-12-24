@@ -3,7 +3,8 @@ using Wc3.SimpleApi;
 
 internal static partial class Program
 {
-    static void ClickControl(Control owner, string name) => ((Button)owner.Controls.Find(name, true).Single()).PerformClick();
+    static void ClickControl(Control owner, string name) =>
+        ((Button)owner.Controls.Find(name, true).Single()).PerformClick();
 
     static WardButton ReviewFilter(MapReviewForm view, string name) =>
         (WardButton)view.Controls.Find("Review" + name, true).Single();
@@ -271,7 +272,6 @@ internal static partial class Program
         await shot(recovery, "matches-recovery");
     }
 
-
     static async Task CancelReview(
         MapReviewForm review,
         Func<Form, string, Task> shot,
@@ -324,10 +324,7 @@ internal static partial class Program
             var body = (WardEvidence)confirm.Controls.Find("ReviewFacts", true).Single();
             if (screen is "folder-fake-confirm" or "folder-duplicate-confirm")
             {
-                var pair = body
-                    .Document.OfType<EvidenceField>()
-                    .Where(f => f.Label is "Keep" or "Recycle")
-                    .ToArray();
+                var pair = body.Document.OfType<EvidenceField>().Where(f => f.Label is "Keep" or "Recycle").ToArray();
                 if (
                     pair.Length != 2
                     || body.Document.OfType<EvidenceField>().Count(f => f.Label == "Folder") != 1
@@ -461,19 +458,15 @@ internal static partial class Program
             files.RowCount != 2
             || !files.Enabled
             || !File.Exists(Path.Combine(state, "missing-copy", "review-example", "recycled-example.w3x"))
-            || missing.Controls.Find("ReviewPublisher", true).Single()
-                is { Visible: true, Text: "Official download…" }
+            || missing.Controls.Find("ReviewPublisher", true).Single() is { Visible: true, Text: "Official download…" }
         )
-            throw new InvalidOperationException(
-                "After recycling, refresh the files and clear the previous download."
-            );
+            throw new InvalidOperationException("After recycling, refresh the files and clear the previous download.");
         await shot(missing, "folder-refreshed");
         missing.Size = missing.MinimumSize;
         void CheckStep(string name, int count)
         {
             if (
-                missing.Controls.Find("Step" + name, true).Single()
-                    is not WardButton { Visible: true, Selected: true }
+                missing.Controls.Find("Step" + name, true).Single() is not WardButton { Visible: true, Selected: true }
                 || !ReviewFilter(missing, "Skip").Enabled
                 || files.RowCount != count
                 || ReviewFilter(missing, "All").Visible
@@ -531,10 +524,9 @@ internal static partial class Program
             || !ReviewFilter(missing, "All").Selected
         )
             throw new InvalidOperationException("Re-check must keep the current file and category.");
-        files.CurrentCell = files
-            .Rows.Cast<DataGridViewRow>()
-            .Single(r => r.Cells[2].Value?.ToString() == newer)
-            .Cells[0];
+        files.CurrentCell = files.Rows.Cast<DataGridViewRow>().Single(r => r.Cells[2].Value?.ToString() == newer).Cells[
+            0
+        ];
         if (files.CurrentRow!.Cells[0].Value?.ToString() != "Official release")
             throw new InvalidOperationException("A new publisher file must be verified on re-check.");
         await shot(missing, "folder-rechecked");

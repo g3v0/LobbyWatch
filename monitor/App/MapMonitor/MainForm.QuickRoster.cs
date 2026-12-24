@@ -276,7 +276,13 @@ internal sealed partial class MainForm
         g.Restore(state);
     }
 
-    internal static int LayoutQuickPlayer(QuickPlayer player, Rectangle cell, int dpi, Graphics? g = null, bool selected = false)
+    internal static int LayoutQuickPlayer(
+        QuickPlayer player,
+        Rectangle cell,
+        int dpi,
+        Graphics? g = null,
+        bool selected = false
+    )
     {
         int Px(int n) => WardChip.Px(n, dpi);
         bool narrowPane = !player.Compact && cell.Width < Px(386);

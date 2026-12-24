@@ -241,8 +241,7 @@ internal sealed class QuickRosterControl : Panel
                 ? row
                 : null;
         }
-        rosterGrid.CellMouseMove += (_, e) =>
-            rosterGrid.Cursor = PencilAt(e) != null ? Cursors.Hand : Cursors.Default;
+        rosterGrid.CellMouseMove += (_, e) => rosterGrid.Cursor = PencilAt(e) != null ? Cursors.Hand : Cursors.Default;
         rosterGrid.CellMouseLeave += (_, _) => rosterGrid.Cursor = Cursors.Default;
         rosterGrid.CellMouseClick += (_, e) =>
         {
@@ -354,8 +353,7 @@ internal sealed class QuickRosterControl : Panel
 
     internal void FocusRoster() => rosterGrid.Focus();
 
-    internal void AutoResizeRows() =>
-        rosterGrid.AutoResizeRows(DataGridViewAutoSizeRowsMode.AllCellsExceptHeaders);
+    internal void AutoResizeRows() => rosterGrid.AutoResizeRows(DataGridViewAutoSizeRowsMode.AllCellsExceptHeaders);
 
     internal void ApplyMode(bool advanced)
     {

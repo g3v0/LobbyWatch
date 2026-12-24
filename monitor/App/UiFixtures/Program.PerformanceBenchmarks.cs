@@ -33,9 +33,9 @@ internal static partial class Program
             sw.Restart();
             long widthAllocBefore = GC.GetAllocatedBytesForCurrentThread();
             for (int round = 0; round < 32; round++)
-                for (int i = 0; i < samples.Length; i++)
-                    if (WardText.LineWidth(samples[i], AppTheme.Body) != coldWidths[i])
-                        throw new InvalidOperationException("Cached WardText.LineWidth returned a mismatched width.");
+            for (int i = 0; i < samples.Length; i++)
+                if (WardText.LineWidth(samples[i], AppTheme.Body) != coldWidths[i])
+                    throw new InvalidOperationException("Cached WardText.LineWidth returned a mismatched width.");
             long widthAllocBytes = GC.GetAllocatedBytesForCurrentThread() - widthAllocBefore;
             double lineWidthCachedMs = sw.Elapsed.TotalMilliseconds;
             Check(

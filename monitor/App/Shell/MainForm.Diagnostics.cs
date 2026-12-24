@@ -68,6 +68,7 @@ internal sealed partial class MainForm
     }
 
     internal LobbyCard DiagnosticLobbyCard(LobbyVisit visit) => lobbyCards[visit.Id];
+
     internal IReadOnlyDictionary<string, LobbyCard> DiagnosticLobbyCards => lobbyCards;
 
     internal void DiagnosticSeedVisits(IEnumerable<LobbyVisit> items)
