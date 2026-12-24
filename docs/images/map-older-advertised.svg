@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 20 20">
+  <title>Older release (advertised only)</title>
+  <circle cx="10" cy="10" r="9" fill="#0f172a" stroke="#70ca96" stroke-width="2"/>
+  <g transform="translate(2 2) scale(.666667)" fill="none" stroke="#70ca96" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/>
+  </g>
+</svg>

@@ -12,11 +12,22 @@ It feels like there's been an epidemic of hacked maps recently.
 
 *Yes, it really does get this bad sometimes.*
 
-Two files can have the same name and different contents. A green **check** means the map matches a trusted release. A red **warning** means the map failed a release check. A **cross** marks a known cheat.
+The second lobby’s green check marks a **verified release**. Compare the red warnings in rows 1 and 4. In row 1, the **filled** icon means LobbyWatch checked a matching file on disk. In row 4, the **outlined** icon means it only has the hash the host advertised.
 
-A mismatch alone doesn’t prove someone added cheats. If a map claims to be an official release but the files differ, LobbyWatch treats it as untrusted by default.
+| On disk | No local match | Verdict | What it means |
+| :---: | :---: | --- | --- |
+| ![Verified release on disk](docs/images/map-trusted-disk.svg) | ![Trusted release, advertised only](docs/images/map-trusted-advertised.svg) | **Trusted release** | The hash matches an official or otherwise trusted map. |
+| ![Fake map on disk](docs/images/map-fake-disk.svg) | ![Fake map, advertised only](docs/images/map-fake-advertised.svg) | **Fake map** | The hash or version conflicts with the map’s claim to be an official release. |
+| ![Known cheat on disk](docs/images/map-cheat-disk.svg) | ![Known cheat, advertised only](docs/images/map-cheat-advertised.svg) | **Known cheat** | The hash matches a file identified as a cheat map. |
+| ![Older release on disk](docs/images/map-older-disk.svg) | ![Older release, advertised only](docs/images/map-older-advertised.svg) | **Older release** | The hash matches a trusted release. A newer version is available. |
+| ![Needs review on disk](docs/images/map-review-disk.svg) | ![Needs review, advertised only](docs/images/map-review-advertised.svg) | **Needs review** | The evidence is inconclusive. Open **Details** before joining. |
+| — | ![Conflicting listing evidence](docs/images/map-conflict.svg) | **Conflict** | LobbyWatch can’t tell which map hash belongs to this lobby. |
+| ![Unofficial variant on disk](docs/images/map-variant-disk.svg) | ![Unofficial variant, advertised only](docs/images/map-variant-advertised.svg) | **Unofficial variant** | The hash matches a reviewed modification of the original map. |
+| ![Unverified version on disk](docs/images/map-unverified-disk.svg) | ![Unverified version, advertised only](docs/images/map-unverified-advertised.svg) | **Unverified version** | An older or announced version has no publisher hash to check against. |
+| ![Newer, unconfirmed on disk](docs/images/map-newer-disk.svg) | ![Newer, unconfirmed, advertised only](docs/images/map-newer-advertised.svg) | **Newer, unconfirmed** | The claimed version is newer than the latest one on record. |
+| ![Unknown map on disk](docs/images/map-unknown-disk.svg) | ![Pending or unknown listing](docs/images/map-unknown-advertised.svg) | **Pending or unknown** | LobbyWatch is waiting for the hash or doesn’t recognize the map. |
 
-An outlined icon uses the map hash the host **advertised**. A filled icon means LobbyWatch also checked a matching file on your PC. Open **Details** to [see the evidence](docs/USER_GUIDE.md#advertised-vs-verified).
+Two files can have the same name and different contents. A **Fake map** warning alone doesn’t prove someone added cheats. Open **Details** to [see the evidence](docs/USER_GUIDE.md#advertised-vs-verified).
 
 ## Try it
 

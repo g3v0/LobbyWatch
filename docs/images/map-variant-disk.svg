@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 20 20">
+  <title>Unofficial variant (matching file on disk)</title>
+  <circle cx="10" cy="10" r="9.5" fill="#aabacf" stroke="#0f172a" stroke-width="1"/>
+  <g transform="translate(2 2) scale(.666667)" fill="none" stroke="#0f172a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>
+  </g>
+</svg>

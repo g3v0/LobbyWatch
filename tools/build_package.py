@@ -120,10 +120,20 @@ PUBLIC_LICENSES = (
 )
 PUBLIC_ROOT = ('decoder-host.txt', 'README.md', 'CHANGELOG.md', 'THIRD_PARTY_NOTICES.md', 'LICENSE',
                'CONTRIBUTING.md', 'SECURITY.md')
-# The screenshots used by the README and user guide.
+# Screenshots and map icons used by the README and user guide.
 PUBLIC_IMAGES = (
     'monitor.png', 'getting-started.png', 'matches.png', 'players.png', 'player-colors.png',
     'custom-games.png', 'joined-lobby.png',
+    'map-trusted-disk.svg', 'map-trusted-advertised.svg',
+    'map-fake-disk.svg', 'map-fake-advertised.svg',
+    'map-cheat-disk.svg', 'map-cheat-advertised.svg',
+    'map-older-disk.svg', 'map-older-advertised.svg',
+    'map-review-disk.svg', 'map-review-advertised.svg',
+    'map-conflict.svg',
+    'map-variant-disk.svg', 'map-variant-advertised.svg',
+    'map-unverified-disk.svg', 'map-unverified-advertised.svg',
+    'map-newer-disk.svg', 'map-newer-advertised.svg',
+    'map-unknown-disk.svg', 'map-unknown-advertised.svg',
 )
 REFRESH_DIRECTORIES = (
     'tools', 'licenses', 'docs', 'contracts',
