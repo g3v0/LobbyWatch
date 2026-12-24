@@ -104,7 +104,20 @@ jobs:
           foreach ($pair in @(@($zip, $env:ZIP_HASH), @($manifest, $env:MANIFEST_HASH), @($notes, $env:NOTES_HASH))) {
             if ((Get-FileHash -Algorithm SHA256 -LiteralPath $pair[0]).Hash -cne $pair[1]) { throw 'Release artifact mismatch' }
           }
-          "$($env:ZIP_HASH.ToLowerInvariant())  $env:PACKAGE-win-x64.zip" | Set-Content -NoNewline -Encoding utf8NoBOM "$zip.sha256"
           $extra = @()
-          if ($tag -match '-') { $extra += '--prerelease' }
-          gh release create $tag --draft --verify-tag --title "LobbyWatch $tag" --notes-file $notes @extra $zip "$zip.sha256" $manifest
+          $zips = @($zip)
+          if ($tag -match '-') {
+            $extra += '--prerelease'
+          } else {
+            # GitHub's latest/download URL needs a fixed name. The updater uses the tagged ZIP.
+            $stableZip = 'release/LobbyWatch-win-x64.zip'
+            Copy-Item -LiteralPath $zip -Destination $stableZip
+            if ((Get-FileHash -Algorithm SHA256 -LiteralPath $stableZip).Hash -cne $env:ZIP_HASH) { throw 'Stable ZIP mismatch' }
+            $zips += $stableZip
+          }
+          $assets = @($manifest)
+          foreach ($file in $zips) {
+            "$($env:ZIP_HASH.ToLowerInvariant())  $([IO.Path]::GetFileName($file))" | Set-Content -NoNewline -Encoding utf8NoBOM "$file.sha256"
+            $assets += @($file, "$file.sha256")
+          }
+          gh release create $tag --draft --verify-tag --title "LobbyWatch $tag" --notes-file $notes @extra @assets
