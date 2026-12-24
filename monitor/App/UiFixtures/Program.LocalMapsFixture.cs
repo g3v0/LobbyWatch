@@ -28,30 +28,32 @@ internal static partial class Program
         }
     }
 
-    static async Task CaptureCleanupBatch(MainForm host, string state, Func<Form, string, Task> shot)
+    static async Task CaptureCleanupBatch(MainForm host, string state, Func<Form, string, Task> shot, bool copy)
     {
-        string sample = Directory.CreateDirectory(Path.Combine(state, "batch")).FullName;
+        string sample = Directory.CreateDirectory(Path.Combine(state, copy ? "batch-copy" : "batch")).FullName;
         string root = Directory.CreateDirectory(Path.Combine(sample, "Maps")).FullName;
-        string page = OfficialSources.LegionPage;
+        const string reforged = "https://github.com/dbz-tribute-reforged/dbz-tribute-reforged/releases";
         var maps = new Dictionary<string, byte[]>();
         var releases = new List<OfficialRelease>();
-        string Name(int n) => $"Legion_TD_11.{n}_Team_OZE.w3x";
+        string Name(int n) => n < 7 ? $"Legion_TD_11.{n}_Team_OZE.w3x" : $"Tribute_Reforged_11.{n}.w3x";
         string Saved(int n) => Path.Combine(sample, Name(n));
         string Target(int n) => Path.Combine(root, Name(n));
         for (int n = 3; n <= 8; n++)
         {
-            WriteLocalMap(Saved(n), $"Legion TD 11.{n}", minimap: true);
-            WriteLocalMap(Target(n), $"Legion TD 11.{n}");
+            string title = n < 7 ? $"Legion TD 11.{n}" : $"DBZ Tribute Reforged 11.{n}";
+            WriteLocalMap(Saved(n), title, minimap: true);
+            WriteLocalMap(Target(n), title);
             if (n <= 4)
                 File.Copy(Saved(n), Path.ChangeExtension(Target(n), null) + "~1.w3x");
-            string url = page + $"/download/11.{n}/" + Name(n);
+            string page = n < 7 ? OfficialSources.LegionPage : reforged;
+            string url = page + $"/download/v11.{n}/" + Name(n);
             maps.Add(url, File.ReadAllBytes(Saved(n)));
             releases.Add(
                 new(
                     Name(n),
                     $"11.{n}",
                     (await Fingerprints.Hash(Saved(n))).Sha256,
-                    page + $"/tag/11.{n}",
+                    page + $"/tag/v11.{n}",
                     url,
                     n,
                     DateTime.UtcNow,
@@ -59,14 +61,16 @@ internal static partial class Program
                 )
             );
         }
-        File.WriteAllText(
-            Path.Combine(sample, "official-sources.json"),
-            Json.Write(new OfficialSnapshot(DateTime.UtcNow, releases))
-        );
+        foreach (var group in releases.GroupBy(r => r.Source.StartsWith(reforged, StringComparison.Ordinal)))
+            File.WriteAllText(
+                Path.Combine(sample, group.Key ? "dbz-tribute-reforged-sources.json" : "official-sources.json"),
+                Json.Write(new OfficialSnapshot(DateTime.UtcNow, group.ToList()))
+            );
         var server = new SampleMapServer(maps);
         using var client = new HttpClient(server);
         using var sources = new OfficialSources(sample, client);
         using var catalog = new Catalog(Path.Combine(sample, "batch.sqlite"));
+        new MapCatalogs(sample, catalog, sources).Enable(MapCatalogs.Signed, false);
         string extra = Path.Combine(root, "Training 1.w3x");
         WriteLocalMap(extra, "Training");
         for (int i = 2; i <= 5; i++)
@@ -160,24 +164,31 @@ internal static partial class Program
         Click("SelectAll");
         await shot(view, "batch-names");
         await Apply(() => Click("Action"), "Rename (2)", "batch-rename");
-        if (grid.RowCount != 4 || !ButtonFor("Download").Visible || ButtonFor("Clear").Enabled)
+        var missing = grid.Rows.Cast<DataGridViewRow>().Select(row => row.Cells[2].Value?.ToString()).ToArray();
+        if (
+            missing.Length != 2
+            || !missing.Contains(Name(6))
+            || !missing.Contains(Name(8))
+            || !ButtonFor("Download").Visible
+            || ButtonFor("Clear").Enabled
+        )
             throw new InvalidOperationException(
-                "Four exact missing releases should remain after restoring both filenames."
+                "Expected only the newest release of each series. Found " + string.Join(", ", missing)
             );
-        Toggle(5);
-        Toggle(6);
-        await Apply(() => _ = view.CheckSampleBatch([Saved(6), Saved(5)]), "Copy to folder (2)", "batch-copy");
-        if (server.Requests != 0 || grid.RowCount != 2)
-            throw new InvalidOperationException("Match saved maps by hash, offline.");
         Click("SelectAll");
         await shot(view, "batch-missing");
-        await Apply(() => Click("Action"), "Download and add (2)", "batch-download");
+        if (copy)
+            await Apply(() => _ = view.CheckSampleBatch([Saved(8), Saved(6)]), "Copy to folder (2)", "batch-copy");
+        else
+            await Apply(() => Click("Action"), "Download and add (2)", "batch-download");
         var summary = ((WardEvidence)view.Controls.Find("ReviewDetails", true).Single()).PlainText();
         if (
-            server.Requests != 2
+            server.Requests != (copy ? 0 : 2)
             || pick.Visible
-            || !new[] { "2 quarantined", "9 recycled", "2 renamed", "4 added" }.All(summary.Contains)
-            || !Enumerable.Range(3, 6).All(n => File.ReadAllBytes(Target(n)).SequenceEqual(File.ReadAllBytes(Saved(n))))
+            || !new[] { "2 quarantined", "9 recycled", "2 renamed", "2 added" }.All(summary.Contains)
+            || File.Exists(Target(5))
+            || File.Exists(Target(7))
+            || !new[] { 3, 4, 6, 8 }.All(n => File.ReadAllBytes(Target(n)).SequenceEqual(File.ReadAllBytes(Saved(n))))
         )
             throw new InvalidOperationException("Wrong batch counts or final files. " + summary);
         await shot(view, "batch-applied");
@@ -911,6 +922,8 @@ internal static partial class Program
         );
         var catalog = new Catalog(Path.Combine(scratch, "review.sqlite"));
         var sources = new OfficialSources(scratch);
+        // The sample download has its own bytes. Keep the live signed 11.5 out of this fixture.
+        new MapCatalogs(scratch, catalog, sources).Enable(MapCatalogs.Signed, false);
         catalog.Import(
             new(
                 1,
@@ -1275,5 +1288,14 @@ internal sealed partial class LocalMapsForm
             Names()[0] == "sortfixture-e.w3x" && Names()[^1] == @"Z\sortfixture-a.w3x",
             "A second filename click reverses order"
         );
+        filter.Text = "spacefixture";
+        ApplyBatch([Item("spacefixture A Z.w3x", "A \u00a0Z"), Item("spacefixture AB.w3x", "AB")]);
+        check(Names()[0] == "spacefixture AB.w3x", "Spaces matter by default");
+        ignoreSpaces.Checked = true;
+        check(Names()[0] == "spacefixture A Z.w3x", "Ignoring spaces keeps descending filename order");
+        grid.DiagnosticClickHeader(TitleColumn);
+        check(Names()[0] == "spacefixture AB.w3x", "Title sorting also ignores nonbreaking spaces");
+        ignoreSpaces.Checked = false;
+        check(Names()[0] == "spacefixture A Z.w3x", "Ordinary title sorting is restored");
     }
 }

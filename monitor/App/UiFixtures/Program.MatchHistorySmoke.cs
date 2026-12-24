@@ -361,10 +361,10 @@ internal static partial class Program
                     dialog.Controls.Find("OnlineDecoder", true).Length == 0
                         && dialog.Controls.Find("AutoRecover", true).Length == 0
                         && dialog.Target == null
-                        && new[] { "RecoverPlayer", "RecoverHistory", "RecoverSelected" }.All(key =>
+                        && new[] { "RecoverPlayer", "RecoverHistory", "RecoverSelected", "RecoverFiles" }.All(key =>
                             dialog.Controls.Find(key, true).Single().Enabled
                         ),
-                    "three manual recovery actions and no automatic consent"
+                    "manual recovery for individual players, games, files and history without automatic consent"
                 );
                 Check(
                     Descendants(dialog).OfType<Label>().Any(label => label.Text == RecoveryPreview.PrivacyNotice),
@@ -517,8 +517,14 @@ internal static partial class Program
                 Check(again.Columns["HostColumn"]!.Visible, "Normal restores its default columns");
             }
             string? requestedMap = null;
-            using var window = new MatchHistoryForm(store, service, selected, localSkill: true, findLocalMap: hash =>
-                requestedMap = hash
+            string? warning = null;
+            using var window = new MatchHistoryForm(
+                store,
+                service,
+                selected,
+                localSkill: true,
+                findLocalMap: hash => requestedMap = hash,
+                mapMismatch: (hash, file) => hash == two.MapSha1 && file == "Other.w3x" ? warning : null
             );
             int activations = 0;
             window.Activated += (_, _) => activations++;
@@ -697,10 +703,25 @@ internal static partial class Program
                     ReplaySha256 = new string('e', 64),
                     SavedUtc = DateTimeOffset.UtcNow,
                     DurationMilliseconds = 30000,
+                    MapFile = "Other.w3x",
                 },
             ]);
             window.RefreshView();
             shownGrid.CurrentCell = shownGrid.Rows[0].Cells[0];
+            Check(
+                Cell(shownGrid.Rows[0], "Result") == "Under 2 min"
+                    && Cell(shownGrid.Rows[0], "Evidence") == "Not counted",
+                "Duration alone does not establish a fake map"
+            );
+            warning = "The recorded file differs from the named release.";
+            window.MapWarningsChanged();
+            window.RefreshTick();
+            Check(
+                Cell(shownGrid.Rows[0], "Result") == MapFlagText.Fraudulent
+                    && Cell(shownGrid.Rows[0], "Evidence") == "Under 2 min"
+                    && Cell(shownGrid.Rows[1], "Result") != MapFlagText.Fraudulent,
+                "New publisher evidence flags only this claim and preserves the reason for the exclusion"
+            );
             Check(
                 !((ComboBox)window.Controls.Find("MatchResultChoice", true).Single())
                     .Items.Cast<object>()
@@ -876,7 +897,7 @@ internal static partial class Program
             );
             Check(
                 shownGrid.Rows.Count == rowsBefore + 1
-                    && !shownGrid.Rows.Cast<DataGridViewRow>().Any(r => Cell(r, "Evidence").Contains("Cheat map")),
+                    && !shownGrid.Rows.Cast<DataGridViewRow>().Any(r => Cell(r, "Result") == "Cheat map"),
                 "A cheat-map game is not listed by default"
             );
             Check(
@@ -913,8 +934,8 @@ internal static partial class Program
             gamesFilter.SelectedIndex = gamesFilter.FindStringExact("Cheat-map games only");
             Check(
                 shownGrid.Rows.Count == 1
-                    && Cell(shownGrid.Rows[0], "Evidence") == "Cheat map"
-                    && Cell(shownGrid.Rows[0], "Result") == "Ignored",
+                    && Cell(shownGrid.Rows[0], "Evidence") == "Discarded"
+                    && Cell(shownGrid.Rows[0], "Result") == "Cheat map",
                 "Cheat-map games can be listed on their own"
             );
             shownGrid.CurrentCell = shownGrid.Rows[0].Cells[0];

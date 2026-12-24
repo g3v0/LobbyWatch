@@ -485,7 +485,10 @@ internal static partial class Program
                 && Position() >= split.FirstMinimum
                 && Remaining() >= split.SecondMinimum
                 && host.DiagnosticSettings.Presentation.WorkspaceSplits.GetValueOrDefault(name) == split.Share,
-            name + " resizes within its limits and remembers its own proportion"
+            name
+                + " resizes within its limits and remembers its own proportion"
+                + $" (first {initial} → {Position()}, minimum {split.FirstMinimum}, remaining {Remaining()}"
+                + $", minimum {split.SecondMinimum}, chosen {split.HasChosenShare}, modifiers {Control.ModifierKeys})"
         );
         int target = Position();
         Press(Keys.Home);
@@ -1389,7 +1392,7 @@ internal static partial class Program
                 host.DiagnosticAdvanced(true);
                 Check(
                     !Nav("Recent").Visible
-                        && host.MinimumSize == new Size(1160, 680)
+                        && host.MinimumSize == new Size(1160, 710)
                         && host.Size == size
                         && note.Text == "Unsaved workspace draft",
                     "Switching modes preserves the draft and the Advanced size"

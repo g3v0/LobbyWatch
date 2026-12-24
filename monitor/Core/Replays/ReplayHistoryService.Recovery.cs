@@ -16,12 +16,37 @@ public sealed class RecoveryPreview
     public int Games => Files.Count;
     public int Players => Files.Sum(f => f.Players.Count);
     public string Host => Owner.DecoderHost;
+
+    internal IEnumerable<RecoveryFile[]> Batches()
+    {
+        List<RecoveryFile> batch = [];
+        int rows = 0;
+        foreach (var file in Files)
+        {
+            if (batch.Count > 0 && rows + file.Players.Count > LegionReplayRecovery.MaxRows)
+            {
+                yield return batch.ToArray();
+                batch.Clear();
+                rows = 0;
+            }
+            batch.Add(file);
+            rows += file.Players.Count;
+        }
+        if (batch.Count > 0)
+            yield return batch.ToArray();
+    }
+
     public const string PrivacyNotice =
         "The service receives sync codes, game counts and information derived from players’ usernames (BattleTags). "
         + "This can identify players. The service also sees your IP address. "
         + "Full BattleTags, replay files, chat and notes stay on this PC.";
     public string Disclosure =>
         $"Send {Players} player {(Players == 1 ? "record" : "records")} from {Games} {(Games == 1 ? "game" : "games")}?\n"
+        + (
+            Games > 1
+                ? $"Up to {Batches().Count()} requests with up to {LegionReplayRecovery.MaxRows} players each.\n"
+                : ""
+        )
         + $"Destination   https://{Host}/v2/legion/startup\n\n{PrivacyNotice}";
 
     internal RecoveryPreview(
@@ -251,28 +276,39 @@ public sealed partial class ReplayHistoryService
         int games = 0,
             players = 0;
         var issues = new Dictionary<(string, int), (RecoveryStatus, string)>();
+        RecoveryFile[] currentBatch = [];
         try
         {
-            foreach (var file in preview.Files)
+            foreach (var batch in preview.Batches())
             {
+                currentBatch = batch;
                 token.ThrowIfCancellationRequested();
-                Status = $"Recovering game {++games} of {preview.Games}";
+                Status =
+                    batch.Length == 1
+                        ? $"Recovering game {games + 1} of {preview.Games}"
+                        : $"Recovering games {games + 1}–{games + batch.Length} of {preview.Games}";
                 var wait = nextRequest - DateTimeOffset.UtcNow;
                 if (wait > TimeSpan.FromSeconds(1))
                 {
                     problems.Add(
-                        new(Path.GetFileName(file.Path), $"Retry in {Math.Ceiling(wait.TotalSeconds)} seconds.")
+                        new(Path.GetFileName(batch[0].Path), $"Retry in {Math.Ceiling(wait.TotalSeconds)} seconds.")
                     );
                     break;
                 }
                 if (wait > TimeSpan.Zero)
                     await Task.Delay(wait, token);
-                var result = await decoder!.RecoverFileAsync(file.Path, file.MatchId, true, token, file.Players);
-                if (result.Requested)
-                    nextRequest = DateTimeOffset.UtcNow + (result.RetryAfter ?? TimeSpan.FromSeconds(1));
-                players += result.Verified;
-                if (result.Failed || result.Verified < file.Players.Count)
+                var targets = batch
+                    .Select(f => new LegionReplayRecovery.Target(f.Path, f.MatchId, f.Players))
+                    .ToArray();
+                var results = await decoder!.RecoverBatchAsync(targets, token);
+                games += batch.Length;
+                if (results.FirstOrDefault(r => r.Requested) is { } sent)
+                    nextRequest = DateTimeOffset.UtcNow + (sent.RetryAfter ?? TimeSpan.FromSeconds(1));
+                foreach (var (file, result) in batch.Zip(results))
                 {
+                    players += result.Verified;
+                    if (!result.Failed && result.Verified == file.Players.Count)
+                        continue;
                     problems.Add(new(Path.GetFileName(file.Path), result.Message));
                     var status =
                         result.Message.Contains("conflict", StringComparison.OrdinalIgnoreCase)
@@ -286,21 +322,18 @@ public sealed partial class ReplayHistoryService
                     foreach (int id in file.Players)
                         issues[(file.MatchId, id)] = (status, reason);
                 }
-                if (result.StopBatch)
+                if (results.Any(r => r.StopBatch))
                     break;
             }
         }
         catch (OperationCanceledException)
         {
-            if (games > 0)
-            {
-                var last = preview.Files[games - 1];
-                foreach (int id in last.Players)
-                    issues.TryAdd(
-                        (last.MatchId, id),
-                        (RecoveryStatus.Cancelled, "Manual recovery was cancelled. You can retry.")
-                    );
-            }
+            foreach (var file in currentBatch)
+            foreach (int id in file.Players)
+                issues.TryAdd(
+                    (file.MatchId, id),
+                    (RecoveryStatus.Cancelled, "Manual recovery was cancelled. You can retry.")
+                );
             throw;
         }
         finally

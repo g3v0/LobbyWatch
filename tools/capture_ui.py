@@ -58,6 +58,7 @@ def main():
     pages = parser.add_mutually_exclusive_group()
     pages.add_argument('--branding', action='store_true', help='capture the sidebar, setup and Windows icons only')
     pages.add_argument('--folder-cleanup', action='store_true', help='exercise the cleanup wizard using disposable maps only')
+    pages.add_argument('--folder-and-matches', action='store_true', help='capture folder progress, review and match warnings using sample data')
     pages.add_argument('--lobby-overlays', action='store_true', help='exercise and capture only the Warcraft overlay fixtures')
     pages.add_argument('--hive-browser', action='store_true', help='capture the Hive window with an isolated profile and local sample downloads')
     pages.add_argument('--history-cards', action='store_true', help='capture Simple Current, History, the player editor and Advanced Details at normal and minimum size')
@@ -80,6 +81,10 @@ def main():
         if args.state or args.visible:
             parser.error('--folder-cleanup requires an isolated hidden desktop and sample data')
         arguments.append('--folder-cleanup')
+    if args.folder_and_matches:
+        if args.state or args.visible:
+            parser.error('--folder-and-matches requires an isolated hidden desktop and sample data')
+        arguments.append('--folder-and-matches')
     if args.pane_drags:
         if args.state or args.visible:
             parser.error('--pane-drags requires an isolated hidden desktop and sample data')
@@ -120,6 +125,8 @@ def main():
         mode = '--branding-capture'
     elif args.folder_cleanup:
         mode = '--folder-cleanup-capture'
+    elif args.folder_and_matches:
+        mode = '--folder-and-matches-capture'
     elif args.lobby_overlays:
         mode = '--lobby-overlay-capture'
     elif args.hive_browser:

@@ -209,6 +209,32 @@ public enum LobbyRowPlacement
     Off,
 }
 
+// Display preferences only. Do not change the sessions recorded in host history.
+public sealed record HostWarningSettings
+{
+    public const int MaxMinimumSessions = 1000;
+    public bool Enabled { get; init; }
+    public int MinimumSessions { get; init; } = HostRecord.MinimumSessions;
+    public int OverallPercent { get; init; } = 50;
+    public int RecentFake { get; init; } = HostRecord.RecentWindow / 2 + 1;
+
+    public HostWarningSettings Normalize() =>
+        this with
+        {
+            MinimumSessions = Math.Clamp(MinimumSessions, 1, MaxMinimumSessions),
+            OverallPercent = Math.Clamp(OverallPercent, 0, 100),
+            RecentFake = Math.Clamp(RecentFake, 0, HostRecord.RecentWindow),
+        };
+
+    public (bool Overall, bool Recent) Evaluate(HostRecord record) =>
+        !Enabled || record.Sessions < MinimumSessions
+            ? default
+            : (
+                record.FakeSessions * 100L > record.Sessions * (long)OverallPercent,
+                RecentFake > 0 && record.Sessions >= HostRecord.RecentWindow && record.RecentFake >= RecentFake
+            );
+}
+
 public sealed record MatchColumnSetting(string Key, bool Visible, int Width);
 
 public sealed class PresentationSettings
@@ -234,6 +260,7 @@ public sealed class PresentationSettings
         set => badgeMode = value;
     }
     public LobbyRowPlacement LobbyRows { get; set; } = LobbyRowPlacement.BeforeGameName;
+    public HostWarningSettings HostWarnings { get; set; } = new();
     public bool JoinedLobbyAnnotations { get; set; } = true;
 
     [JsonPropertyName("overlay_enabled")]
@@ -308,6 +335,7 @@ public sealed class PresentationSettings
             BattleTagStyle = BattleTagStyle.TagItalic;
         if (!Enum.IsDefined(LobbyRows))
             LobbyRows = LobbyRowPlacement.BeforeGameName;
+        HostWarnings = HostWarnings?.Normalize() ?? new();
         if (!Enum.IsDefined(PlayedTime))
             PlayedTime = PlayedTimeDisplay.StartAndEnd;
         if (!Enum.IsDefined(MapArtwork))
@@ -361,6 +389,7 @@ public sealed class PresentationSettings
             BattleTagStyle = BattleTagStyle,
             BadgeMode = BadgeMode,
             LobbyRows = LobbyRows,
+            HostWarnings = HostWarnings ?? new(),
             JoinedLobbyAnnotations = JoinedLobbyAnnotations,
             OnlyLatestSelected = OnlyLatestSelected,
             SplitLocalMapSearch = SplitLocalMapSearch,

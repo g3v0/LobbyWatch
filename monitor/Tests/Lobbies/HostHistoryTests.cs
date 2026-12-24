@@ -5,6 +5,38 @@ internal static class HostHistoryTests
 {
     public static void Run(Action<bool, string> check)
     {
+        var warnings = new HostWarningSettings();
+        var overall = new HostRecord(1, 2, 3, 2, 2);
+        var recent = new HostRecord(7, 3, 10, 3, 3);
+        check(
+            warnings.Evaluate(overall) == (false, false)
+                && warnings.Evaluate(recent) == (false, false)
+                && overall.Cheater
+                && recent.Cheater,
+            "Host history remains available when automatic icons are off by default"
+        );
+        warnings = warnings with { Enabled = true };
+        check(
+            warnings.Evaluate(overall) == (true, false)
+                && warnings.Evaluate(recent) == (false, true)
+                && warnings.Evaluate(new(2, 2, 4, 2, 2)) == (false, false),
+            "Opting in restores majority and last-five tests without flagging a tie"
+        );
+        check(
+            (warnings with { MinimumSessions = 11 }).Evaluate(recent) == (false, false)
+                && (warnings with { MinimumSessions = 4 }).Evaluate(overall) == (false, false)
+                && (warnings with { RecentFake = 1, OverallPercent = 100 }).Evaluate(overall) == (false, false),
+            "Both rules honor the minimum and recent history needs a full window"
+        );
+        check(
+            (warnings with { OverallPercent = 66 }).Evaluate(overall).Overall
+                && !(warnings with { OverallPercent = 67 }).Evaluate(overall).Overall
+                && !(warnings with { OverallPercent = 30 }).Evaluate(recent).Overall
+                && !(warnings with { RecentFake = 4 }).Evaluate(recent).Recent
+                && (warnings with { RecentFake = 0, OverallPercent = 100 }).Evaluate(new(0, 5, 5, 5, 5))
+                    == (false, false),
+            "Overall percentages are strict, recent counts inclusive, and either test can be disabled"
+        );
         const string host = "FixtureHost#3100",
             other = "FixtureHost#3101";
         BattleTag.TryParse(host.ToLowerInvariant(), out var tag);

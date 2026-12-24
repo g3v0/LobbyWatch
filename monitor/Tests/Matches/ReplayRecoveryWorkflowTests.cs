@@ -13,6 +13,7 @@ internal static class ReplayRecoveryWorkflowTests
         const string host = "decoder.example.org";
         List<string[]> packets = [];
         bool partialReply = false;
+        bool malformedBatch = false;
         int sent = 0;
         bool slow = false;
         var pending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -36,6 +37,16 @@ internal static class ReplayRecoveryWorkflowTests
                     : "MW2\n0 21 8 2 1435\n"u8.ToArray();
             if (partialReply)
                 return "MW2\n0 12 7 1 1531\n1 ?\n"u8.ToArray();
+            if (rows.Length > 2)
+            {
+                var lines = rows.Select(
+                    (row, i) =>
+                        malformedBatch && i == rows.Length - 1 ? "0 ?\n"
+                        : row.EndsWith(" one") ? $"{i} 12 7 1 {1500 + i}\n"
+                        : $"{i} 21 8 2 {1400 + i}\n"
+                );
+                return System.Text.Encoding.ASCII.GetBytes("MW2\n" + string.Concat(lines));
+            }
             return "MW2\n0 12 7 1 1531\n1 21 8 2 1435\n"u8.ToArray();
         }
         var service = new ReplayHistoryService(store, new LegionReplayRecovery(store, Exchange), host);
@@ -177,6 +188,39 @@ internal static class ReplayRecoveryWorkflowTests
                     .Snapshot.Matches.Single(g => g.Match.FileName == "Missing.w3g")
                     .Match.Players.All(p => p.Recovery == RecoveryStatus.NoPair),
             "no starting pair is attributable across restart without any request"
+        );
+        var files = Enumerable.Range(0, 13).Select(i => Save($"Batch{i}", -i)).ToArray();
+        var bulk = await service.PrepareFilesAsync(files, null, default);
+        check(
+            bulk is { Games: 13, Players: 26 }
+                && bulk.Batches().Select(b => b.Length).SequenceEqual([12, 1])
+                && sent == 5,
+            "batch preview keeps games together without sending anything"
+        );
+        malformedBatch = true;
+        await service.ConfirmRecoveryAsync(bulk);
+        var retryBulk = await service.PrepareFilesAsync(files, null, default);
+        check(
+            sent == 6 && retryBulk.Players == 26,
+            "a bad final index rejects the entire reply and stops later requests"
+        );
+        malformedBatch = false;
+        await service.ConfirmRecoveryAsync(retryBulk);
+        check(
+            sent == 8
+                && packets.TakeLast(2).Select(p => p.Length).SequenceEqual([24, 2])
+                && retryBulk
+                    .Files.Select(
+                        (f, i) =>
+                        {
+                            var game = store.Snapshot.Matches.Single(g => g.Match.Id == f.MatchId).Match;
+                            return game.Players.All(p => p.RemoteStartupVerified)
+                                && game.Players[0].ReportedElo == (i == 12 ? 1531 : 1500 + i * 2)
+                                && game.Players[1].ReportedElo == (i == 12 ? 1435 : 1401 + i * 2);
+                        }
+                    )
+                    .All(valid => valid),
+            "the same players and slots in different games receive their own counters across batch boundaries"
         );
     }
 }

@@ -30,7 +30,7 @@ A file’s `source` takes priority. For a trusted file without a recorded page, 
 
 ## Releases covered
 
-- **Legion TD** — 16 [Team OZE releases](https://github.com/team-oze/Legion-TD/releases) including the official 11.5-beta3, plus six reviewed modifications (`known_cheat`)
+- **Legion TD** — 17 [Team OZE releases](https://github.com/team-oze/Legion-TD/releases) including 11.5 final, plus seven reviewed modifications including the flagged 11.0a-HF2 file (`known_cheat`)
 - **Tower Survivors** — 73 trusted releases from 1.25.1 through 1.95. Publishers can skip numbers. A jump such as 1.90 to 1.95 does not establish that each intermediate version exists. The 2.0 warning identifies one reviewed cheat file.
 - **Tower Survivors: Endless Ascension** — 3.2 (`known_cheat`) and 3.4 (`unofficial_variant`)
 - **Battle Tanks** — 20 files from 9.15 beta 2 through 9.23c, including three betas. The [public download page](https://btanks.net/wordpress/downloads/) can trail the publisher’s release channel.

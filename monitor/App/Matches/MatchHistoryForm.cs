@@ -23,6 +23,7 @@ internal sealed partial class MatchHistoryForm : WorkspaceForm
         VisitedLinkColor = AppTheme.Info,
     };
     readonly Func<MatchReviewView, MatchReviewView>? reviewRatings;
+    readonly Func<string, string, string?>? mapMismatch;
     readonly WardText participantFacts = new() { Name = "ParticipantOwner", Dock = DockStyle.Fill };
     readonly StatusFacts participantElo = new(
         ("Starting ELO", WardIcon.Players),
@@ -203,7 +204,16 @@ internal sealed partial class MatchHistoryForm : WorkspaceForm
         public string MapSha1 { get; init; } = "";
         public MapStanding Standing { get; init; }
         public bool Held => Standing == MapStanding.Unreviewed && Outcome is not ("Ignored" or "Excluded");
-        public string Result => Held ? $"Held · {Outcome}" : Outcome;
+        public string? Mismatch { get; init; }
+        public bool Excluded { get; init; }
+        public bool ShortRecording { get; init; }
+        public bool MapWarning => Mismatch != null && Excluded;
+        public string Result =>
+            Standing == MapStanding.Cheat ? "Cheat map"
+            : MapWarning ? MapFlagText.Fraudulent
+            : ShortRecording ? "Under 2 min"
+            : Held ? $"Held · {Outcome}"
+            : Outcome;
         public string MapReview =>
             Standing switch
             {
@@ -265,10 +275,12 @@ internal sealed partial class MatchHistoryForm : WorkspaceForm
         MatchColumnSetting[]? savedColumns = null,
         Action<MatchColumnSetting[]>? saveColumns = null,
         Func<MatchReviewView, MatchReviewView>? reviewRatings = null,
-        Action<string>? findLocalMap = null
+        Action<string>? findLocalMap = null,
+        Func<string, string, string?>? mapMismatch = null
     )
     {
         this.findLocalMap = findLocalMap;
+        this.mapMismatch = mapMismatch;
         matchMap.LinkClicked += (_, _) =>
         {
             if (matches.CurrentRow?.DataBoundItem is MatchRow { MapSha1.Length: 40 } current)
@@ -435,9 +447,13 @@ internal sealed partial class MatchHistoryForm : WorkspaceForm
         RefreshView();
     }
 
+    bool warningsChanged;
+
+    internal void MapWarningsChanged() => warningsChanged = true;
+
     internal override void RefreshTick()
     {
-        if (store.Revision != revision)
+        if (store.Revision != revision || warningsChanged)
             RefreshView();
         // A failed automatic import may leave the ledger unchanged. Its
         // status and reasons still need to appear without reopening the page.
@@ -755,6 +771,7 @@ internal sealed partial class MatchHistoryForm : WorkspaceForm
             // Only the rows that differ are touched; the selected match and
             // the scroll position stay where they are.
             matches.SyncRows(matchRows, rows, row => row.HistoryKey);
+            warningsChanged = false;
             RenderSummary(subject == null ? null : snapshot.Summary(subject, map.Pool, me), subject, me);
             revision = store.Revision;
             // The first number follows the filters; the other two describe the whole history.
@@ -929,7 +946,7 @@ internal sealed partial class MatchHistoryForm : WorkspaceForm
                 store.Standing(observed),
                 store.Snapshot
             );
-            review = ReviewWithRatings(review);
+            review = ReviewWithRatings(review) with { MapMismatch = row.Mismatch };
             BattleTag.TryParse(
                 player.Text.Trim().Length > 0 ? player.Text.Trim() : store.Preferences.OwnBattleTag,
                 out var selectedPerson
@@ -943,7 +960,8 @@ internal sealed partial class MatchHistoryForm : WorkspaceForm
             );
             selectedMatch.Text = observed.Title + "\n" + row.Result;
             matchEvidence =
-                review.Evidence
+                (row.Mismatch == null ? "" : row.Mismatch + "\r\n\r\n")
+                + review.Evidence
                 + MapIdentityText(observed.MapFile, observed.MapSha1)
                 + (
                     observed.Players.Any(p => p.Identity == null)
@@ -1003,7 +1021,10 @@ internal sealed partial class MatchHistoryForm : WorkspaceForm
         var played = observedByReplay.GetValueOrDefault(game.Match.Id);
         var matchReview = ReviewWithRatings(
             MatchReviewView.From(game, store.Snapshot, played, store.Preferences.OwnBattleTag)
-        );
+        ) with
+        {
+            MapMismatch = row.Mismatch,
+        };
         participantReview = matchReview;
         selectedMatch.Show(matchReview, row.Length, hasPlayer ? row.Outcome : "", row.LocalSkill, row.GameElo);
         var choices = new List<DecisionChoice> { new("Automatic (follow the evidence)", null) };
@@ -1107,7 +1128,8 @@ internal sealed partial class MatchHistoryForm : WorkspaceForm
             ? "\r\nA draw was recorded, but the interruption rule excludes this game from player records."
             : "";
         matchEvidence =
-            $"{game.Source}: {game.Detail}{recordedDraw}\r\n\r\n{mapLine}"
+            (row.Mismatch == null ? "" : row.Mismatch + "\r\n\r\n")
+            + $"{game.Source}: {game.Detail}{recordedDraw}\r\n\r\n{mapLine}"
             + MapIdentityText(game.Match.MapFile, sha1)
             + StartupEvidence(game)
             + $"\r\n\r\n{game.Match.TeamEvidence}\r\n{game.Match.OutcomeEvidence}\r\n"

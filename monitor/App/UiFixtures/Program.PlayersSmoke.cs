@@ -349,13 +349,16 @@ internal static partial class Program
                     var monitor = (WardButton)items.Single(c => c.Name == "MenuAction.Monitor");
                     var checkFolder = (WardButton)items.Single(c => c.Name == "CheckMapFolder");
                     Check(
-                        !checkFolder.Navigation
+                        checkFolder.Navigation
                             && checkFolder.Symbol != null
-                            && checkFolder.FlatAppearance.BorderSize > 0
                             && checkFolder.Right == monitor.Right
-                            && checkFolder.Font.Size < monitor.Font.Size
-                            && (advanced ? checkFolder.Left > monitor.Left : checkFolder.Left == monitor.Left),
-                        "Check folder is a distinct action, indented only when Local maps is visible"
+                            && checkFolder.Left == monitor.Left
+                            && checkFolder.Top
+                                > items
+                                    .Single(c => advanced ? c.Name == "MenuAction.LocalMaps" : c.Text == "MAPS")
+                                    .Bottom
+                            && (!advanced || items.Single(c => c.Text == "DEFINITIONS").Top >= checkFolder.Bottom + 8),
+                        "Check folder is a workspace with space above it and before Definitions"
                     );
                     foreach (var heading in items.OfType<Label>())
                         Check(

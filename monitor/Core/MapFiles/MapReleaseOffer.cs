@@ -13,7 +13,13 @@ public sealed record MapReleaseOffer(
     string Installed
 )
 {
-    public bool Update => Current && Installed.Length > 0;
+    // Manual checks can show a known upgrade even if an unrelated file is
+    // unreadable or the last refresh aged out. Startup prompts remain stricter.
+    public bool ForInstalledMap => Installed.Length > 0;
+    public bool Update => Current && ForInstalledMap;
+
+    static bool Beta(OfficialRelease release) =>
+        release.Prerelease || PublisherVersionClaim.Order(release.Version) is { Stage: < 0 };
 
     internal static IReadOnlyList<MapReleaseOffer> Missing(
         OfficialSnapshot snapshot,
@@ -44,13 +50,18 @@ public sealed record MapReleaseOffer(
                 .Where(v => PublisherVersionClaim.Order(v) != null)
                 .MaxBy(PublisherVersionClaim.Order);
             // Independent editions with non-comparable tags (e.g. YouTD tilesets) remain separate.
-            foreach (var channel in available.GroupBy(r => r.Prerelease))
+            foreach (var channel in available.GroupBy(Beta))
             {
                 var highest = channel.Max(r => PublisherVersionClaim.Order(r.Version));
                 foreach (var r in channel.DistinctBy(r => r.Sha256, StringComparer.OrdinalIgnoreCase))
                 {
                     var order = PublisherVersionClaim.Order(r.Version);
-                    if (r.Sha256.Length != 64 || held.Contains(r.Sha256) || order != null && order != highest)
+                    if (
+                        r.Sha256.Length != 64
+                        || held.Contains(r.Sha256)
+                        || order != null && order != highest
+                        || snapshot.OlderRelease(r.Sha256) != null
+                    )
                         continue;
                     string? link = ReviewedDefinitions.Https(r.AssetUrl) ? r.AssetUrl : r.Source;
                     if (!ReviewedDefinitions.Https(link))
@@ -58,7 +69,10 @@ public sealed record MapReleaseOffer(
                     bool current =
                         complete
                         && check != null
-                        && check.Latest == r.Version
+                        && (
+                            check.Latest == r.Version
+                            || order != null && PublisherVersionClaim.Order(check.Latest) == order
+                        )
                         && PublisherVersionClaim.Recent(check.CheckedUtc, now);
                     bool newer =
                         previous != null
@@ -69,7 +83,7 @@ public sealed record MapReleaseOffer(
                         && old.Version == r.Version
                         && string.Equals(r.Name, old.Name, StringComparison.OrdinalIgnoreCase)
                     );
-                    bool follow = !r.Prerelease || installed.Any(old => old.Prerelease);
+                    bool follow = !channel.Key || installed.Any(Beta);
                     offers.Add(
                         new(
                             family.Key,
@@ -83,6 +97,10 @@ public sealed record MapReleaseOffer(
                 }
             }
         }
-        return offers.OrderByDescending(o => o.Update).ThenBy(o => o.Family).ThenBy(o => o.Release.Name).ToArray();
+        return offers
+            .OrderByDescending(o => o.ForInstalledMap)
+            .ThenBy(o => o.Family)
+            .ThenBy(o => o.Release.Name)
+            .ToArray();
     }
 }

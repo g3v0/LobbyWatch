@@ -18,10 +18,11 @@ internal sealed record LegionRecoveryResult(
     TimeSpan? RetryAfter = null
 );
 
-/// <summary>One saved replay per request. The caller controls consent and scheduling.</summary>
+/// <summary>Only approved startup rows cross the wire. Game boundaries and slot IDs stay local.</summary>
 internal sealed class LegionReplayRecovery
 {
     const int MaxBytes = 8192;
+    internal const int MaxRows = 24;
 
     // Increment this when the decoder can recover more evidence from the same replay.
     // The MW2 wire format and replay ending evidence have separate versions.
@@ -96,19 +97,15 @@ internal sealed class LegionReplayRecovery
         IReadOnlySet<int>? selected = null
     )
     {
-        await worker.WaitAsync(token);
-        try
-        {
-            return await Recover(path, expectedMatchId, retryPartial, token, selected);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            return new(0, 0, false, error.Message, Failed: true);
-        }
-        finally
-        {
-            worker.Release();
-        }
+        var file = new Target(path, expectedMatchId, selected);
+        return (await RecoverBatchAsync([file], token, retryPartial))[0];
+    }
+
+    internal sealed record Target(string Path, string? MatchId, IReadOnlySet<int>? Players);
+
+    sealed record Pending(int Index, Input Input, StartupPair[] Eligible, StartupPair[] Rows)
+    {
+        public int Previous => Eligible.Length - Rows.Length;
     }
 
     internal sealed record Input(
@@ -167,77 +164,138 @@ internal sealed class LegionReplayRecovery
         );
     }
 
-    async Task<LegionRecoveryResult> Recover(
-        string path,
-        string? expectedMatchId,
-        bool retryPartial,
+    // Keep whole games together. Repeated slots and BattleTags are normal across games,
+    // but each replay must independently pass the same identity and roster checks.
+    internal async Task<LegionRecoveryResult[]> RecoverBatchAsync(
+        IReadOnlyList<Target> files,
         CancellationToken token,
-        IReadOnlySet<int>? selected
+        bool retryPartial = true
     )
     {
-        var (replay, local, pairs, stored, candidates) = Inspect(path, expectedMatchId, token);
-        var eligible = candidates.Where(pair => selected == null || selected.Contains(pair.PlayerId)).ToArray();
-        if (eligible.Length == 0)
-            return new(
-                0,
-                0,
-                false,
-                pairs.UnavailableReason.Length > 0 ? pairs.UnavailableReason : "No eligible paired startup codes."
-            );
-        RecordedMatch? Stored() => history.Snapshot.Matches.FirstOrDefault(m => m.Match.Id == local.Id)?.Match;
-        var rows = eligible;
-        if (stored?.RemoteStartupVersion == Version)
-        {
-            rows = eligible
-                .Where(pair => !stored.Players.Any(p => p.PlayerId == pair.PlayerId && p.RemoteStartupVerified))
-                .ToArray();
-            if (rows.Length == 0)
-                return new(eligible.Length, eligible.Length, false, "Already recovered from this replay.");
-            if (!retryPartial)
-                return new(
-                    eligible.Length - rows.Length,
-                    eligible.Length,
-                    false,
-                    "Partially recovered. Retry to check missing players."
-                );
-        }
-        int previous = eligible.Length - rows.Length;
-        var remaining = retryAt - DateTimeOffset.UtcNow;
-        if (remaining > TimeSpan.Zero)
-            return new(
-                previous,
-                eligible.Length,
-                false,
-                "The decoder is busy. Try again later.",
-                true,
-                true,
-                remaining
-            );
-        byte[] request = Request(rows);
-        token.ThrowIfCancellationRequested();
-        LegionStartupReading startup;
+        await worker.WaitAsync(token);
         try
         {
+            var results = new LegionRecoveryResult[files.Count];
+            List<Pending> work = [];
+            for (int i = 0; i < files.Count; i++)
+            {
+                token.ThrowIfCancellationRequested();
+                var file = files[i];
+                try
+                {
+                    var input = Inspect(file.Path, file.MatchId, token);
+                    var eligible = input
+                        .Eligible.Where(p => file.Players == null || file.Players.Contains(p.PlayerId))
+                        .ToArray();
+                    if (eligible.Length == 0)
+                    {
+                        string reason = input.Pairs.UnavailableReason;
+                        results[i] = new(0, 0, false, reason.Length > 0 ? reason : "No eligible paired startup codes.");
+                        continue;
+                    }
+                    var rows = eligible;
+                    if (input.Stored is { RemoteStartupVersion: Version } stored)
+                    {
+                        rows = eligible
+                            .Where(pair =>
+                                !stored.Players.Any(p => p.PlayerId == pair.PlayerId && p.RemoteStartupVerified)
+                            )
+                            .ToArray();
+                        if (rows.Length == 0 || !retryPartial)
+                        {
+                            results[i] = new(
+                                eligible.Length - rows.Length,
+                                eligible.Length,
+                                false,
+                                rows.Length == 0
+                                    ? "Already recovered from this replay."
+                                    : "Partially recovered. Retry to check missing players."
+                            );
+                            continue;
+                        }
+                    }
+                    ValidateParticipants(rows);
+                    work.Add(new(i, input, eligible, rows));
+                }
+                catch (Exception error)
+                    when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+                {
+                    results[i] = new(0, 0, false, error.Message, Failed: true);
+                }
+            }
+            if (work.Count > 0)
+                await Submit(work, results, token);
+            return results;
+        }
+        finally
+        {
+            worker.Release();
+        }
+    }
+
+    async Task Submit(List<Pending> work, LegionRecoveryResult[] results, CancellationToken token)
+    {
+        void Fail(string reason, bool requested, TimeSpan? delay = null)
+        {
+            foreach (var game in work)
+                results[game.Index] = new(game.Previous, game.Eligible.Length, requested, reason, true, true, delay);
+        }
+        var remaining = retryAt - DateTimeOffset.UtcNow;
+        if (remaining > TimeSpan.Zero)
+        {
+            Fail("The decoder is busy. Try again later.", false, remaining);
+            return;
+        }
+        var rows = work.SelectMany(g => g.Rows).ToArray();
+        bool requested = false;
+        StartupCounters?[] counters;
+        try
+        {
+            byte[] request = Encode(rows);
+            token.ThrowIfCancellationRequested();
+            requested = true;
             byte[] response = await exchange(request, token);
             token.ThrowIfCancellationRequested();
-            startup = ReadReply(response, rows, pairs.Issues);
+            // Validate the entire reply before applying the first game.
+            counters = ReadCounters(response, rows);
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
-            return new(previous, eligible.Length, true, "Decoder request timed out.", true, true);
+            Fail("Decoder request timed out.", true);
+            return;
         }
         catch (DecoderBusyException busy)
         {
             retryAt = DateTimeOffset.UtcNow + busy.Delay;
-            return new(previous, eligible.Length, true, busy.Message, true, true, busy.Delay);
+            Fail(busy.Message, true, busy.Delay);
+            return;
         }
         catch (Exception error)
             when (error is IOException or UnauthorizedAccessException or InvalidDataException or HttpRequestException)
         {
             token.ThrowIfCancellationRequested();
-            string reason = error is HttpRequestException ? "Could not reach the public HTTPS decoder." : error.Message;
-            return new(previous, eligible.Length, true, reason, true, true);
+            Fail(
+                error is HttpRequestException ? "Could not reach the public HTTPS decoder." : error.Message,
+                requested
+            );
+            return;
         }
+        int offset = 0;
+        foreach (var game in work)
+        {
+            token.ThrowIfCancellationRequested();
+            var startup = Reading(game.Rows, game.Input.Pairs.Issues, counters, offset);
+            results[game.Index] = Save(game, startup, token);
+            offset += game.Rows.Length;
+        }
+    }
+
+    LegionRecoveryResult Save(Pending game, LegionStartupReading startup, CancellationToken token)
+    {
+        var (replay, local, _, _, _) = game.Input;
+        var eligible = game.Eligible;
+        var rows = game.Rows;
+        int previous = game.Previous;
         if (startup.Players.Count == 0)
             return new(
                 previous,
@@ -267,7 +325,7 @@ internal sealed class LegionReplayRecovery
 
         // Another writer may have filled a missing row while this request was in flight.
         // A matching replay version alone says nothing about which counters were kept.
-        var saved = Stored();
+        var saved = history.Snapshot.Matches.FirstOrDefault(m => m.Match.Id == local.Id)?.Match;
         if (
             saved?.RemoteStartupVersion != Version
             || startup.Players.Any(entry =>
@@ -303,14 +361,26 @@ internal sealed class LegionReplayRecovery
         );
     }
 
-    internal static byte[] Request(IReadOnlyList<StartupPair> rows)
+    static void ValidateParticipants(IReadOnlyList<StartupPair> rows)
     {
         if (
-            rows.Count is < 1 or > 24
+            rows.Count is < 1 or > MaxRows
             || rows.DistinctBy(r => r.PlayerId).Count() != rows.Count
             || rows.DistinctBy(r => r.Player.Key).Count() != rows.Count
         )
             throw new InvalidDataException("Invalid decoder participant list.");
+    }
+
+    internal static byte[] Request(IReadOnlyList<StartupPair> rows)
+    {
+        ValidateParticipants(rows);
+        return Encode(rows);
+    }
+
+    static byte[] Encode(IReadOnlyList<StartupPair> rows)
+    {
+        if (rows.Count is < 1 or > MaxRows)
+            throw new InvalidDataException("Invalid decoder batch size.");
         using var buffer = new MemoryStream();
         using (var stream = new ZLibStream(buffer, CompressionLevel.Fastest, true))
         {
@@ -347,7 +417,31 @@ internal sealed class LegionReplayRecovery
         byte[] bytes,
         IReadOnlyList<StartupPair> rows,
         IReadOnlyList<RatingImportIssue> initialIssues
+    ) => Reading(rows, initialIssues, ReadCounters(bytes, rows), 0);
+
+    static LegionStartupReading Reading(
+        IReadOnlyList<StartupPair> rows,
+        IReadOnlyList<RatingImportIssue> initialIssues,
+        StartupCounters?[] counters,
+        int offset
     )
+    {
+        Dictionary<int, StartupCounters> stats = [];
+        List<RatingImportIssue> issues = [.. initialIssues];
+        for (int i = 0; i < rows.Count; i++)
+        {
+            var pair = rows[i];
+            if (counters[offset + i] is { } value)
+                stats.Add(pair.PlayerId, value);
+            else
+                issues.Add(
+                    new(pair.PlayerId, pair.Player.Display, "The remote decoder could not verify this startup save.")
+                );
+        }
+        return new(stats, issues);
+    }
+
+    static StartupCounters?[] ReadCounters(byte[] bytes, IReadOnlyList<StartupPair> rows)
     {
         static InvalidDataException Invalid() => new("The decoder returned an invalid batch. History was preserved.");
         if (bytes.Length > MaxBytes || bytes.Any(b => b != 10 && b is < 32 or > 126))
@@ -355,8 +449,7 @@ internal sealed class LegionReplayRecovery
         var lines = Encoding.ASCII.GetString(bytes).Split('\n');
         if (lines.Length != rows.Count + 2 || lines[0] != "MW2" || lines[^1] != "")
             throw Invalid();
-        Dictionary<int, StartupCounters> stats = [];
-        List<RatingImportIssue> issues = [.. initialIssues];
+        var values = new StartupCounters?[rows.Count];
         for (int i = 0; i < rows.Count; i++)
         {
             var fields = lines[i + 1].Split(' ');
@@ -364,12 +457,7 @@ internal sealed class LegionReplayRecovery
             if (fields[0] != i.ToString(CultureInfo.InvariantCulture))
                 throw Invalid();
             if (fields is [_, "?"])
-            {
-                issues.Add(
-                    new(pair.PlayerId, pair.Player.Display, "The remote decoder could not verify this startup save.")
-                );
                 continue;
-            }
             int[] v = new int[4];
             if (fields.Length != 5)
                 throw Invalid();
@@ -379,9 +467,9 @@ internal sealed class LegionReplayRecovery
             var s = new StartupCounters(v[0], v[1], v[2], v[3]);
             if (s.GamesPlayed != pair.Games || s.Wins > s.GamesPlayed || s.GamesLeftEarly > s.GamesPlayed)
                 throw Invalid();
-            stats.Add(pair.PlayerId, s);
+            values[i] = s;
         }
-        return new(stats, issues);
+        return values;
     }
 
     sealed class DecoderBusyException(TimeSpan delay)

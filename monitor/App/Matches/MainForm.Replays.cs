@@ -18,6 +18,11 @@ internal sealed partial class MainForm
     (long History, long Catalog, OfficialSnapshot? Sources)? mapFactsKey;
     bool syncingMapFacts;
 
+    // A mismatch belongs to the name claimed in this game. A different game can
+    // use the same bytes under a different name. Never change the hash's standing.
+    IReadOnlyDictionary<(string Sha1, string File), string> matchMismatches =
+        new Dictionary<(string, string), string>();
+
     /// <summary>
     /// Tells the match history what the map catalog knows about each map file
     /// its games were played on: a publisher release, a trusted entry, a known
@@ -40,15 +45,38 @@ internal sealed partial class MainForm
         {
             var token = closing.Token;
             var lookup = reputation.Value;
+            var mismatches = new Dictionary<(string, string), string>();
             long? published = await Task.Run<long?>(
                 () =>
                 {
                     var facts = new Dictionary<string, MapFacts>(StringComparer.Ordinal);
+                    var names = history
+                        .Snapshot.Matches.Select(g => (g.Match.MapSha1, g.Match.MapFile))
+                        .Concat(history.ObservedGames.Select(g => (g.MapSha1, g.MapFile)))
+                        .Where(m => m.MapFile.Length > 0)
+                        .Distinct()
+                        .ToLookup(m => m.MapSha1, m => m.MapFile);
                     foreach (string sha1 in history.MapHashes)
                     {
                         token.ThrowIfCancellationRequested();
-                        if (MapFactsFor(lookup.LookupSha1(sha1, checkPresence: false)) is { } known)
+                        var reputation = lookup.LookupSha1(sha1, checkPresence: false);
+                        if (MapFactsFor(reputation) is { } known)
                             facts[sha1] = known;
+                        var hashes = reputation.Matches.Select(m => m.Sha256).Distinct().ToArray();
+                        foreach (string file in names[sha1])
+                        {
+                            var claim = MapIdentityReport.OfficialName(
+                                catalog,
+                                sources,
+                                DateTime.UtcNow,
+                                file,
+                                sha1,
+                                hashes,
+                                "The recorded map"
+                            );
+                            if (claim.Result == OfficialNameResult.DifferentHash)
+                                mismatches[(sha1, file)] = claim.Conclusion;
+                        }
                     }
                     if (catalog.Revision != catalogRevision || !ReferenceEquals(official.Snapshot, sources))
                         return null;
@@ -62,7 +90,20 @@ internal sealed partial class MainForm
                 && catalog.Revision == catalogRevision
                 && ReferenceEquals(official.Snapshot, sources)
             )
+            {
+                // Publisher evidence can change without changing the saved ledger.
+                // Ask the grid to reconcile on its next visible tick, even in that case.
+                if (
+                    mismatches.Count != matchMismatches.Count
+                    || mismatches.Any(pair => matchMismatches.GetValueOrDefault(pair.Key) != pair.Value)
+                )
+                {
+                    matchMismatches = mismatches;
+                    if (workspaces.GetValueOrDefault(WorkspaceId.History) is MatchHistoryForm page)
+                        page.MapWarningsChanged();
+                }
                 mapFactsKey = (published.Value, catalogRevision, sources);
+            }
         }
         catch (Exception error)
         {
@@ -177,6 +218,7 @@ internal sealed partial class MainForm
                 reviewObserved: game => OpenPostGameReview(observedGame: game),
                 localSkill: settings.Presentation.LocalSkill,
                 findLocalMap: sha1 => OpenLocalMapsPage().FindBySha1(sha1),
+                mapMismatch: (sha1, file) => matchMismatches.GetValueOrDefault((sha1, file)),
                 reviewRatings: ReviewRatings,
                 savedColumns: settings.Presentation.MatchColumns,
                 saveColumns: columns =>

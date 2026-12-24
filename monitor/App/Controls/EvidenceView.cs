@@ -402,10 +402,12 @@ internal sealed partial class WardEvidence : Control
     static readonly char[] Breaks = ['\\', '/', ' ', '-', '_', '·'];
 
     /// <summary>Wraps text that has no spaces to break at (paths, hashes): after a separator where one fits, anywhere otherwise.</summary>
-    static List<string> Wrap(string text, Font font, int width)
+    static List<string> Wrap(string text, Font font, int width) => WrapPlain(GameText.Plain(text), font, width);
+
+    internal static List<string> WrapPlain(string text, Font font, int width)
     {
         var lines = new List<string>();
-        foreach (string paragraph in GameText.Plain(text).Replace("\r\n", "\n").Split('\n'))
+        foreach (string paragraph in text.Replace("\r\n", "\n").Split('\n'))
         {
             string rest = paragraph;
             while (rest.Length > 0)

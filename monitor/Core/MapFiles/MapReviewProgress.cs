@@ -49,7 +49,7 @@ public sealed class MapReviewProgress
 
     public void Refresh(MapReviewResult review, MapFolderReview service)
     {
-        Missing = service.MissingCopies(review, removedClaims);
+        Missing = service.MissingCopies(review, removedClaims, suggestLatest: true);
         skippedDownloads.IntersectWith(Missing.Select(o => o.Release.Sha256));
         if (skipped.Count == 0)
             return;
@@ -72,7 +72,7 @@ public sealed class MapReviewProgress
             else
                 Recycled++;
             if (item.Flagged && item.Replacement?.Release is { } release)
-                removedClaims.Add(release.Sha256);
+                removedClaims.Add(item.Replacement.ClaimedHash ?? release.Sha256);
         }
     }
 

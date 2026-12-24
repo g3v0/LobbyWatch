@@ -261,6 +261,8 @@ internal static partial class Program
         nint otherForeground = 0;
         bool settling = false;
         int pausedChecks = 0;
+        var personalNotes = new Dictionary<string, PlayerNote>(StringComparer.OrdinalIgnoreCase);
+        Point hostPointer = new(-20000, -20000);
         using var overlay = new LobbyVerdictOverlay(
             Read,
             (_, _, _) => activeContext,
@@ -272,8 +274,10 @@ internal static partial class Program
                 pausedChecks++;
                 return LobbyRowSurface.Locate(game, 0, otherForeground) with { Paused = settling };
             },
-            hostWarning: name => name == IdentityFixture.Host ? paneWarning : HostWarning.None
+            hostWarning: name => name == IdentityFixture.Host ? paneWarning : HostWarning.None,
+            hostNote: name => personalNotes.GetValueOrDefault(name)
         );
+        overlay.HostHover.Pointer = () => hostPointer;
         Bitmap MarkedTable()
         {
             var picture = new Bitmap(table.Width, table.Height);
@@ -284,6 +288,8 @@ internal static partial class Program
             graphics.DrawImageUnscaled(overlay.DisplayedFrame!, overlay.Left - table.Left, overlay.Top - table.Top);
             if (overlay.HostPane is { Visible: true, Frame: { } host } pane)
                 graphics.DrawImageUnscaled(host, pane.Left - table.Left, pane.Top - table.Top);
+            if (overlay.HostHover is { Visible: true, Frame: { } card } hover)
+                graphics.DrawImageUnscaled(card, hover.Left - table.Left, hover.Top - table.Top);
             return picture;
         }
         void Capture(string name, Form? cover = null)
@@ -554,6 +560,87 @@ internal static partial class Program
         await WaitFor(() => !pane.Visible, "A cleared warning stayed visible");
         if (overlay.DisplayedFrame != stable)
             throw new InvalidOperationException("Host pane changes repainted the list");
+        // Only the square beside the map and the selected host's square expose private notes.
+        var originalRecords = records;
+        records = new(originalRecords);
+        PlayerNote SampleHost(int id, string name, string note, int? rating = null, bool avoid = false)
+        {
+            records[id] = records[id] with { Listing = records[id].Listing with { Host = name } };
+            return personalNotes[name] = new(name, note, avoid, DateTimeOffset.UtcNow, "1") { PersonalRating = rating };
+        }
+        static Point CenterOf(Rectangle box) => new(box.Left + box.Width / 2, box.Top + box.Height / 2);
+        Point HostPoint(int index)
+        {
+            var row = overlay.Drawn[index];
+            return CenterOf(row.Mark.HostBox(row.Box));
+        }
+        var avoided = SampleHost(100, "SampleElm#2241", "Left twice before the start.", 1, true);
+        var saved = SampleHost(101, IdentityFixture.Host, "Coordinates lanes & sends.\nPrefers 3v3.", 4);
+        var noteOnly = SampleHost(102, "SampleFir#3122", "Usually hosts on Fridays.");
+        var rated = SampleHost(103, "SampleOak#2530", "", 5);
+        var combined = marks[102];
+        marks[101] = warn with { Host = HostWarning.Saved };
+        marks[102] = cheat with { Host = HostWarning.Saved };
+        marks[103] = advertised with { Host = HostWarning.Saved };
+        paneWarning = HostWarning.Saved;
+        await WaitFor(
+            () =>
+                pane.Visible
+                && pane.Warning == HostWarning.Saved
+                && overlay.Drawn.Count == ids.Length
+                && overlay.Drawn.All(row => row.Mark == marks[row.Id])
+                && overlay.Drawn[1].Style == new HostIconStyle(4, true)
+                && overlay.Drawn[2].Style == new HostIconStyle(null, true)
+                && overlay.Drawn[3].Style == new HostIconStyle(5, false),
+            "Personal host icons must agree on the list and selected host."
+        );
+        Capture("warcraft-host-personal");
+        var hover = overlay.HostHover;
+        async Task HoverHost(Point point, PlayerNote expected)
+        {
+            hostPointer = point;
+            await WaitFor(
+                () => hover.Showing?.PersonalNote == expected && hover.Frame != null,
+                $"Missing or stale host card for {expected.BattleTag}"
+            );
+        }
+        await HoverHost(HostPoint(1), saved);
+        Capture("warcraft-host-hover");
+        if ((GetWindowLongPtr(hover.Handle, -20).ToInt64() & overlayStyles) != overlayStyles)
+            throw new InvalidOperationException("Host notes must not take focus or intercept clicks");
+        hostPointer = CenterOf(overlay.Drawn[1].Box);
+        await WaitFor(() => !hover.Visible, "The round map verdict showed a host note");
+        await HoverHost(HostPoint(2), noteOnly);
+        save?.Invoke(hover.Frame!, "warcraft-host-note-only");
+        await HoverHost(HostPoint(3), rated);
+        save?.Invoke(hover.Frame!, "warcraft-host-rating-only");
+        await HoverHost(HostPoint(0), avoided);
+        save?.Invoke(hover.Frame!, "warcraft-host-avoid");
+        await HoverHost(CenterOf(pane.Bounds), saved);
+        var listPixels = overlay.DisplayedFrame;
+        var panePixels = pane.Frame;
+        var edited = personalNotes[saved.BattleTag] = saved with { Note = "Good calls & clear pings." };
+        await HoverHost(hostPointer, edited);
+        if (overlay.DisplayedFrame != listPixels || pane.Frame != panePixels)
+            throw new InvalidOperationException("An edit to note text repainted host icons");
+        personalNotes[saved.BattleTag] = edited with { PersonalRating = 5 };
+        await WaitFor(
+            () =>
+                pane.Frame != panePixels
+                && overlay.Drawn[1].Style == new HostIconStyle(5, true)
+                && hover.Showing?.PersonalNote?.PersonalRating == 5,
+            "An edited rating did not reach both icons and the open card"
+        );
+        save?.Invoke(hover.Frame!, "warcraft-host-pane-hover");
+        field = null;
+        await WaitFor(() => !pane.Visible && !hover.Visible, "A hidden host field retained its note");
+        hostPointer = new(-20000, -20000);
+        field = hostField;
+        personalNotes.Clear();
+        records = originalRecords;
+        marks[101] = warn;
+        marks[102] = combined;
+        marks[103] = advertised;
         paneWarning = HostWarning.Cheater;
         overlay.Track(table.Handle, 1, LobbyRowPlacement.AfterPing);
         await WaitFor(
@@ -786,6 +873,13 @@ internal static partial class Program
     static async Task CheckHostWarnings(string state, Action<Bitmap, string>? save)
     {
         var fixture = WriteIdentityFixture(state);
+        var notes = new PlayerNotesStore(Path.Combine(state, "players.json"));
+        BattleTag.TryParse("KnownHost#7100", out var noted);
+        BattleTag.TryParse("KnownHost#7101", out var rated);
+        BattleTag.TryParse("KnownHost#7102", out var avoided);
+        notes.Save(noted!, "Private note", false, null);
+        notes.SaveWithRating(rated!, "", false, 5, null);
+        notes.Save(avoided!, "", true, null);
         using var owner = new MainForm(true, state, false);
         owner.DiagnosticUseFixturePublisher();
         owner.Show();
@@ -823,6 +917,17 @@ internal static partial class Program
                 Selection = new(legit.Listing, DateTimeOffset.UtcNow),
             },
         };
+        HostWarning PersonalMark(string host) =>
+            owner.LobbyMark(fixture.Highlighted(IdentityFixture.OfficialSha1, host: host).Highlight.Association!).Host;
+        if (
+            PersonalMark("KnownHost#7100") != HostWarning.Saved
+            || PersonalMark("KnownHost#7101") != HostWarning.Saved
+            || PersonalMark("KnownHost#7102") != HostWarning.Avoid
+            || PersonalMark("KnownHost#7103") != HostWarning.None
+        )
+            throw new InvalidOperationException(
+                "Personal host icons must follow the exact saved BattleTag by default."
+            );
         owner.ObserveFixtureListings(fake, second);
         var tooSoon = owner.DiagnosticMonitoringView(selection);
         const string warning = "Fake listings in 2 of 3 sessions";
@@ -834,8 +939,42 @@ internal static partial class Program
         )
             throw new InvalidOperationException("Two fake sessions must not trigger a host warning");
         owner.ObserveFixtureListings(fake, second, legit);
-        var shown = owner.DiagnosticMonitoringView(selection);
+        var quiet = owner.DiagnosticMonitoringView(selection);
         var statusBadge = owner.DiagnosticBadgeDisplay!;
+        var badgeHost = statusBadge.Controls.Find("DisplayHost", true).OfType<WardText>().Single();
+        if (
+            !quiet.Card.Contains("1 legit · 2 fake")
+            || quiet.Card.Contains(warning)
+            || owner.LobbyMark(legit) is not { Icon: WardIcon.Check, Host: HostWarning.None }
+            || badgeHost.HostMark != HostWarning.None
+        )
+            throw new InvalidOperationException(
+                "Automatic host warnings must start off without hiding the map verdict or counts."
+            );
+        await Capture(owner, "host-warning-default");
+        statusBadge.SetDisplayVisible(true);
+        await Capture(statusBadge, "host-warning-badge-default");
+        statusBadge.SetDisplayVisible(false);
+        using (var options = new SettingsForm(owner.DiagnosticSettings))
+        {
+            options.Show(owner);
+            var settingsTabs = (TabControl)options.Controls.Find("SettingsTabs", true).Single();
+            var gamePage = settingsTabs.TabPages.Cast<TabPage>().Single(p => p.Text == "In game");
+            settingsTabs.SelectedTab = gamePage;
+            var toggle = (WardToggle)options.Controls.Find("AutomaticHostWarnings", true).Single();
+            toggle.Checked = true;
+            var scroll = (ScrollableControl)gamePage.Controls[0];
+            scroll.AutoScrollPosition = new(0, scroll.VerticalScroll.Maximum);
+            await Capture(options, "host-warning-settings");
+            var minimum = (NumericUpDown)options.Controls.Find("HostMinimumSessions", true).Single();
+            minimum.Value = 4;
+            await owner.DiagnosticApplySettings(options.DiagnosticDraftSnapshot);
+            if (owner.LobbyMark(legit).Host != HostWarning.None)
+                throw new InvalidOperationException("A stricter minimum must suppress the host warning.");
+            minimum.Value = 3;
+            await owner.DiagnosticApplySettings(options.DiagnosticDraftSnapshot);
+        }
+        var shown = owner.DiagnosticMonitoringView(selection);
         if (
             !shown.Card.Contains("1 legit · 2 fake")
             || !shown.Card.Contains(warning)
@@ -873,6 +1012,10 @@ internal static partial class Program
         )
             throw new InvalidOperationException("A rehost burst changed the warning or hid its session counts");
         await Capture(owner, "host-warning-selected");
+        // Changing workspace refreshes the preview selection. Capture the badge before navigating.
+        statusBadge.SetDisplayVisible(true);
+        await Capture(statusBadge, "host-warning-badge");
+        statusBadge.SetDisplayVisible(false);
         ((Button)owner.Controls.Find("MenuAction.Recent", true).Single()).PerformClick();
         var search = (TextBox)owner.Controls.Find("MapSearch", true).Single();
         search.Text = IdentityFixture.Host;
@@ -882,9 +1025,6 @@ internal static partial class Program
         ((Button)owner.Controls.Find("ClearMapSearch", true).Single()).PerformClick();
         if (search.TextLength != 0)
             throw new InvalidOperationException("Clear must remove the host filter.");
-        statusBadge.SetDisplayVisible(true);
-        await Capture(statusBadge, "host-warning-badge");
-        statusBadge.SetDisplayVisible(false);
         ((CheckBox)owner.Controls.Find("AdvancedMode", true).Single()).Checked = true;
         ((Button)owner.Controls.Find("MenuAction.Listings", true).Single()).PerformClick();
         var page = (ListingsForm)owner.DiagnosticWorkspace("Listings")!;

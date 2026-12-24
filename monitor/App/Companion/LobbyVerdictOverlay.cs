@@ -10,13 +10,16 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
     internal sealed record Glyph(int Id, ListingDisplayKey? Key, Rectangle Box, LobbyRowMark Mark)
     {
         internal GameListing? PaintedFor { get; init; }
+        internal string? PersonalHost { get; init; }
+        internal HostIconStyle Style { get; init; }
 
         internal bool SamePixels(Glyph other) =>
             Box == other.Box
             && Mark.Icon == other.Mark.Icon
             && Mark.Color == other.Mark.Color
             && Mark.Filled == other.Mark.Filled
-            && Mark.Host == other.Mark.Host;
+            && Mark.Host == other.Mark.Host
+            && Style == other.Style;
     }
 
     readonly Func<int, CancellationToken, Task<LobbyViewportSnapshot?>> observe;
@@ -25,6 +28,9 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
     readonly Func<nint, LobbyRowSurface> surface;
     readonly Func<IReadOnlyList<LobbyViewportRow>, IReadOnlyDictionary<int, LobbyRowMark>>? localMarks;
     readonly Func<string, HostWarning>? hostWarning;
+    readonly Func<string, PlayerNote?>? hostNote;
+    string? paneHost;
+    internal PlayerRecordHover HostHover { get; } = new();
     internal LobbyHostOverlay HostPane { get; } = new();
     readonly ViewportPolling polling = new(ObservationSettings.DefaultListIconPollMilliseconds);
     internal int PollInterval => polling.Interval;
@@ -57,7 +63,8 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
         Func<ListingAssociation, ListingProofForDisplay, LobbyRowMark> verdict,
         Func<nint, LobbyRowSurface> surface,
         Func<IReadOnlyList<LobbyViewportRow>, IReadOnlyDictionary<int, LobbyRowMark>>? localMarks = null,
-        Func<string, HostWarning>? hostWarning = null
+        Func<string, HostWarning>? hostWarning = null,
+        Func<string, PlayerNote?>? hostNote = null
     )
     {
         this.observe = observe;
@@ -66,6 +73,7 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
         this.surface = surface;
         this.localMarks = localMarks;
         this.hostWarning = hostWarning;
+        this.hostNote = hostNote;
     }
 
     [DllImport("user32.dll")]
@@ -134,6 +142,7 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
         )
             return false;
         HostPane.Hide();
+        HostHover.Dismiss();
         polling.PauseRead();
         return true;
     }
@@ -141,6 +150,8 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
     bool Readable(out LobbyRowSurface view)
     {
         view = surface(target);
+        if (!view.CanHover)
+            HostHover.Dismiss();
         if (
             !view.Paused
             && view.Bounds is { Width: > 0, Height: > 0 }
@@ -177,6 +188,7 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
             if (snapshot == null)
             {
                 HostPane.Hide();
+                HostHover.Dismiss();
                 return;
             }
             long at = snapshot.GeometryCheckedAt;
@@ -207,6 +219,7 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
             {
                 ListingDisplayKey? key = null;
                 GameListing? paintedFor = null;
+                string? personalHost = null;
                 var mark = Pending;
                 int size = normalSize;
                 if (view.CreateGame)
@@ -226,6 +239,8 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
                     if (!proofs.TryGetValue(key, out var proof))
                         proofs[key] = proof = new();
                     mark = verdict(item, proof);
+                    if ((mark.Host & (HostWarning.Saved | HostWarning.Avoid)) != 0)
+                        personalHost = item.Listing.Host;
                     if (proof.Current != null)
                         paintedFor = item.Listing;
                 }
@@ -253,14 +268,22 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
                         && ListingProofForDisplay.SameIdentity(original, closed)
                     )
                     {
-                        var retained = previous.Box == box ? previous : previous with { Box = box };
+                        // A departing row may keep its pixels, never a hover target.
+                        var retained = previous with { Box = box, PersonalHost = null };
                         if (!bounds.Contains(retained.Mark.Bounds(box)))
                             retained = retained with { Mark = retained.Mark with { Host = HostWarning.None } };
                         next.Add(retained);
                         continue;
                     }
                 }
-                next.Add(new(row.Id, key, box, mark) { PaintedFor = paintedFor });
+                next.Add(
+                    new(row.Id, key, box, mark)
+                    {
+                        PaintedFor = paintedFor,
+                        PersonalHost = mark.Host == HostWarning.None ? null : personalHost,
+                        Style = PersonalStyle(mark.Host, personalHost),
+                    }
+                );
             }
             foreach (var old in proofs.Keys.Where(k => !visible.Contains(k)).ToArray())
                 proofs.Remove(old);
@@ -293,7 +316,10 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
             polling.Confirm(at);
             lastClient = bounds;
             Publish(next.ToArray(), measured);
-            HostPane.Display(hostBox, warning, measured);
+            paneHost = (warning & (HostWarning.Saved | HostWarning.Avoid)) != 0 ? view.HostField?.Selection.Host : null;
+            HostPane.Display(hostBox, warning, measured, PersonalStyle(warning, paneHost));
+            if (measured.CanHover && hostNote != null)
+                HostHover.Probe(HostAt);
             success = true;
         }
         catch (OperationCanceledException) { }
@@ -309,8 +335,44 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
         }
     }
 
+    HostIconStyle PersonalStyle(HostWarning warning, string? name) =>
+        warning == HostWarning.Saved && name != null ? HostIconStyle.From(hostNote?.Invoke(name)) : default;
+
+    PlayerRecordHover.Hit? HostAt(Point point)
+    {
+        if (target == 0 || polling.Expired || hostNote == null)
+            return null;
+        if (HostPane.Visible && HostPane.Bounds.Contains(point))
+            return Hit(paneHost, HostPane.Bounds);
+        if (Visible && Bounds.Contains(point))
+            foreach (var row in drawn)
+            {
+                var box = row.Mark.HostBox(row.Box);
+                if (row.PersonalHost != null && box.Contains(point))
+                    return Hit(row.PersonalHost, box);
+            }
+        return null;
+
+        PlayerRecordHover.Hit? Hit(string? name, Rectangle box)
+        {
+            if (
+                name == null
+                || !current(pid, connection, activation)
+                || surface(target) is not { CanHover: true } view
+                || view.Bounds != lastClient
+                || hostNote(name) is not { } note
+                || !BattleTag.TryParse(note.BattleTag, out var tag)
+                || tag == null
+            )
+                return null;
+            return new(target, box, tag, default, null, null) { PersonalNote = note };
+        }
+    }
+
     void ClearMarks()
     {
+        HostHover.Dismiss();
+        paneHost = null;
         HostPane.Hide();
         ClearRows();
     }
@@ -344,7 +406,7 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
                 {
                     graphics.TranslateTransform(-strip.X, -strip.Y);
                     foreach (var glyph in next)
-                        glyph.Mark.Paint(graphics, glyph.Box);
+                        glyph.Mark.Paint(graphics, glyph.Box, glyph.Style);
                 }
                 if (Bounds != strip)
                     Bounds = strip;
@@ -374,6 +436,7 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
         {
             target = 0;
             polling.Dispose();
+            HostHover.Dispose();
             HostPane.Dispose();
             localMarks?.Invoke([]);
             frame?.Dispose();

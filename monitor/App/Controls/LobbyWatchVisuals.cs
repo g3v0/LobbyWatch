@@ -946,7 +946,7 @@ internal sealed class WardSplit : Panel
         long start = Stopwatch.GetTimestamp();
         if (
             !TryMove(pendingPosition, out double share)
-            || firstOnly
+            || singlePane != null
             || second is not { Visible: true, IsHandleCreated: true }
         )
             return;
@@ -1217,17 +1217,22 @@ internal sealed class WardSplit : Panel
         return Math.Clamp((int)Math.Round(room * Share), FirstMinimum, room - SecondMinimum);
     }
 
-    bool firstOnly;
+    Control? singlePane;
 
-    internal void ShowFirstOnly(bool value)
+    internal void ShowFirstOnly(bool value) => ShowPane(value ? first : null);
+
+    internal void ShowSecondOnly(bool value) => ShowPane(value ? second : null);
+
+    void ShowPane(Control? pane)
     {
-        if (firstOnly == value)
+        if (singlePane == pane)
             return;
         if (dragging)
             bar.Capture = false;
-        firstOnly = value;
-        bar.SetVisible(!value);
-        second!.SetVisible(!value);
+        singlePane = pane;
+        bar.SetVisible(pane == null);
+        first!.SetVisible(pane != second);
+        second!.SetVisible(pane != first);
         PerformLayout();
     }
 
@@ -1269,9 +1274,9 @@ internal sealed class WardSplit : Panel
         base.OnLayout(e);
         if (first == null || second == null)
             return;
-        if (firstOnly)
+        if (singlePane != null)
         {
-            first.Bounds = ClientRectangle;
+            singlePane.Bounds = ClientRectangle;
             return;
         }
         int size = FirstSize(),

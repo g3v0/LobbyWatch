@@ -512,6 +512,19 @@ public sealed partial class OfficialSources : IDisposable
             string tag = release.GetProperty("tag_name").GetString()!;
             if (string.IsNullOrWhiteSpace(tag) || page != repo.Page + "/tag/" + tag)
                 throw new InvalidDataException("Release is outside the configured publisher");
+            bool prerelease = release.GetProperty("prerelease").GetBoolean();
+            // Reforged's pre-1.0 development archives include _beta files, dated
+            // builds and even "dont_download" assets. They aren't release tags.
+            // Count them for pagination, but never use them as publisher identities.
+            if (
+                repo == GitHubPublisher.Reforged
+                && prerelease
+                && (
+                    tag.StartsWith("version-0.", StringComparison.Ordinal)
+                    || Regex.IsMatch(tag, @"\A[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-f0-9]+(?:-manual)?\z")
+                )
+            )
+                continue;
             foreach (var asset in release.GetProperty("assets").EnumerateArray())
             {
                 string name = asset.GetProperty("name").GetString()!;
@@ -523,7 +536,7 @@ public sealed partial class OfficialSources : IDisposable
                 string digest = asset.TryGetProperty("digest", out var value) ? value.GetString() ?? "" : "";
                 string hash = Regex.IsMatch(digest, "^sha256:[a-fA-F0-9]{64}$") ? digest[7..].ToLowerInvariant() : "";
                 string version = repo.VersionFor(tag, name)
-                    ?? throw new InvalidDataException("The map filename and release tag disagree.");
+                    ?? throw new InvalidDataException($"The map filename “{name}” and release tag “{tag}” disagree.");
                 releases.Add(
                     new(
                         name,
@@ -533,7 +546,7 @@ public sealed partial class OfficialSources : IDisposable
                         url,
                         asset.GetProperty("id").GetInt64(),
                         asset.GetProperty("updated_at").GetDateTime().ToUniversalTime(),
-                        release.GetProperty("prerelease").GetBoolean()
+                        prerelease
                     )
                     {
                         PublishedUtc =
@@ -804,22 +817,21 @@ public sealed partial class OfficialSources : IDisposable
 
     public static OfficialRelease[] Named(OfficialSnapshot snapshot, string name)
     {
-        var listed = snapshot
-            .AllReleases.Where(r =>
-                MapFileNames.SameRelease(r.Name, name)
-                || (r.Definition != null || r.Repository == GitHubPublisher.Reforged)
-                    && string.Equals(
-                        PublisherVersionClaim.Claimed(
-                            r.Family,
-                            Path.GetFileNameWithoutExtension(MapFileNames.Released(name))
-                        ),
-                        r.Version.TrimStart('v', 'V'),
-                        StringComparison.OrdinalIgnoreCase
-                    )
-            )
-            .ToArray();
+        string stem = Path.GetFileNameWithoutExtension(MapFileNames.Released(name));
+        var claims = new Dictionary<string, string?>();
+        bool Claims(OfficialRelease release)
+        {
+            if (MapFileNames.SameRelease(release.Name, name))
+                return true;
+            if (!release.Comparable)
+                return false;
+            if (!claims.TryGetValue(release.Family, out var version))
+                claims[release.Family] = version = PublisherVersionClaim.Claimed(release.Family, stem);
+            return string.Equals(version, release.Version.TrimStart('v', 'V'), StringComparison.OrdinalIgnoreCase);
+        }
+        var listed = snapshot.AllReleases.Where(Claims).ToArray();
 
-        return listed.Length > 0 ? listed : RecordedLegion.Where(r => MapFileNames.SameRelease(r.Name, name)).ToArray();
+        return listed.Length > 0 ? listed : RecordedLegion.Where(Claims).ToArray();
     }
 
     static string[] Words(string text) =>
@@ -834,29 +846,33 @@ public sealed partial class OfficialSources : IDisposable
     /// </summary>
     public static OfficialRelease[] NamedLike(OfficialSnapshot snapshot, string mapName)
     {
+        mapName = PublisherVersionClaim.ComparisonText(mapName);
         var claimed = Words(mapName);
         if (claimed.Length == 0)
             return [];
+        var claims = new Dictionary<string, string?>();
         return snapshot
             .AllReleases.Where(release =>
             {
+                if (release.Comparable)
+                {
+                    if (!claims.TryGetValue(release.Family, out var version))
+                        claims[release.Family] = version = PublisherVersionClaim.Claimed(release.Family, mapName);
+                    if (string.Equals(version, release.Version.TrimStart('v', 'V'), StringComparison.OrdinalIgnoreCase))
+                        return true;
+                }
                 if (release.Definition != null || release.Repository == GitHubPublisher.Reforged)
                 {
                     var family = Words(release.Family.Replace('-', ' '));
                     string reviewedVersion = release.Version.TrimStart('v', 'V');
-                    return string.Equals(
-                            PublisherVersionClaim.Claimed(release.Family, mapName),
-                            reviewedVersion,
-                            StringComparison.OrdinalIgnoreCase
-                        )
-                        || claimed.Length == family.Length + 1
-                            && claimed.Take(family.Length).SequenceEqual(family)
-                            && claimed[^1].TrimStart('v') == reviewedVersion.ToLowerInvariant();
+                    return claimed.Length == family.Length + 1
+                        && claimed.Take(family.Length).SequenceEqual(family)
+                        && claimed[^1].TrimStart('v') == reviewedVersion.ToLowerInvariant();
                 }
                 var words = Words(Path.GetFileNameWithoutExtension(MapFileNames.Released(release.Name)));
-                int version = Array.FindIndex(words, word => word.Any(char.IsAsciiDigit));
-                return version >= 0
-                    && claimed.Length > version
+                int versionIndex = Array.FindIndex(words, word => word.Any(char.IsAsciiDigit));
+                return versionIndex >= 0
+                    && claimed.Length > versionIndex
                     && claimed.Length <= words.Length
                     && words.Take(claimed.Length).SequenceEqual(claimed);
             })

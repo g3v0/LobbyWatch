@@ -11,7 +11,14 @@ internal sealed partial class LocalMapsForm : WorkspaceForm
         string Error = ""
     )
     {
-        public string SortTitle { get; } = Metadata == null ? "" : CompactMapStatus.SafeText(Metadata.Title, 256);
+        static string PlainTitle(LocalMapMetadata? meta) =>
+            meta == null ? "" : CompactMapStatus.SafeText(meta.Title, 256);
+
+        static string WithoutSpaces(string value) => new(value.Where(c => !char.IsWhiteSpace(c)).ToArray());
+
+        public string SortTitle { get; } = PlainTitle(Metadata);
+        public string CompactTitle { get; } = WithoutSpaces(PlainTitle(Metadata));
+        public string CompactFileName { get; } = WithoutSpaces(System.IO.Path.GetFileName(Path));
         public string Title =>
             Metadata == null ? ""
             : SortTitle.Length == 0 ? "Name unavailable"
@@ -126,6 +133,13 @@ internal sealed partial class LocalMapsForm : WorkspaceForm
         AutoSize = true,
         Anchor = AnchorStyles.Left,
     };
+    readonly CheckBox ignoreSpaces = new()
+    {
+        Name = "LocalMapsIgnoreSpaces",
+        Text = "Ignore spaces when sorting",
+        AutoSize = true,
+        Anchor = AnchorStyles.Left,
+    };
     readonly FlowLayoutPanel confirmation = new()
     {
         Name = "LocalMapsConfirmation",
@@ -195,6 +209,7 @@ internal sealed partial class LocalMapsForm : WorkspaceForm
         AppTheme.Window(this);
         BuildLayout();
         AppTheme.Apply(this);
+        AppTheme.Button(reviewFolder, primary: true);
         ShowFolder();
         UpdateCount();
         status.Text = "Open Local maps to check this folder.";
@@ -230,15 +245,13 @@ internal sealed partial class LocalMapsForm : WorkspaceForm
         var header = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            ColumnCount = 3,
+            ColumnCount = 2,
             Margin = Padding.Empty,
         };
         header.ColumnStyles.Add(new(SizeType.Percent, 100));
         header.ColumnStyles.Add(new(SizeType.AutoSize));
-        header.ColumnStyles.Add(new(SizeType.AutoSize));
         header.Controls.Add(AppTheme.Label("Local maps", AppTheme.Heading), 0, 0);
         header.RowStyles.Add(new(SizeType.Percent, 100));
-        header.Controls.Add(reviewFolder, 2, 0);
         layout.Controls.Add(header, 0, 0);
         layout.Controls.Add(CreateFolderRow(), 0, 1);
         layout.Controls.Add(CreateFilterRow(), 0, 2);
@@ -269,14 +282,14 @@ internal sealed partial class LocalMapsForm : WorkspaceForm
         layout.Controls.Add(split, 0, 4);
         var actions = new TableLayoutPanel
         {
-            ColumnCount = 6,
+            ColumnCount = 7,
             RowCount = 1,
             AutoSize = true,
             Dock = DockStyle.Fill,
             Margin = Padding.Empty,
         };
         actions.ColumnStyles.Add(new(SizeType.Percent, 100));
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < 6; i++)
             actions.ColumnStyles.Add(new(SizeType.AutoSize));
         status.Name = "LocalMapsStatus";
         status.AutoEllipsis = true;
@@ -285,6 +298,7 @@ internal sealed partial class LocalMapsForm : WorkspaceForm
         rereadTitles.Visible = false;
         actions.Controls.Add(rereadTitles, 4, 0);
         actions.Controls.Add(readerStats, 5, 0);
+        actions.Controls.Add(reviewFolder, 6, 0);
         layout.Controls.Add(actions, 0, 5);
         // Reclaim the progress row for the list and file details when the folder is idle.
         progress.Height = 9;
@@ -337,14 +351,15 @@ internal sealed partial class LocalMapsForm : WorkspaceForm
             Dock = DockStyle.Fill,
             AutoSize = true,
             Margin = new(0, 2, 0, 7),
-            ColumnCount = 4,
+            ColumnCount = 5,
             RowCount = 1,
         };
         filterLine.ColumnStyles.Add(new(SizeType.AutoSize));
         filterLine.ColumnStyles.Add(new(SizeType.Percent, 100));
         filterLine.ColumnStyles.Add(new(SizeType.AutoSize));
         filterLine.ColumnStyles.Add(new(SizeType.AutoSize));
-        recursive.Margin = new(0, 0, 18, 0);
+        filterLine.ColumnStyles.Add(new(SizeType.AutoSize));
+        recursive.Margin = new(0, 0, 12, 0);
         filterLine.Controls.Add(recursive, 0, 0);
         var filterFrame = AppTheme.SearchField(filter, WardIcon.Filter);
         filterFrame.MinimumSize = new(100, 38);
@@ -354,7 +369,15 @@ internal sealed partial class LocalMapsForm : WorkspaceForm
         countLabel.Anchor = AnchorStyles.Right;
         countLabel.TextAlign = ContentAlignment.MiddleRight;
         countLabel.Margin = new(10, 0, 0, 0);
-        filterLine.Controls.Add(countLabel, 3, 0);
+        ignoreSpaces.Margin = new(10, 0, 0, 0);
+        ignoreSpaces.CheckedChanged += (_, _) => ReorderMaps();
+        ControlHelp.Set(
+            ignoreSpaces,
+            "Sort without whitespace",
+            "Ignore spaces, tabs and other whitespace in filenames and in-game names. Search and displayed names stay the same."
+        );
+        filterLine.Controls.Add(ignoreSpaces, 3, 0);
+        filterLine.Controls.Add(countLabel, 4, 0);
         return filterLine;
     }
 

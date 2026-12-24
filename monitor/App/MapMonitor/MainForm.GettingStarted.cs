@@ -56,7 +56,7 @@ internal sealed partial class MainForm
         Add(Line("Check downloaded maps", AppTheme.Strong, AppTheme.Ink), Padding.Empty);
         Add(
             Line(
-                "Choose “Check folder…” and pick the folder containing your maps. LobbyWatch compares them with publisher releases and known cheat definitions. Warcraft can stay closed.",
+                "Open Check folder to review the download path and check your maps against publisher releases and known cheat definitions. Warcraft can stay closed.",
                 AppTheme.Body,
                 AppTheme.Muted
             ),

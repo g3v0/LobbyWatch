@@ -121,6 +121,7 @@ internal sealed partial class MainForm
             || stylesChanged
             || sourcesChanged
             || previous.Presentation.LobbyRows != next.Presentation.LobbyRows
+            || previous.Presentation.HostWarnings != next.Presentation.HostWarnings
         )
         {
             if (workspaces.GetValueOrDefault(WorkspaceId.Listings) is ListingsForm listings)
@@ -250,6 +251,7 @@ internal sealed partial class MainForm
             RenderLobbyGrid();
         if (
             displaysChanged
+            || before.HostWarnings != after.HostWarnings
             || before.HudShortcut != after.HudShortcut
             || before.DurationSeconds != after.DurationSeconds
             || before.AutoAnalyzeSuspicious != after.AutoAnalyzeSuspicious

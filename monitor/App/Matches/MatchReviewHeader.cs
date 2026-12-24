@@ -26,6 +26,8 @@ internal sealed class MatchReviewHeader : Panel
         string Source,
         string CountStatus,
         bool Held,
+        bool DiscardedMap,
+        string? MapMismatch,
         string Duration
     );
 
@@ -45,6 +47,8 @@ internal sealed class MatchReviewHeader : Panel
         string countStatus = view switch
         {
             null => "",
+            { DiscardedMap: true } => "",
+            { Counted: false, MapMismatch: not null } => "Not counted",
             { Counted: false, NeedsMapReview: true } => "",
             { Counted: false } => "Not counted",
             { Draw: true } => "Personal results counted",
@@ -52,13 +56,15 @@ internal sealed class MatchReviewHeader : Panel
         };
         var next = new Header(
             view?.Map ?? "Select a match",
-            view?.Result ?? "",
+            view is { ShortRecording: true } or { MapMismatch: not null, Result: "Ignored" } ? "" : view?.Result ?? "",
             view?.MapName ?? "",
             view?.HostName ?? "",
             view?.Date,
-            view?.Source ?? "",
+            view is { ShortRecording: true } ? "Under 2 min" : view?.Source ?? "",
             countStatus,
             view?.NeedsMapReview ?? false,
+            view?.DiscardedMap ?? false,
+            view?.MapMismatch,
             duration
         );
         if (last == next)
@@ -66,14 +72,19 @@ internal sealed class MatchReviewHeader : Panel
         last = next;
         title.Text = CompactMapStatus.SafeText(next.Title, int.MaxValue);
         outcome.Text = next.Outcome;
-        outcome.ForeColor = MatchOverview.OutcomeColor(next.Outcome);
+        outcome.ForeColor = next.DiscardedMap ? AppTheme.Danger : MatchOverview.OutcomeColor(next.Outcome);
         standing.Text = next.CountStatus;
-        review.Text = next.Held ? (next.CountStatus.Length == 0 ? "Held for map review" : "Map needs review") : "";
+        review.Text =
+            next.MapMismatch != null ? MapFlagText.Fraudulent
+            : next.Held ? (next.CountStatus.Length == 0 ? "Held for map review" : "Map needs review")
+            : "";
+        review.ForeColor = next.MapMismatch != null ? AppTheme.FakeMap : AppTheme.Warning;
         source.Text = next.Source;
+        source.ForeColor = next.DiscardedMap ? AppTheme.Danger : AppTheme.Muted;
         foreach (var line in new Label[] { title, outcome, standing, review, source })
         {
             line.SetVisible(line.Text.Length > 0);
-            ControlHelp.SetDetail(line, line.Text);
+            ControlHelp.SetDetail(line, line == review ? next.MapMismatch ?? line.Text : line.Text);
         }
         facts.ShowFacts(next.Map, next.Host, view?.Date?.ToLocalTime().ToString("g") ?? "", duration);
         PerformLayout();

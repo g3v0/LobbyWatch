@@ -5,7 +5,7 @@ using static LobbyWatch.MapReviewFinding;
 
 internal sealed partial class MapReviewForm : Form
 {
-    sealed record Entry(
+    internal sealed record Entry(
         string Result,
         string Title,
         string Name,
@@ -17,20 +17,25 @@ internal sealed partial class MapReviewForm : Form
     );
 
     readonly BindingList<Entry> rows = [];
-    readonly WardGrid grid = new()
-    {
-        Name = "ReviewGrid",
-        Dock = DockStyle.Fill,
-        Margin = Padding.Empty,
-        ReadOnly = true,
-        RowHeadersVisible = false,
-        MultiSelect = false,
-        AllowUserToAddRows = false,
-        AllowUserToDeleteRows = false,
-        AutoGenerateColumns = false,
-        SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-        AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-    };
+    readonly WardSplit split;
+    readonly WardGrid grid = ResultGrid("ReviewGrid");
+
+    internal static WardGrid ResultGrid(string name) =>
+        new()
+        {
+            Name = name,
+            Dock = DockStyle.Fill,
+            Margin = Padding.Empty,
+            ReadOnly = true,
+            RowHeadersVisible = false,
+            MultiSelect = false,
+            AllowUserToAddRows = false,
+            AllowUserToDeleteRows = false,
+            AutoGenerateColumns = false,
+            SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+        };
+
     readonly WardButton more = new()
     {
         Name = "ReviewMore",
@@ -38,7 +43,7 @@ internal sealed partial class MapReviewForm : Form
         Margin = new(0, 2, 0, 2),
     };
     readonly ContextMenuStrip otherViews = new() { AccessibleName = "More views", ShowItemToolTips = false };
-    readonly Label headingLabel = AppTheme.Label("", AppTheme.Heading);
+    readonly Label headingLabel = AppTheme.Label("", AppTheme.Brand);
     readonly TextBox catalogFilter = new()
     {
         Name = "ReviewCatalogFilter",
@@ -59,8 +64,8 @@ internal sealed partial class MapReviewForm : Form
     {
         Dock = DockStyle.Fill,
         AutoScroll = true,
-        AutoScrollMargin = new(0, 12),
-        BackColor = AppTheme.Surface,
+        AutoScrollMargin = Size.Empty,
+        BackColor = AppTheme.Canvas,
         Margin = new(0, 10, 0, 10),
     };
     readonly WardButton reveal = new()
@@ -136,8 +141,11 @@ internal sealed partial class MapReviewForm : Form
     readonly Action<string> recycle;
     readonly bool recursive;
     readonly bool advancedMode;
+    readonly bool simple;
+    internal MapReviewResult CurrentResult => review;
+    internal bool NeedsRecheck { get; private set; }
 
-    enum Category
+    internal enum Category
     {
         Attention,
         All,
@@ -168,10 +176,13 @@ internal sealed partial class MapReviewForm : Form
         bool advancedMode = false,
         bool simple = false,
         Action<string>? recycle = null,
-        bool startupUpdates = false
+        bool startupUpdates = false,
+        MapReviewProgress? session = null
     )
     {
         this.advancedMode = advancedMode;
+        this.simple = simple;
+        progress = session ?? new();
         this.scanFailures = scanFailures;
         review = result;
         this.service = service;
@@ -186,7 +197,7 @@ internal sealed partial class MapReviewForm : Form
         headingLabel.Text = startupUpdates ? "Map updates" : "Folder check";
         Text = "LobbyWatch · " + headingLabel.Text;
         AppTheme.Window(this);
-        ClientSize = simple ? new(864, 628) : new(930, 652);
+        ClientSize = simple ? new(924, 674) : new(930, 652);
         MinimumSize = SizeFromClientSize(new(760, 610));
         StartPosition = FormStartPosition.CenterParent;
         MinimizeBox = false;
@@ -194,27 +205,27 @@ internal sealed partial class MapReviewForm : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 6,
-            Padding = new(20, 12, 20, 14),
+            RowCount = 4,
+            Padding = new(16, 10, 16, 12),
         };
         layout.ColumnStyles.Add(new(SizeType.Percent, 100));
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 3; i++)
             layout.RowStyles.Add(new(SizeType.AutoSize));
         layout.RowStyles.Add(new(SizeType.Percent, 100));
-        layout.RowStyles.Add(new(SizeType.AutoSize));
         var heading = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             AutoSize = true,
-            ColumnCount = 7,
+            ColumnCount = 6,
             Margin = Padding.Empty,
         };
         heading.ColumnStyles.Add(new(SizeType.AutoSize));
         heading.ColumnStyles.Add(new(SizeType.AutoSize));
         heading.ColumnStyles.Add(new(SizeType.Percent, 100));
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 3; i++)
             heading.ColumnStyles.Add(new(SizeType.AutoSize));
         headingLabel.AutoSize = true;
+        headingLabel.Anchor = AnchorStyles.Left;
         heading.Controls.Add(headingLabel, 0, 0);
         position.AutoSize = true;
         position.TextAlign = ContentAlignment.MiddleCenter;
@@ -232,7 +243,15 @@ internal sealed partial class MapReviewForm : Form
             "Search by map, filename, version, publisher or website. Folder results and updates are unaffected."
         );
         heading.Controls.Add(SelectionTools(), 1, 0);
-        heading.Controls.Add(catalogSearch, 2, 0);
+        var context = new Panel
+        {
+            Dock = DockStyle.Fill,
+            Margin = new(10, 0, 4, 0),
+            Height = AppTheme.Body.Height + 22,
+        };
+        context.Controls.Add(ReviewBar());
+        context.Controls.Add(catalogSearch);
+        heading.Controls.Add(context, 2, 0);
         heading.Controls.Add(previous, 3, 0);
         heading.Controls.Add(position, 4, 0);
         heading.Controls.Add(next, 5, 0);
@@ -240,9 +259,6 @@ internal sealed partial class MapReviewForm : Form
         next.Click += (_, _) => Step(1);
         ControlHelp.Set(previous, "Previous result", "Select the previous row in this list. Files stay unchanged.");
         ControlHelp.Set(next, "Next result", "Select the next row in this list. You can leave a file as it is.");
-        recheck.Anchor = AnchorStyles.Right;
-        recheck.Margin = new(24, 0, 0, 0);
-        heading.Controls.Add(recheck, 6, 0);
         recheck.Click += async (_, _) => await Act(recheckOnly: true);
         ControlHelp.Set(
             recheck,
@@ -280,6 +296,13 @@ internal sealed partial class MapReviewForm : Form
             option.Click += (_, _) => Choose(category);
             otherViews.Items.Add(option);
         }
+        if (simple)
+        {
+            otherViews.Items.Add(new ToolStripSeparator());
+            var saved = new ToolStripMenuItem("Check a saved download…");
+            saved.Click += async (_, _) => await CheckDownload();
+            otherViews.Items.Add(saved);
+        }
         if (advancedMode)
         {
             var preview = new ToolStripMenuItem("Folder summary") { Name = "ReviewSummary" };
@@ -296,53 +319,11 @@ internal sealed partial class MapReviewForm : Form
         more.ContextMenuStrip = otherViews;
         more.Click += (_, _) => otherViews.Show(more, new Point(0, more.Height));
         filters.Controls.Add(more);
-        layout.Controls.Add(ReviewBar(), 0, 1);
         // Give each wrapping strip the actual window width. A nested auto-size
         // table can reserve a separate row for every button even after they fit.
-        layout.Controls.Add(filters, 0, 2);
-        layout.Controls.Add(CleanupSteps(), 0, 3);
-        AppTheme.Grid(grid);
-        grid.ColumnHeadersHeight = Math.Max(
-            grid.LogicalToDeviceUnits(34),
-            AppTheme.Strong.Height + grid.ColumnHeadersDefaultCellStyle.Padding.Vertical
-        );
-        grid.RowTemplate.Height = Math.Max(
-            grid.LogicalToDeviceUnits(35),
-            WardChip.Height(grid.DeviceDpi) + grid.LogicalToDeviceUnits(8)
-        );
-        foreach (
-            var (property, caption, weight) in new[]
-            {
-                ("Result", "Finding", 26),
-                ("Title", "In-game map name", 32),
-                ("Name", "Filename", 42),
-            }
-        )
-            grid.Columns.Add(
-                new DataGridViewTextBoxColumn
-                {
-                    DataPropertyName = property,
-                    HeaderText = caption,
-                    FillWeight = weight,
-                    MinimumWidth = 165,
-                    SortMode = DataGridViewColumnSortMode.Programmatic,
-                }
-            );
-        grid.Columns[0].MinimumWidth = Math.Max(
-            grid.Columns[0].MinimumWidth,
-            WardChip.Width(MapFlagText.Label(MapFlags.OlderUnsupported), WardIcon.Clock, grid.DeviceDpi, compact: true)
-                + grid.LogicalToDeviceUnits(16)
-        );
-        grid.CellPainting += (_, e) =>
-        {
-            if (e.ColumnIndex != 0 || e.RowIndex < 0 || e.RowIndex >= rows.Count)
-                return;
-            var entry = rows[e.RowIndex];
-            e.PaintBackground(e.ClipBounds, true);
-            var bounds = Rectangle.Inflate(e.CellBounds, -grid.LogicalToDeviceUnits(8), 0);
-            WardChip.Draw(e.Graphics!, bounds, entry.Result, entry.Icon, entry.Ink, grid.DeviceDpi, compact: true);
-            e.Handled = true;
-        };
+        layout.Controls.Add(filters, 0, 1);
+        layout.Controls.Add(CleanupSteps(), 0, 2);
+        ConfigureResults(grid, rows);
         AddSelectionColumn();
         grid.ShowSortHeaders();
         grid.ColumnHeaderMouseClick += (_, e) =>
@@ -376,36 +357,35 @@ internal sealed partial class MapReviewForm : Form
                 ShowEntry();
         };
         scroll.Controls.Add(details);
-        var split = new WardSplit(stacked: true)
+        var inspector = new Panel { Margin = Padding.Empty };
+        var footer = new TableLayoutPanel { ColumnCount = 2, Margin = Padding.Empty };
+        split = new WardSplit(stacked: true)
         {
             Name = "ReviewSplit",
             Dock = DockStyle.Fill,
             Margin = new(0, 0, 0, 5),
             FirstMinimum = grid.ColumnHeadersHeight + grid.RowTemplate.Height,
-            SecondMinimum = 6 * AppTheme.Body.Height,
+            SecondMinimum = 11 * AppTheme.Body.Height,
             PreferredFirstSize = room =>
             {
+                room -= footer.PreferredSize.Height;
                 int header = grid.ColumnHeadersHeight,
                     row = grid.RowTemplate.Height;
-                int budget = room / 2 + row / 2;
+                int budget = simple && !expanded ? room - 9 * AppTheme.Body.Height : room / 2 + row / 2;
                 if (simple && expanded && View is not (Category.Catalog or Category.Downloads))
                     budget = Math.Min(budget, room - 15 * AppTheme.Body.Height);
                 int count = Math.Min(layoutRowCount, (budget - header) / row);
                 return header + Math.Max(1, count) * row;
             },
         };
-        split.SetPanes(grid, scroll);
+        split.SetPanes(grid, inspector);
         WardScrollTrack.Attach(grid);
+        scroll.Dock = DockStyle.None;
+        inspector.Controls.Add(scroll);
         WardScrollTrack.Attach(scroll);
-        layout.Controls.Add(split, 0, 4);
-        var footer = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            AutoSize = true,
-            ColumnCount = 2,
-            Margin = Padding.Empty,
-        };
+        layout.Controls.Add(split, 0, 3);
         footer.RowStyles.Add(new(SizeType.Absolute, AppTheme.Body.Height + 5));
+        footer.RowStyles.Add(new(SizeType.AutoSize));
         footer.RowStyles.Add(new(SizeType.AutoSize));
         footer.ColumnStyles.Add(new(SizeType.Percent, 100));
         footer.ColumnStyles.Add(new(SizeType.AutoSize));
@@ -417,25 +397,47 @@ internal sealed partial class MapReviewForm : Form
         footer.SetColumnSpan(status, 2);
         technical.Anchor = AnchorStyles.Left;
         footer.Controls.Add(technical, 0, 1);
-        // Keep file selection to the left of file changes even when buttons reappear.
+        // File locations and evidence are separate from actions that change files.
         var actions = new TableLayoutPanel
         {
             AutoSize = true,
             Margin = Padding.Empty,
             Anchor = AnchorStyles.Right,
-            ColumnCount = 7,
+            ColumnCount = 4,
         };
-        foreach (var button in new[] { returnToFiles, reveal, publisher, quarantine, action, moveAll, close })
+        foreach (var button in new[] { returnToFiles, reveal, publisher, download })
         {
             actions.ColumnStyles.Add(new(SizeType.AutoSize));
             actions.Controls.Add(button, actions.ColumnStyles.Count - 1, 0);
         }
         footer.Controls.Add(actions, 1, 1);
-        layout.Controls.Add(footer, 0, 5);
+        var navigation = ReviewFooter();
+        footer.Controls.Add(navigation, 0, 2);
+        footer.SetColumnSpan(navigation, 2);
+        inspector.Controls.Add(footer);
+        // Keep commands with the evidence. Only the evidence scrolls when space runs out.
+        void FitInspector()
+        {
+            if (inspector.Width == 0 || inspector.Height == 0 || inspector.IsDisposed)
+                return;
+            int controls = footer.GetPreferredSize(new Size(inspector.Width, 0)).Height;
+            int height = Math.Clamp(details.Height + 8, 0, Math.Max(0, inspector.Height - controls));
+            scroll.SetBounds(0, 0, inspector.Width, height);
+            footer.SetBounds(0, height, inspector.Width, controls);
+        }
+        inspector.SizeChanged += (_, _) => FitInspector();
+        details.SizeChanged += (_, _) => FitInspector();
+        foreach (Control command in actions.Controls.Cast<Control>().Append(technical))
+            command.VisibleChanged += (_, _) => FitInspector();
+        Shown += (_, _) => FitInspector();
         Controls.Add(layout);
         AppTheme.Apply(this);
-        AppTheme.Button(guide, primary: true);
-        foreach (var button in actions.Controls.OfType<WardButton>().Append(technical))
+        foreach (
+            var button in actions
+                .Controls.OfType<WardButton>()
+                .Append(technical)
+                .Concat(navigation.Controls.OfType<WardButton>())
+        )
         {
             button.Padding = new(6, 3, 6, 3);
             button.Margin = new(3, 3, 0, 3);
@@ -444,7 +446,16 @@ internal sealed partial class MapReviewForm : Form
         {
             button.Font = AppTheme.ChipFont;
             button.Padding = new(6, 3, 6, 3);
+            button.BackColor = AppTheme.Canvas;
+            button.FlatAppearance.BorderSize = 0;
         }
+        foreach (var button in new[] { technical, reveal, publisher, download, recheck, previous, next })
+        {
+            button.BackColor = AppTheme.Canvas;
+            button.FlatAppearance.BorderSize = 0;
+            button.ForeColor = AppTheme.Info;
+        }
+        guide.Margin = new(14, 3, 0, 3);
         status.Name = "ReviewStatus";
         SetCategories();
         ControlHelp.Set(
@@ -503,7 +514,7 @@ internal sealed partial class MapReviewForm : Form
         ControlHelp.Set(
             more,
             "More views",
-            "Check errors lists unreadable files. Missing maps shows official copies for flagged files from this review. Browse catalog shows other available releases."
+            "Check errors lists unreadable files. Missing maps shows current releases for flagged files. Browse catalog shows other available releases."
         );
         ControlHelp.Set(
             counts[Category.Names],
@@ -547,6 +558,53 @@ internal sealed partial class MapReviewForm : Form
         Bind();
     }
 
+    // The workspace and the review dialog use the same findings, order and badges.
+    internal static void ConfigureResults(WardGrid grid, IList<Entry> rows)
+    {
+        AppTheme.Grid(grid);
+        grid.ColumnHeadersHeight = Math.Max(
+            grid.LogicalToDeviceUnits(34),
+            AppTheme.Strong.Height + grid.ColumnHeadersDefaultCellStyle.Padding.Vertical
+        );
+        grid.RowTemplate.Height = Math.Max(
+            grid.LogicalToDeviceUnits(35),
+            WardChip.Height(grid.DeviceDpi) + grid.LogicalToDeviceUnits(8)
+        );
+        foreach (
+            var (property, caption, weight) in new[]
+            {
+                ("Result", "Finding", 26),
+                ("Title", "In-game map name", 32),
+                ("Name", "Filename", 42),
+            }
+        )
+            grid.Columns.Add(
+                new DataGridViewTextBoxColumn
+                {
+                    DataPropertyName = property,
+                    HeaderText = caption,
+                    FillWeight = weight,
+                    MinimumWidth = 165,
+                    SortMode = DataGridViewColumnSortMode.Programmatic,
+                }
+            );
+        grid.Columns[0].MinimumWidth = Math.Max(
+            grid.Columns[0].MinimumWidth,
+            WardChip.Width(MapFlagText.Label(MapFlags.OlderUnsupported), WardIcon.Clock, grid.DeviceDpi, compact: true)
+                + grid.LogicalToDeviceUnits(16)
+        );
+        grid.CellPainting += (_, e) =>
+        {
+            if (e.ColumnIndex != 0 || e.RowIndex < 0 || e.RowIndex >= rows.Count)
+                return;
+            var entry = rows[e.RowIndex];
+            e.PaintBackground(e.ClipBounds, true);
+            var bounds = Rectangle.Inflate(e.CellBounds, -grid.LogicalToDeviceUnits(8), 0);
+            WardChip.Draw(e.Graphics!, bounds, entry.Result, entry.Icon, entry.Ink, grid.DeviceDpi, compact: true);
+            e.Handled = true;
+        };
+    }
+
     string? Failure(MapReviewItem item) =>
         item.Map.File is { } file ? scanFailures?.GetValueOrDefault(file.Sha256) : null;
 
@@ -557,24 +615,26 @@ internal sealed partial class MapReviewForm : Form
     int Count(Category category) =>
         category switch
         {
-            Category.Downloads => review.Offers.Count(o => o.Update),
+            Category.Downloads => review.Offers.Count(o => o.ForInstalledMap),
             Category.Missing => progress.Missing.Count,
             Category.Catalog => review.Offers.Count,
             _ => review.Files.Count(f => Included(f, category)),
         };
 
-    bool Included(MapReviewItem item, Category category) =>
+    bool Included(MapReviewItem item, Category category) => Includes(item, category, Failure(item));
+
+    internal static bool Includes(MapReviewItem item, Category category, string? failure = null) =>
         category switch
         {
             Category.Attention => item.Finding is not (Official or Other)
                 || item.PendingVersion != null
-                || Failure(item) != null,
+                || failure != null,
             Category.All => true,
             Category.Older => item.Older != null,
             Category.Flagged => item.Flagged,
             Category.Copies => item.Finding == Duplicate,
             Category.Names => item.Finding is Rename or NameTaken,
-            Category.Errors => item.Finding == Unreadable || Failure(item) != null,
+            Category.Errors => item.Finding == Unreadable || failure != null,
             _ => false,
         };
 
@@ -591,7 +651,7 @@ internal sealed partial class MapReviewForm : Form
         Bind();
     }
 
-    static string Caption(Category category) =>
+    internal static string Caption(Category category) =>
         category switch
         {
             Category.All => "All",
@@ -623,6 +683,7 @@ internal sealed partial class MapReviewForm : Form
                 continue;
             flaggedCount = count;
             button.Symbol = count > 0 ? WardIcon.Warning : null;
+            button.FlatAppearance.BorderSize = count > 0 ? 1 : 0;
             button.Padding = new(10, 3, 10, 3);
             button.FlatAppearance.BorderColor = count > 0 ? WarningInk : AppTheme.Border;
             button.ForeColor = count > 0 ? WarningInk : AppTheme.Ink;
@@ -633,7 +694,7 @@ internal sealed partial class MapReviewForm : Form
                 _ => $"Warning, {count:N0} flagged files",
             };
         }
-        foreach (ToolStripMenuItem option in otherViews.Items)
+        foreach (var option in otherViews.Items.OfType<ToolStripMenuItem>())
         {
             if (option.Tag is not Category category)
                 continue;
@@ -645,13 +706,16 @@ internal sealed partial class MapReviewForm : Form
     void ShowActiveCategory()
     {
         foreach (var (category, button) in counts)
-            button.Selected = View == category;
+        {
+            button.Selected = View == category && !finished;
+            button.SetVisible(category == Category.All || View == category || Count(category) > 0);
+        }
         string? active = null;
-        foreach (ToolStripMenuItem option in otherViews.Items)
+        foreach (var option in otherViews.Items.OfType<ToolStripMenuItem>())
         {
             if (option.Tag is not Category category)
                 continue;
-            option.Checked = View == category;
+            option.Checked = View == category && !finished;
             if (option.Checked)
                 active = option.Text;
         }
@@ -660,11 +724,11 @@ internal sealed partial class MapReviewForm : Form
         more.AccessibleName = active == null ? "More views" : $"{active}, more views";
     }
 
-    Entry FileEntry(MapReviewItem item)
+    static Entry FileEntry(MapReviewItem item, string root, bool showingOlder, string? failure)
     {
         var (label, priority, icon, ink) = item.Finding switch
         {
-            _ when ShowingOlder => (item.Older!.Version, 0, WardIcon.Shield, AppTheme.Info),
+            _ when showingOlder => (item.Older!.Version, 0, WardIcon.Shield, AppTheme.Info),
             KnownCheat => ("Known cheat", 0, WardIcon.Warning, AppTheme.Danger),
             _ when item.Mismatch?.Result == OfficialNameResult.UnrecognizedFile => (
                 "Unlisted file",
@@ -713,7 +777,7 @@ internal sealed partial class MapReviewForm : Form
         return new(
             label,
             item.Map.Title.Length > 0 ? item.Map.Title : "Name unavailable",
-            Path.GetRelativePath(review.Root, item.Map.Path),
+            Path.GetRelativePath(root, item.Map.Path),
             priority,
             icon,
             ink,
@@ -728,16 +792,71 @@ internal sealed partial class MapReviewForm : Form
         return name.Length == 0 ? host : $"{name}   ·   {host}";
     }
 
-    bool ShowOffer(MapReleaseOffer offer)
+    internal static bool IsReleaseList(Category category) =>
+        category is Category.Downloads or Category.Catalog or Category.Missing;
+
+    internal static Entry[] ResultRows(
+        MapReviewResult review,
+        MapReviewProgress progress,
+        Category category,
+        int sortColumn,
+        bool descending,
+        string query,
+        Func<MapReviewItem, string?>? failure = null
+    )
     {
-        if (View != Category.Catalog)
-            return offer.Update;
-        string query = catalogFilter.Text.Trim();
-        return query.Length == 0
-            || offer.Family.Contains(query, StringComparison.OrdinalIgnoreCase)
-            || offer.Release.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
-            || offer.Release.Version.Contains(query, StringComparison.OrdinalIgnoreCase)
-            || Publisher(offer).Contains(query, StringComparison.OrdinalIgnoreCase);
+        bool downloads = IsReleaseList(category);
+        bool showingOlder = category == Category.Older;
+        bool ShowOffer(MapReleaseOffer offer) => category == Category.Catalog || offer.ForInstalledMap;
+        var offers = category == Category.Missing ? progress.Missing : review.Offers.Where(ShowOffer);
+        var entries = downloads
+            ? offers
+                .Select(offer => new Entry(
+                    category == Category.Missing ? "Missing copy"
+                        : offer.Update ? "Update available"
+                        : offer.ForInstalledMap ? "Newer release"
+                        : offer.Current ? "Latest release"
+                        : "Listed release",
+                    offer.Family + " " + offer.Release.Version,
+                    offer.Release.Name,
+                    offer.ForInstalledMap ? 0
+                        : offer.Current ? 1
+                        : 2,
+                    WardIcon.Source,
+                    AppTheme.Info,
+                    Offer: offer
+                ))
+                .ToArray()
+            : review
+                .Files.Where(item => Includes(item, category, failure?.Invoke(item)))
+                .Select(item => FileEntry(item, review.Root, showingOlder, failure?.Invoke(item)))
+                .ToArray();
+        if (query.Length > 0)
+        {
+            bool Match(string text) => text.Contains(query, StringComparison.OrdinalIgnoreCase);
+            entries = entries
+                .Where(e =>
+                    Match(e.Title)
+                    || Match(e.Name)
+                    || Match(e.Result)
+                    || e.Offer is { } release && (Match(release.Family) || Match(Publisher(release)))
+                )
+                .ToArray();
+        }
+        var text = StringComparer.Create(
+            System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.NumericOrdering
+        );
+        IOrderedEnumerable<Entry> sorted = sortColumn switch
+        {
+            0 when !showingOlder => descending
+                ? entries.OrderByDescending(e => e.Priority)
+                : entries.OrderBy(e => e.Priority),
+            0 => descending ? entries.OrderByDescending(e => e.Result, text) : entries.OrderBy(e => e.Result, text),
+            1 => descending ? entries.OrderByDescending(e => e.Title, text) : entries.OrderBy(e => e.Title, text),
+            _ => descending ? entries.OrderByDescending(e => e.Name, text) : entries.OrderBy(e => e.Name, text),
+        };
+        return sorted.ThenBy(e => e.Name, text).ToArray();
     }
 
     void Bind(bool sorting = false, int startAt = 0, bool advance = false)
@@ -752,47 +871,22 @@ internal sealed partial class MapReviewForm : Form
                 startAt = 0;
             }
         }
-        bool downloads = View is Category.Downloads or Category.Catalog or Category.Missing;
+        bool downloads = IsReleaseList(View);
         ShowActiveCategory();
-        catalogSearch.SetVisible(View == Category.Catalog);
         grid.Columns[0].HeaderText =
             downloads ? "Availability"
             : ShowingOlder ? "Version"
             : "Finding";
         grid.Columns[1].HeaderText = downloads ? "Official release" : "In-game map name";
-        var offers = View == Category.Missing ? progress.Missing : review.Offers.Where(ShowOffer);
-        var entries = downloads
-            ? offers
-                .Select(offer => new Entry(
-                    View == Category.Missing ? "Missing copy"
-                        : offer.Update ? "Update available"
-                        : offer.Current ? "Latest release"
-                        : "Listed release",
-                    offer.Family + " " + offer.Release.Version,
-                    offer.Release.Name,
-                    offer.Update ? 0
-                        : offer.Current ? 1
-                        : 2,
-                    WardIcon.Source,
-                    AppTheme.Info,
-                    Offer: offer
-                ))
-                .ToArray()
-            : review.Files.Where(item => Included(item, View)).Select(FileEntry).ToArray();
-        var text = StringComparer.Create(
-            System.Globalization.CultureInfo.InvariantCulture,
-            System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.NumericOrdering
+        var ordered = ResultRows(
+            review,
+            progress,
+            View,
+            sortColumn,
+            descending,
+            View == Category.Catalog ? catalogFilter.Text.Trim() : "",
+            Failure
         );
-        IOrderedEnumerable<Entry> sorted = sortColumn switch
-        {
-            0 when !ShowingOlder => descending
-                ? entries.OrderByDescending(e => e.Priority)
-                : entries.OrderBy(e => e.Priority),
-            0 => descending ? entries.OrderByDescending(e => e.Result, text) : entries.OrderBy(e => e.Result, text),
-            1 => descending ? entries.OrderByDescending(e => e.Title, text) : entries.OrderBy(e => e.Title, text),
-            _ => descending ? entries.OrderByDescending(e => e.Name, text) : entries.OrderBy(e => e.Name, text),
-        };
-        var ordered = sorted.ThenBy(e => e.Name, text).ToArray();
         binding = true;
         try
         {
@@ -847,11 +941,10 @@ internal sealed partial class MapReviewForm : Form
         int index = grid.CurrentCellAddress.Y;
         bool catalog = View == Category.Catalog;
         bool step = !finished && !catalog && rows.Count > 1;
-        previous.Text = guiding ? "←" : "Previous";
-        next.Text = guiding ? "→" : "Next";
+        previous.Text = guiding || simple ? "←" : "Previous";
+        next.Text = guiding || simple ? "→" : "Next";
         previous.AccessibleName = "Previous result";
         next.AccessibleName = "Next result";
-        recheck.Margin = new(guiding ? 6 : 24, 0, 0, 0);
         previous.SetVisible(step);
         next.SetVisible(step);
         position.SetVisible(catalog || step);
@@ -866,6 +959,9 @@ internal sealed partial class MapReviewForm : Form
 
     void ShowEntry()
     {
+        split.ShowSecondOnly(finished);
+        if (finished)
+            ShowActiveCategory();
         UpdateSteps();
         var row = finished ? null : Selected;
         var item = row?.Item;
@@ -892,7 +988,8 @@ internal sealed partial class MapReviewForm : Form
                 Category.Names => $"Rename ({marked.Count:N0})…",
                 _ => $"Get maps ({marked.Count:N0})…",
             };
-        reveal.SetVisible(!batch && item != null && !ShowingOlder);
+        bool showPaths = !simple || expanded;
+        reveal.SetVisible(showPaths && !batch && item != null && !ShowingOlder);
         quarantine.Text = batch ? $"Quarantine ({marked.Count:N0})…" : "Quarantine…";
         quarantine.SetVisible(batch ? View == Category.Flagged : item?.CanQuarantine == true && !ShowingOlder);
         var option = item?.Replacement;
@@ -908,10 +1005,18 @@ internal sealed partial class MapReviewForm : Form
             !batch
                 && !ShowingOlder
                 && !deferDownload
+                && (showPaths || option is { LocalPath.Length: 0, Url.Length: > 0 })
                 && (option is { LocalPath.Length: > 0 } or { Url.Length: > 0 } || item?.Keep != null)
         );
-        technical.Text = expanded ? "Less detail" : "More detail";
-        technical.SetVisible(item?.Map.File != null);
+        technical.Text =
+            expanded ? "Less detail"
+            : simple ? "Details and paths"
+            : "More detail";
+        guide.BackColor = !guiding && !finished ? AppTheme.Accent : AppTheme.Surface;
+        guide.ForeColor = !guiding && !finished ? Color.White : AppTheme.Ink;
+        close.BackColor = finished ? AppTheme.Accent : AppTheme.Surface;
+        action.ForeColor = item?.CanRecycle == true || batch && View == Category.Flagged ? WarningInk : AppTheme.Ink;
+        technical.SetVisible((!batch && item?.Map.File != null) || row?.Offer != null);
         action.Text = caption;
         action.SetVisible(caption.Length > 0);
         moveAll.Text = "Choose files…";
@@ -921,7 +1026,7 @@ internal sealed partial class MapReviewForm : Form
                 ? $"View {flaggedCount:N0} flagged {(flaggedCount == 1 ? "file" : "files")}"
                 : "View all files";
         returnToFiles.SetVisible(row == null && review.Files.Count > 0 && !finished);
-        bool remaining = row == null && flaggedCount > 0;
+        bool remaining = !finished && row == null && flaggedCount > 0;
         status.Font = remaining ? AppTheme.Strong : AppTheme.Body;
         status.ForeColor = remaining ? WarningInk : AppTheme.Muted;
         status.Text = ReviewHint(row, caption.Length > 0);
@@ -933,7 +1038,7 @@ internal sealed partial class MapReviewForm : Form
     string ReviewHint(Entry? row, bool hasAction)
     {
         if (finished)
-            return "Choose a row or filter to continue, or close this review.";
+            return "Choose a view above to keep reviewing files, or select Done.";
         if (marked.Count > 0)
             return $"{marked.Count:N0} selected. {BatchHint()}";
         if (row == null)
@@ -959,9 +1064,11 @@ internal sealed partial class MapReviewForm : Form
                 return "Restore the publisher’s filename or skip to keep the current name.";
         }
 
-        if (item is { Mismatch: not null, Replacement.LocalPath.Length: > 0 })
-            return "An official copy is already here. Compare both paths before recycling.";
-        if (item is { Mismatch: not null, Replacement.Url.Length: > 0 })
+        if (item is { Replacement.LocalPath.Length: > 0 })
+            return simple && !expanded
+                ? "Choose Details and paths to compare both files before recycling."
+                : "Compare both paths before recycling.";
+        if (item is { Replacement.Release: not null, Replacement.Url.Length: > 0 })
             return "Check the publisher’s copy before removing this file.";
         return hasAction ? "You’ll confirm before any file changes." : "No file change suggested.";
     }
@@ -1003,7 +1110,7 @@ internal sealed partial class MapReviewForm : Form
                 );
                 yield return new EvidenceField(
                     "Why listed",
-                    "A flagged map in this review claimed this release. No checked file matches its SHA-256.",
+                    "A flagged file belongs to this series. No checked file matches the suggested official release.",
                     Note: occupied
                             ? "The filename is in use. Move the conflicting file before adding the official copy."
                         : marked.Count > 0
@@ -1011,7 +1118,7 @@ internal sealed partial class MapReviewForm : Form
                         : "Choose Check download… to verify the saved file against this exact release."
                 );
             }
-            if (offer.Update)
+            if (offer.ForInstalledMap)
                 yield return new EvidenceField("Installed", offer.Installed);
             yield return new EvidenceField(
                 "Official release",
@@ -1021,6 +1128,8 @@ internal sealed partial class MapReviewForm : Form
                     : "This is a recorded release. A newer version may exist."
             );
             yield return new EvidenceField("Source", Publisher(offer));
+            if (!expanded)
+                yield break;
             yield return new EvidenceField(offer.Direct ? "Direct file" : "Release page", offer.Url, true);
             yield return new EvidenceField("Publisher SHA-256", offer.Release.Sha256, true);
             yield return new EvidenceField(recursive ? "With subfolders" : "This folder only", review.Root, true);
@@ -1029,8 +1138,9 @@ internal sealed partial class MapReviewForm : Form
         var item = row.Item!;
         yield return new EvidenceTitle(
             MapFileNames.Leaf(item.Map.Path),
-            item.Map.Title.Length > 0
-                ? $"In-game name   ·   {item.Map.Title}" + (expanded ? $"   ({item.Map.Metadata!.Source})" : "")
+            simple && !expanded ? ""
+                : item.Map.Title.Length > 0
+                    ? $"In-game name   ·   {item.Map.Title}" + (expanded ? $"   ({item.Map.Metadata!.Source})" : "")
                 : "In-game name unavailable."
         );
         if (item.PendingVersion is { } versionClaim)
@@ -1049,20 +1159,22 @@ internal sealed partial class MapReviewForm : Form
                 item.Reputation!.Detail
             );
         var mismatch = item.Mismatch == null ? null : WarningBadge(item.Mismatch);
-        if (mismatch != null)
+        if (mismatch != null || item is { Finding: KnownCheat, Replacement.Release: not null })
         {
-            yield return mismatch;
+            if (mismatch != null && (item.Finding != KnownCheat || expanded))
+                yield return mismatch;
             if (item.Replacement is { LocalPath.Length: > 0 } copy)
                 yield return new EvidenceField(
                     "Official copy",
-                    Path.GetRelativePath(review.Root, copy.LocalPath),
+                    expanded ? copy.LocalPath : Path.GetRelativePath(review.Root, copy.LocalPath),
+                    Mono: expanded,
                     Tone: AppTheme.Good.ToArgb(),
-                    Note: "Already in this folder. No download needed."
+                    Note: expanded ? "" : "Already in this folder."
                 );
             else if (item.Replacement?.Release is { } version)
                 yield return new EvidenceField(
-                    "Official copy",
-                    $"Version {version.Version} wasn’t found in this folder.",
+                    "Suggested release",
+                    $"{version.Name} · Newest stable release on file.",
                     Note: guiding ? "You can get the verified release in step 3."
                         : SameFilename(item) ? CollisionHint
                         : "Use Re-check folder after saving the download."
@@ -1882,7 +1994,12 @@ internal sealed partial class MapReviewForm : Form
             }
             status.Text = "Checking the folder…";
             refreshStarted = true;
-            review = await Task.Run(() => service.ScanAsync(review.Root, recursive, closing.Token));
+            var updates = new Progress<(int Done, int Total)>(p =>
+            {
+                if (busy && !IsDisposed && refreshStarted && !closing.IsCancellationRequested)
+                    status.Text = $"Checking maps   {p.Done:N0} of {p.Total:N0}";
+            });
+            review = await Task.Run(() => service.ScanAsync(review.Root, recursive, closing.Token, updates));
             closing.Token.ThrowIfCancellationRequested();
             bool fromStartup = startupUpdates;
             if (fromStartup)
@@ -1973,7 +2090,10 @@ internal sealed partial class MapReviewForm : Form
         {
             status.Text = "Cancelled.";
             if (closing.IsCancellationRequested)
+            {
+                NeedsRecheck = true;
                 BeginInvoke(Close);
+            }
             else if (batch)
                 BeginInvoke(new Action(async () => await Act(recheckOnly: true)));
         }
@@ -1997,7 +2117,10 @@ internal sealed partial class MapReviewForm : Form
             if (inGuide && !refreshStarted && completed == 0)
                 status.Text = "Re-check the folder before trying again, or skip this suggestion.";
             else if (busy)
+            {
+                NeedsRecheck = true;
                 BeginInvoke(Close); // The parent reloads the folder, including any completed moves.
+            }
         }
         finally
         {

@@ -122,7 +122,7 @@ internal static class MatchOutcomeResolver
             );
         if (standing.Standing == MapStanding.Cheat)
             result = new(match, MatchResultKind.Excluded, null, "Cheat map", standing.Reason + MapVerdict.Discarded);
-        if (interruption is { } stop && !confirmedShortDraw)
+        else if (interruption is { } stop && !confirmedShortDraw)
             result = new(
                 match,
                 MatchResultKind.Excluded,
@@ -134,6 +134,8 @@ internal static class MatchOutcomeResolver
         return result with
         {
             Map = standing,
+            ShortRecording =
+                interruption is { DurationOnly: true } && !confirmedShortDraw && standing.Standing != MapStanding.Cheat,
             LiveResult = live,
             Scoreboard = session?.Scoreboard,
             EndingCounters = ending,

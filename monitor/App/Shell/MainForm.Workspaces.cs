@@ -12,9 +12,10 @@ internal sealed partial class MainForm
         Catalog,
         Sources,
         Status,
+        FolderCheck,
     }
 
-    static bool RequiresAdvancedMode(WorkspaceId page) => page != WorkspaceId.Monitor;
+    static bool RequiresAdvancedMode(WorkspaceId page) => page is not (WorkspaceId.Monitor or WorkspaceId.FolderCheck);
 
     readonly Panel workspaceHost = new()
     {
@@ -142,6 +143,7 @@ internal sealed partial class MainForm
     void ShowWorkspace(WorkspaceId key)
     {
         activeWorkspace = key;
+        UpdateProgressVisibility();
         workspaceHost.SuspendLayout();
         try
         {
@@ -220,7 +222,7 @@ internal sealed partial class MainForm
             if (IsDisposed || servicesDisposed || page.IsDisposed)
                 return;
             EmbedWorkspace(page);
-            ShowWorkspace(advancedMode.Checked ? key : WorkspaceId.Monitor);
+            ShowWorkspace(advancedMode.Checked || !RequiresAdvancedMode(key) ? key : WorkspaceId.Monitor);
         };
         page.Show(this);
         ShowWorkspace(key);

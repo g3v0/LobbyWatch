@@ -154,6 +154,8 @@ internal sealed partial class MainForm
         watcher?.Dispose();
         watcher = next;
         ShowMapsFolder();
+        FolderCheck?.ChangeDefault(settings.MapsFolder);
+        RenderHistoryChrome();
         watcherChanges.Clear();
         watcherOverflow = replacedWatcher;
         StartDirectoryIndex();

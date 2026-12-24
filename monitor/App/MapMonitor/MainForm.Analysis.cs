@@ -2,26 +2,25 @@ using LobbyWatch;
 
 internal sealed partial class MainForm
 {
-    async Task PickFolderToCheck()
+    FolderCheckForm? FolderCheck => workspaces.GetValueOrDefault(WorkspaceId.FolderCheck) as FolderCheckForm;
+
+    void ShowFolderCheck()
     {
-        using var dialog = new FolderBrowserDialog
-        {
-            InitialDirectory = settings.MapsFolder,
-            ShowNewFolderButton = false,
-            UseDescriptionForTitle = true,
-            Description = "Check map files in this folder only",
-        };
-        if (dialog.ShowDialog(this) == DialogResult.OK)
-            await CheckMapFolder(dialog.SelectedPath);
+        var page = (FolderCheckForm)OpenWorkspace(WorkspaceId.FolderCheck, () =>
+            new FolderCheckForm(settings.MapsFolder, CheckMapFolder, CancelCurrentScan, RefreshRows)
+        );
+        page.SetBusy(scanning || folderScanning);
     }
 
     internal async Task CheckMapFolder(string folder)
     {
         if (scanning || folderScanning)
             return;
-        var (token, progress) = BeginScan("Checking map folder");
+        var page = FolderCheck;
         var service = new MapFolderReview(catalog, official, scanner.RulesVersion);
-        MapReviewResult result;
+        MapReviewResult? completed = null;
+        page?.BeginCheck();
+        var (token, _) = BeginScan("Checking map folder");
         try
         {
             var listing = await Task.Run(() => MapFolderReview.ListFiles(folder, false, token), token);
@@ -30,7 +29,7 @@ internal sealed partial class MainForm
                 listing.Bytes > LocalMapsForm.LargeFolderBytes
                 && !ConfirmedFolder(new(listing.Root, false))
                 && MessageBox.Show(
-                    this,
+                    page is { TopLevel: true } ? page : this,
                     $"Check {listing.Paths.Count:N0} maps ({listing.Bytes / 1_000_000_000d:N1} GB) in {listing.Root}?",
                     "Check map folder",
                     MessageBoxButtons.OKCancel,
@@ -39,28 +38,48 @@ internal sealed partial class MainForm
                 ) != DialogResult.OK
             )
                 return;
-            var updates = new Progress<(int Done, int Total)>(p =>
-                progress.Report($"{p.Done:N0} of {p.Total:N0} maps")
-            );
-            result = await Task.Run(() => service.ScanAsync(listing, token, updates), token);
+
+            void Report((int Done, int Total) p)
+            {
+                if (IsDisposed || scanCancellation?.Token != token || token.IsCancellationRequested)
+                    return;
+                ShowFolderProgress(p.Done, p.Total);
+            }
+            Report((0, listing.Paths.Count));
+            var updates = new Progress<(int Done, int Total)>(Report);
+            var result = await Task.Run(() => service.ScanAsync(listing, token, updates), token);
             token.ThrowIfCancellationRequested();
+            completed = result;
         }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         finally
         {
             EndScan();
-            if (!IsDisposed)
+            if (!IsDisposed && !closing.IsCancellationRequested)
+            {
                 operation.Text = "Ready";
+                page?.EndCheck(completed, service);
+                if (completed != null)
+                    RefreshRows();
+            }
         }
-        if (IsDisposed || closing.IsCancellationRequested)
-            return;
-        using var review = new MapReviewForm(result, service, simple: true);
-        review.ShowDialog(this);
-        if (!IsDisposed && !servicesDisposed)
-            RefreshRows();
+    }
+
+    void ShowFolderProgress(int done, int total)
+    {
+        activity.Style = ProgressBarStyle.Continuous;
+        activity.Maximum = Math.Max(1, total);
+        activity.Value = done;
+        operationStage = $"{done:N0} of {total:N0} maps";
+        FolderCheck?.Report(done, total);
+        RenderProgress();
+    }
+
+    void CancelCurrentScan()
+    {
+        scanCancellation?.Cancel();
+        RenderProgress();
+        cancelScan.Enabled = false;
     }
 
     (CancellationToken Token, IProgress<string> Progress) BeginScan(
@@ -79,6 +98,7 @@ internal sealed partial class MainForm
         operationStage = "Starting";
         operationSubject = subject;
         operation.ForeColor = AppTheme.Ink;
+        activity.Style = ProgressBarStyle.Marquee;
         activity.Visible = true;
         cancelScan.Visible = true;
         cancelScan.Enabled = true;
@@ -119,8 +139,12 @@ internal sealed partial class MainForm
     {
         if (scanning)
         {
-            operation.Text = operationSubject;
-            scanTiming.ShowFacts(operationStage, $"{(int)(DateTime.UtcNow - operationStarted).TotalSeconds}s");
+            bool cancelling = scanCancellation?.IsCancellationRequested == true;
+            int seconds = (int)(DateTime.UtcNow - operationStarted).TotalSeconds;
+            operation.Text = cancelling ? "Cancelling…" : operationSubject;
+            FolderCheck?.ShowTime(seconds, cancelling);
+            scanTiming.ShowFacts(operationStage, $"{seconds}s");
+            FitScanTiming();
         }
     }
 
@@ -245,6 +269,7 @@ internal sealed partial class MainForm
 
     void CatalogsChanged(bool notify = false)
     {
+        FolderCheck?.RefreshOffers();
         foreach (var row in maps.Values.Where(r => r.Hash.Length == 64))
         {
             UpdateStatus(row);

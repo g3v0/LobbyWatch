@@ -26,7 +26,7 @@ On Windows x64, [extract the Windows ZIP](RELEASE_NOTES.md#install) and open `Lo
 
 ### Try a first check
 
-**With Warcraft closed**, click **Check folder…** in the sidebar. Choose a folder, then select a file to see its verdict. **More detail** shows the hashes. Checking alone leaves your files in place.
+**With Warcraft closed**, open **Check folder** in the sidebar. Review the prefilled path and choose **Start check**. Open a category to see individual files. Checking alone leaves your files in place.
 
 **With Warcraft open**, highlight a listing in **Custom Games**. On **Current**, select **Details** to compare what the host advertises with the files on your PC. Use **History** to revisit a lobby. To check a map before hosting, select its file in **Create Game**.
 
@@ -69,12 +69,12 @@ The **Notes** column previews each private note next to the pencil. Click the pe
 
 ![Current map and live roster in Simple mode](images/monitor.png)
 
-Turn on **Advanced** above Settings to see the current card, history list and inspector together. In Advanced, **Alt+1** through **Alt+4** open **Map monitor**, **Players**, **Matches** and **Local maps**. Under **Maps**, use **Check folder…** below **Local maps**. Under **Definitions**, use **Map catalogs** to browse releases and **Catalog updates** to manage sources. Under **Debug**, open **Custom games** for live listings or **Game status** for connection details. Use **Columns…** in Matches to choose which fields to show. **Settings → Monitoring** gives you individual monitoring controls. Turn **Advanced mode** off in the sidebar to return to the compact layout. LobbyWatch remembers the mode. Switching modes keeps your monitoring permissions, map evidence and ratings unchanged.
+Turn on **Advanced** above Settings to see the current card, history list and inspector together. In Advanced, **Alt+1** through **Alt+4** open **Map monitor**, **Players**, **Matches** and **Local maps**. Under **Maps**, use **Check folder** below **Local maps**. Under **Definitions**, use **Map catalogs** to browse releases and **Catalog updates** to manage sources. Under **Debug**, open **Custom games** for live listings or **Game status** for connection details. Use **Columns…** in Matches to choose which fields to show. **Settings → Monitoring** gives you individual monitoring controls. Turn **Advanced mode** off in the sidebar to return to the compact layout. LobbyWatch remembers the mode. Switching modes keeps your monitoring permissions, map evidence and ratings unchanged.
 
 ### Navigation, detached windows, and tray behavior
 
 - Switching pages keeps your filters, selections, and unsaved player notes in place.
-- In Advanced, choose **Open in window** to detach a workspace such as Players. Close that window or choose **Bring back** to return it to the app.
+- Choose **Open in window** to detach **Check folder** in either mode or a workspace such as **Players** in Advanced. Close that window or choose **Bring back** to return it to the app.
 - Open **Settings** and press **Ctrl+F** to find a setting by name or option. Press **Enter** for the first match and **F3** for the next. **In game** covers lobby icons, notes and the HUD. **Displays** covers the desktop badge.
 - **Unsaved changes** in the Settings footer takes you to the next edited field. Blue dots mark edited fields and their tabs. Right-click an accent’s **Edit** button to read its exact color value. **Reset page…** asks for confirmation before restoring defaults on the current tab. Check the pending edits before saving. Other tabs, files, player notes and history stay intact.
 - In **Settings**, a blue dot marks each unsaved edit and each tab that contains one. **Apply** saves changes across all tabs and keeps the dialog open. **Save** saves and closes it. **Cancel** discards edits made since the last save. The mouse wheel scrolls the page and leaves dropdown choices and numbers alone.
@@ -170,7 +170,9 @@ LobbyWatch uses publisher identity and reviewed hash definitions. **Fake map** a
 | Verdict | Meaning |
 | --- | --- |
 | **Official release** | Exact SHA-256 match against a recorded publisher release (GitHub releases or reviewed definitions). |
-| **Fake map** | The hash disagrees with the claimed release, the file belongs to a supported series but matches no known official upload, or a recent publisher check contradicts the claimed version. A missing older release or a genuine new upload can trigger this warning. Refresh the catalogs before deciding. This check alone cannot establish cheat content. |
+| **Fake map** | The hash disagrees with the claimed release, a recent publisher check contradicts the version, or a file claiming a supported series has unknown contents and no identifiable version. Refresh the catalogs and inspect the evidence. This warning alone cannot establish cheat content. |
+| **Older version (Unverified)** | The file claims an earlier version and no publisher hash is available for that version. A known release with a different hash still triggers a warning. |
+| **Unknown map** | LobbyWatch has no applicable verdict. Independent Legion TD editions such as Crazy, Mega, War and OZLab can appear here when they make no Team OZE claim. |
 | **Unofficial variant** | Exact match against a reviewed non-official modification with documented gameplay differences (for example, Endless Ascension 3.4 with original defeat calls disabled). |
 | **Known cheat** | A recorded hash identifies this map as a known cheat. Review the selected file before removing it. |
 
@@ -199,12 +201,16 @@ Drag the splitter between the list and **Details** to resize them, or double-cli
 
 ## Checking local maps
 
-Choose **Check folder…** below **History** in Simple or below **Local maps** in Advanced to check the `.w3x` and `.w3m` files directly inside one folder. Results open on **All files** with flagged maps first. Select a file for its verdict. Choose **More detail** for its path and hashes, or **Show selected file** to locate it in Explorer. Checking alone leaves the files and your configured download folder unchanged.
+Open **Check folder** under **Maps**. The path starts with the folder from **Settings → Maps**. Edit it or choose **Browse…** for a one-time check. **Use download folder** restores the saved path. Choose **Start check** to check the `.w3x` and `.w3m` files directly inside that folder. You can switch pages while the check runs. The progress bar and **Cancel** stay available.
+
+The results appear under the folder path with flagged files first. Use **All files** to switch views, including **Flagged**, **Updates** and **Browse catalog** when available. Search by map, filename or finding. Double-click a row or choose **Review selected…** to open that file. **Details and paths** shows its hashes and location. **Show selected file** opens its location in Explorer.
+
+Choose **Guided cleanup** below the list to work through the whole folder. The search only filters the displayed rows. In the compact release view, **Details and paths** reveals the download link, publisher hash and destination folder. Checking alone leaves your files and monitored folder unchanged.
 
 Turn on **Advanced** and open **Local maps** to browse folders, search the inventory or include subfolders.
 
 - The first visit checks your configured maps folder. **Refresh** checks again. **Browse…** opens a different folder without changing your download folder setting. If the folder path is shortened, right-click it for the full path. Check **Include subfolders** before refreshing to include nested maps.
-- Files start in alphabetical order by **Filename**, even across subfolders. Click **In-game map name** to sort by the displayed title. Click the active heading again to reverse the order. Missing titles stay last when sorting by title. Sorting preserves your selection. Clearing the filter keeps the current order.
+- Files start in alphabetical order by **Filename**, even across subfolders. Click **In-game map name** to sort by the displayed title. Turn on **Ignore spaces when sorting** to group names that differ only in whitespace. Click the active heading again to reverse the order. Missing titles stay last when sorting by title. Sorting preserves your selection. Clearing the filter keeps the current order.
 - For a large startup update check, choose **Review large folder…** to confirm the recursive scope before hashing. If the selected scope contains more than 10 GB of map files, check the path before choosing **Continue**. **Don’t ask again** applies to that folder and the current subfolder setting. **Cancel** stops the read and keeps completed results.
 - Check **Verdict** beside the filename. Select a row to see and copy the full SHA-256, SHA-1 and path beside the map details. On wide windows, a resizable **File hashes** column also shows both hashes. Hash search works at any width. LobbyWatch calculates both in one pass and reuses hashes for unchanged files. Drag the divider above the preview to resize the details pane.
 - The in-game name can differ from the filename. LobbyWatch reads **Map info** first and follows any title reference into **Map strings**. It falls back to the **Map header** if that fails. Some releases reuse an older header. In **Advanced mode**, Local maps and Folder check show that header separately when it differs. The difference alone has no effect on verification.
@@ -216,9 +222,9 @@ Turn on **Advanced** and open **Local maps** to browse folders, search the inven
 
 ### Review a folder
 
-In **Local maps**, choose **Check entire folder…** to include files hidden by a filter. **Include subfolders** applies to this check. The sidebar’s **Check folder…** always checks just one folder. Unchanged files can reuse recorded hashes.
+In **Local maps**, choose **Check entire folder…** to include files hidden by a filter. **Include subfolders** applies to this check. The sidebar’s **Check folder** always checks just one folder. Unchanged files can reuse recorded hashes.
 
-Advanced opens on **Needs attention**. Both modes use the same results and single-file actions. Advanced adds a grouped summary and batch moves for older releases. Click a total above the table to filter the results. **Renames** shows verified copies with a different filename. **More views** includes **Needs attention**, **Check errors** and **Browse catalog**. A file can appear in more than one view. **Flagged** counts the whole folder. Even if there are no check errors, individual maps can still have warnings. **More detail** shows paths and hashes. Advanced starts with those details open.
+**Check entire folder…** opens on **Needs attention** with details expanded. It adds a grouped summary and batch moves for older releases. Click a total above the table to filter the results. **Renames** shows verified copies with a different filename. **More views** includes **Needs attention**, **Check errors** and **Browse catalog**. A file can appear in more than one view. **Flagged** counts the whole folder. Even if there are no check errors, individual maps can still have warnings. From the sidebar review, **More views → Check a saved download…** lets you verify a downloaded file.
 
 Choose **Guided cleanup** to work through the suggestions in order. Check the **Pick** boxes beside the maps you want, or choose **Select all** for every eligible map in the current step. **Space** toggles the highlighted row and **Ctrl+A** selects all in the table. Skipped files, uncertain findings and blocked renames stay out of the batch. **Clear** returns to single-file actions.
 
@@ -226,7 +232,7 @@ The action button shows how many maps you checked. Review the list and confirm o
 
 1. **Flagged files** lets you review the evidence for each warning. For a fake map or known cheat, choose the Recycle Bin or **Quarantine…**. Quarantine preserves subfolders under `Quarantine` in the checked folder. It adds `.disabled` so the file stays out of the map list. To restore a copy, move it back and remove the final `.disabled` extension.
 2. **Restore names** offers the publisher’s filename for a verified copy. For example, moving a fake `River.w3x` frees that name for an official `River~1.w3x` or `River (2).w3x`. A filename that is still taken blocks the rename.
-3. **Missing maps** offers the exact official release when a flagged file claimed it and no checked file matched its hash. Moving the only fake copy keeps the offer available in this review, even for an older version. Check the releases you want and choose **Get maps…**. After confirmation, LobbyWatch downloads direct files, verifies each publisher SHA-256 and adds matching files under their official names. When only a publisher page is available, it opens in your browser. Save the maps there, then check those releases and choose **Check downloads…** to select the saved files together. LobbyWatch matches them by hash regardless of order. For other releases, choose **Browse catalog**.
+3. **Missing maps** offers the newest stable release on file when there’s a single clear replacement for a flagged map. A signed warning can identify the series even if someone renamed the file. The details keep the original version claim for comparison. If you already have the suggested release under any filename, the suggestion disappears. Check the releases you want and choose **Get maps…**. After confirmation, LobbyWatch downloads direct files, verifies each publisher SHA-256 and adds matching files under their official names. When only a publisher page is available, it opens in your browser. Save the maps there, then check those releases and choose **Check downloads…** to select the saved files together. LobbyWatch matches them by hash regardless of order. For other releases, choose **Browse catalog**.
 
 Use the arrows to read another row without changing your checkmarks. **Skip** leaves the checked maps alone and advances to the next suggestion. With no checkmarks, it skips only the highlighted row. Choose **All files** to browse and resume later in the same window. **More views → Missing maps** also works outside the guide. **Finish review** summarizes changes, unreadable files and remaining warnings. **Review again** includes skipped suggestions. A folder with zero warnings can contain unverified maps.
 
@@ -248,13 +254,14 @@ Click **Finding** to sort by priority or choose **In-game map name** or **Filena
 
 - **Fake map** means the file differs from the publisher’s records. It can be an unofficial edit. The warning alone doesn’t prove cheating. **Show selected file** highlights the selected map in Explorer. **Show official copy** highlights the matching publisher file when you already have it.
 - **Unlisted file** means the name suggests a series but its file hash is absent from the release list. Missing history alone never enables recycling.
+- **Tower Survivors 1.26 2x** describes a 2x variant of 1.26. The multiplier stays separate from the release number. If the file matches no known official release or reviewed variant, Local maps shows **Fake map** and Folder Check shows **Unlisted file**. A separate claim to an exact official filename or title still gets checked against that release.
 - **Official download…** shows the version, website, link and SHA-256 before opening a link. If the name is taken, save elsewhere or move the unwanted file first. When the filename and in-game name disagree, **Publisher releases…** may open a shared publisher page without choosing a version.
 - **Recycle fake…** asks you to check **Keep** and **Recycle**. When the files share a folder, it appears once below the filenames. **Cancel** is the default. LobbyWatch checks the files again before moving anything. Outside the guide, recycling a fake may prompt a separate download offer. **Skip download** leaves the completed move in place. Choose **Re-check folder** to check the same folder and subfolder selection again.
 - **Known cheat** identifies a file with recorded cheat evidence. An unfamiliar filename alone never enables recycling.
 - **Duplicate** identifies identical copies. Use **Show kept copy** and **Show selected file** to inspect their locations. Both files must still have the same SHA-256 before recycling.
 - **Older** shows verified files with at least three newer stable version numbers in the catalog. Betas do not count. Letter revisions and hotfixes of the same number count once. Move one file at a time in Simple. In Advanced, open **More views → Folder summary** for a breakdown of suggestions. Use **Choose files…** to review several at once. Use **Select all**, **Clear all** or **Select one series…** when several series are present. Selecting a series replaces the selection. Check the count before confirming. LobbyWatch preserves subfolders under `older`, skips files already there and never overwrites a destination.
 - **Official · rename** offers the publisher’s original name for a verified numbered copy. **Name taken** leaves both files alone.
-- **Updates** lists confirmed updates to installed maps. **More views → Browse catalog** includes other missing releases with a publisher link. Search by map, version, filename or publisher. This search only filters the catalog. A **Listed release** may have a newer version.
+- **Updates** lists newer releases for verified installed maps, including a final release after a beta. A **Newer release** can come from cached data or an incomplete scan. Refresh the publisher list to check for newer files. **More views → Browse catalog** includes other missing releases with a publisher link. Search by map, version, filename or publisher. This search only filters the catalog. A **Listed release** may have a newer version.
 
 Under **Settings → Maps**, **Refresh publisher list** checks for new release metadata. **Offer map updates on startup** is off by default. With monitoring and local file checks enabled, it checks the configured download folder and subfolders while Warcraft is closed. An older verified installation and a recent publisher check can make **Map updates** appear on Map monitor. Open it to review the available versions, publishers and websites. No files are downloaded or installed automatically. After saving a map, **Re-check folder** opens the full results for the same folder and its subfolders.
 
@@ -378,9 +385,13 @@ On very short screens the shortcut guide starts collapsed to make room for playe
 
 In **Settings → In game → Custom Games**, choose **Before lobby name** (the default), **After ping**, or **Off**. This controls row icons in Warcraft and in LobbyWatch’s **Advanced mode → Debug → Custom games** table. In Warcraft, keep listing hash reads enabled. A check marks a trusted release, a warning calls for review, and a cross marks a known cheat. A question mark means evidence is pending or the map is unclassified. An outlined verdict uses the host’s advertised hash. A filled verdict uses a matching file checked on your PC. Right-click an icon or host in LobbyWatch’s table to see its details.
 
-The square **host icon** sits beside the round map verdict. A red person with an exclamation mark warns about **repeated fake listings**. An amber person with a slash means **Avoid**. A slash on red means both. Select the lobby to see the warning by the host’s name on the badge or monitor. See the counts in **Details** or **Advanced mode → Debug → Custom games**.
+The square **host icon** sits beside the round map verdict. It shows your rating from 1 to 5, a blue note symbol for a note alone, or a folded corner on the rating when you saved both. An amber person with a slash means **Avoid**. Hover over the square in the list or beside **Host** in the right pane to see the BattleTag, rating and note. Long notes are shortened here. Read them in full in **Players**. Clicks pass through to Warcraft.
 
-To see the same warning beside **Host** in Warcraft’s right pane, keep row icons on and enable both **Follow the lobby highlighted in the game list** and **Read each listing’s advertised map hash from the game** under **Settings → Monitoring**. The icon follows the name as you scroll and disappears when the name is clipped or the listing can no longer be confirmed.
+These personal markers work with automatic warnings off. The desktop badge and monitor use a blue person for a saved note or rating.
+
+**Settings → In game → Advanced host warnings** has an experimental switch for automatic warnings. It starts off. Turn it on to show a red person with an exclamation mark for repeated fake listings. A slash on red also means **Avoid**. You can still review hosting history in **Details** and **Players → Hosts** with the switch off.
+
+To see the same icon beside **Host** in Warcraft’s right pane, keep row icons on and enable both **Follow the lobby highlighted in the game list** and **Read each listing’s advertised map hash from the game** under **Settings → Monitoring**. The icon follows the name as you scroll and disappears when the name is clipped or the listing can no longer be confirmed.
 
 With listing hash reads enabled, LobbyWatch counts classified lobbies across the whole list, including ones you never select. It needs a full host BattleTag and a hash confirmed for that listing. Official, trusted and personally trusted releases count as **legit**. **Fake map** and **Known cheat** count as **fake**. Unknowns, ambiguous identities and unresolved findings add nothing. A refresh updates the same listing. A new listing counts separately, even if the same host advertises the same map again.
 
@@ -388,9 +399,11 @@ With listing hash reads enabled, LobbyWatch counts classified lobbies across the
 
 Legit listings need at least **two players at once** to earn credit. Solo listings and listings with no usable player counts stay in the listing totals and appear under **Excluded from sessions**. They cannot start a session or push a fake out of the recent five. A fake listing counts even if nobody joins.
 
-The **Repeated fake listings** warning needs at least **three hosting sessions**. A session starts at the first sighting of a qualifying listing from that BattleTag. All qualifying listings from the same host in the next ten minutes count together, even after a reconnect or a change of map. Rehosting does not extend the window. The next qualifying listing at or after the ten-minute mark starts another session.
+A session starts at the first sighting of a qualifying listing from that BattleTag. All qualifying listings from the same host in the next ten minutes count together, even after a reconnect or a change of map. Rehosting does not extend the window. The next qualifying listing at or after the ten-minute mark starts another session.
 
-A session counts as fake if **any** of its listings was fake. For example, one fake followed by five quick legit rehosts shows five legit listings and one fake, but contributes only one fake session. The warning appears when a majority of sessions were fake overall or at least three of the last five sessions were fake. The recent check starts after five sessions. The warning clears when neither condition applies.
+A session counts as fake if **any** of its listings was fake. For example, one fake followed by five quick legit rehosts shows five legit listings and one fake, but contributes only one fake session.
+
+When enabled, automatic warnings start at **three sessions** by default. A host gets a warning if **more than 50%** of all sessions were fake or **at least three of the last five** were fake. The recent check needs five sessions. You can change the minimum for both checks and adjust each threshold. Set the percentage to 100 to disable the overall check or the recent count to 0 to disable the recent check. These settings affect live icons only. The history filters keep their original thresholds.
 
 These are observations of advertised maps. LobbyWatch cannot tell from the list whether a match started or what the host knew. A new release can be flagged before the catalog catches up. Only you can change **Avoid**.
 
@@ -424,7 +437,9 @@ Turn on **Advanced** and open **Matches**. Monitoring can record a two-team game
 | --- | --- |
 | **Held** | Map review is pending. You may already have a result, such as **Held · Win**, but the game stays out of your record. |
 | **Unresolved** | The available evidence does not settle the result. Review the teams and available evidence before entering one. |
-| **Ignored** | The game was excluded by a review or an evidence rule. Check the reason before changing it. |
+| **Ignored** | The game was excluded by a review or an evidence rule. **Under 2 min** identifies an incomplete start. |
+| **Cheat map** | A known cheat or a file you marked as a cheat caused the result to be discarded. Use **Cheat-map games only** to see these matches. |
+| **Fake map** | The recorded map hash differs from a release claimed by the filename. **Result evidence** explains the mismatch and why the result was excluded. |
 | **Draw** | The evidence or a manual review established a draw. An individual early leaver can still have a personal loss. |
 
 If LobbyWatch identified both teams and every player, choose a winner, **Draw / no contest**, **Keep unresolved**, or **Ignore** under **Record result as**, then select **Save result**. Choose **Automatic** and save again to remove your decision. A clear Warcraft score screen can supply a winner even when the Legion scoreboard is missing. An inconclusive score screen leaves the result open. Map review and exclusions still apply.
@@ -459,7 +474,7 @@ When **Settings → General → Show match review after a game** is enabled, Lob
 - **Player colors.** A swatch beside a player’s name shows the Warcraft color recorded for that game. The current roster, player HUD, match participants and post-game review all use the same colors. Older observed games can show a color when their matching replay supplies it.
 - **Scoreboard ELO.** When LobbyWatch captures the final Team OZE Legion TD scoreboard, it keeps the displayed table even if Warcraft exits without saving a replay. Open **Matches → Result evidence** to read the captured names, statistics and awards. A missing ELO cell or a Win Streak row still allows a player’s result and departure to count. The rating figure and signed change are recorded as displayed. LobbyWatch reports an ending ELO when the board convention or a matching replay’s opening rating establishes it. Earlier figures are marked **(last)**. Right-click an ELO cell for its source.
 - **Older replays.** **Import file…** adds one saved game from any folder. **Scan replays** reads the newest files in your saved folder, 50 by default and up to 500. A replay can create a match even if LobbyWatch was closed or you installed it later. Copies with the same replay content update one match. Rescanning cannot recreate a missed scoreboard or an overwritten final save.
-- **Overall W/L** counts personal wins and losses across counted history; in Advanced mode, **With you** and **Against you** split records as teammate vs opponent.
+- **Overall W/L** shows that player’s personal record. In Advanced mode, **Your W/L with** and **Your W/L vs.** show your own wins and losses when you played on the same team and on opposite teams. Each player’s early departures count separately.
 - **Personal ratings vs experimental local skill:** Set your **1–5 rating**, **Avoid / ban list (local)** flag (a private reminder only—never an automatic kick or report), and note, then press **Ctrl+S** to save them. LobbyWatch’s calculated local skill estimate is **experimental and off by default**; enable **Settings → General → Show local skill estimates (experimental)** to display it alongside your ratings. It is always kept separate from game-reported ELO.
 
 ---
@@ -470,17 +485,18 @@ When **Settings → General → Show match review after a game** is enabled, Lob
 
 **Recovery is manual.** In **Matches**, select a participant to see **ELO evidence** under **Result evidence**. The newest eligible observation supplies Last ELO. An unconfirmed board showing 2024 (+2) supplies 2024. An opening of 2024 confirms a resulting 2026, while an opening of 2022 confirms 2024. The signed change alone cannot settle the ending. Ignored games, interrupted recordings, cheat maps and games held for map review cannot replace an earlier eligible reading.
 
-**Import file…** reads a saved replay locally. Use it for moved or renamed files. Set the replay folder in **Replay options** and open **Matches → Replay options → Legion stats…** for the three recovery scopes.
+**Import file…** reads a saved replay locally. Use it for moved or renamed files. Open **Matches → Replay options → Legion stats…** to preview missing starting stats.
 
-- **Recover this player's ELO** checks the participant in the selector.
-- **Recover this game's ELO** checks outstanding participants in the selected match.
-- **Recover missing ELO from history** includes older recorded games outside the current filter.
+- **Preview this player in this game** checks the participant in the selector.
+- **Preview this game** checks outstanding participants in the selected match.
+- **Choose multiple replays…** imports up to 64 selected replay files locally before asking about online recovery.
+- **Preview all missing stats in history** includes older recorded games outside the current filter. Set the replay folder in **Replay options** first.
 
 Review the number of games and player records, destination and data categories. Confirm only the operation you want. Each retry checks only missing eligible records. Cancel stops the batch and keeps previous successes and local imports. After a busy response, wait for the indicated retry delay. Open **import issues** to see individual problems.
 
 The service returns starting ELO, games played, wins and early departures. **Result evidence** shows the available starting values. These counters describe games before this replay. They cannot by themselves establish who won, who left, a final ELO or an ELO change. Comparing consecutive, compatible records can support an earlier result. If a version is unsupported or a startup pair is missing, ordinary local import still works for readable files.
 
-**Privacy.** Each request asks for confirmation before sending username information, sync codes and game counts. These can identify players. The service also sees your IP address. Full BattleTags, replay files, chat and personal notes stay on this PC.
+**Privacy.** Confirm once for the previewed operation. LobbyWatch groups whole games into requests of up to 24 player records each. The service receives information derived from usernames, sync codes and game counts. These can identify players. The service also sees your IP address. Full BattleTags, replay files, chat and personal notes stay on this PC.
 
 **Command line.** Run this from the package folder to preview a request. Type `SEND` to confirm. Omit `--player 'Example#1234'` for all outstanding participants.
 

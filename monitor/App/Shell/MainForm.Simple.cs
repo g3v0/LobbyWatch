@@ -18,7 +18,8 @@ internal sealed partial class MainForm
     };
     readonly MonitorHeading monitorHeading = new();
     (string State, string Game) currentHeading = ("Current", "");
-    readonly Size[] viewSizes = [new(810, 640), DefaultWindowSize];
+    static readonly Size SimpleWindowSize = new(810, 740);
+    readonly Size[] viewSizes = [SimpleWindowSize, DefaultWindowSize];
     int viewSize = -1;
     WardButton recent = null!;
     WardButton viewVisitPlayers = null!,
@@ -247,9 +248,10 @@ internal sealed partial class MainForm
         var brand = (TableLayoutPanel)rail.GetControlFromPosition(0, 0)!;
         brand.GetControlFromPosition(1, 0)!.Font = advanced ? AppTheme.Brand : AppTheme.Strong;
         navigation[WorkspaceId.Monitor].Text = advanced ? "Map monitor" : "Current";
-        // In Simple mode the folder command stands alone under Maps.
-        checkFolder.Margin = advanced ? new(18, 0, 0, 0) : Padding.Empty;
-        int railWidth = advanced ? 204 : 166;
+        int railWidth = Math.Max(
+            advanced ? 204 : 166,
+            windowAction.SizeForCaption("Open in window").Width + rail.Padding.Horizontal
+        );
         foreach (var (item, row, advancedOnly) in navigationRows)
         {
             bool shown = item == recent ? !advanced : advanced || !advancedOnly;
@@ -261,7 +263,9 @@ internal sealed partial class MainForm
             }
             if (item is not WardButton button)
             {
-                row.Height = item.Font.Height + item.Margin.Vertical;
+                row.Height =
+                    Math.Max(item.Font.Height, TextRenderer.MeasureText(item.Text, item.Font).Height)
+                    + item.Margin.Vertical;
                 continue;
             }
             var preferred = button.GetPreferredSize(Size.Empty);
@@ -290,15 +294,20 @@ internal sealed partial class MainForm
         if (!opening)
             viewSizes[viewSize] = old.Size;
         viewSize = next;
-        MinimumSize = advanced ? new(1160, 680) : new(740, 580);
-        var target = viewSizes[next];
+        MinimumSize = advanced ? new(1160, 710) : new(740, 580);
+        if (!opening && WindowState != FormWindowState.Normal)
+            return;
+
+        // A user-enlarged Simple window takes precedence over the last Advanced size.
+        bool enlarged = old.Width > SimpleWindowSize.Width || old.Height > SimpleWindowSize.Height;
+        var target = !opening && advanced && enlarged ? old.Size : viewSizes[next];
         var size = new Size(
             Math.Clamp(target.Width, MinimumSize.Width, Math.Max(area.Width, MinimumSize.Width)),
             Math.Clamp(target.Height, MinimumSize.Height, Math.Max(area.Height, MinimumSize.Height))
         );
         if (opening)
             Size = size;
-        else
+        else if (size != old.Size)
         {
             int x = Math.Clamp(old.X, area.Left, Math.Max(area.Left, area.Right - size.Width));
             int y = Math.Clamp(old.Y, area.Top, Math.Max(area.Top, area.Bottom - size.Height));

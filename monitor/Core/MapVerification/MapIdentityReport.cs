@@ -205,6 +205,7 @@ public sealed record OfficialNameCheck(
             _ => Status?.Flag ?? MapFlags.None,
         };
     public ReleaseStatus? Status { get; init; }
+    internal string? ClaimedFamily { get; init; }
     public bool Withdrawn { get; init; }
     public static readonly OfficialNameCheck None = new(OfficialNameResult.None);
 

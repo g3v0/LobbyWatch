@@ -81,7 +81,7 @@ internal sealed partial class MatchHistoryForm
                         session.EndedUtc,
                         session.Title,
                         person?.Result ?? review.Result,
-                        review.Source,
+                        review.DiscardedMap ? "Discarded" : review.Source,
                         "-",
                         person?.HasReportedElo == true ? person.GameElo : "-",
                         "-"
@@ -89,6 +89,7 @@ internal sealed partial class MatchHistoryForm
                     {
                         EloHelp = person?.EloHelp ?? "Choose a player to see game ELO.",
                         Standing = standing.Standing,
+                        Mismatch = mapMismatch?.Invoke(session.MapSha1, session.MapFile),
                         MapSha1 = session.MapSha1,
                         Host = GameText.Plain(session.Host),
                         MapName = GameText.Plain(session.MapName),
@@ -99,7 +100,7 @@ internal sealed partial class MatchHistoryForm
         return rows.OrderByDescending(row => row.RecordedAt).ToArray();
     }
 
-    static MatchRow ReplayRow(
+    MatchRow ReplayRow(
         MatchLedger ledger,
         ResolvedMatch game,
         PostGameSession? observed,
@@ -127,12 +128,16 @@ internal sealed partial class MatchHistoryForm
             length = observed?.MissedStart == true ? "—" : "~" + length;
         string title = observed?.Title ?? GameText.Plain(match.LobbyName.Length > 0 ? match.LobbyName : match.MapName);
         var report = person == null ? null : ledger.GetGameElo(game, person);
+        var mismatch = mapMismatch?.Invoke(match.MapSha1, match.MapFile);
         return new(
             match.Id,
             match.SavedUtc,
             title,
             result,
-            scoreOnly ? "Score screen" : game.Source,
+            game.Map.Standing == MapStanding.Cheat ? "Discarded"
+                : game.ShortRecording ? (mismatch == null ? "Not counted" : "Under 2 min")
+                : scoreOnly ? "Score screen"
+                : game.Source,
             skill,
             report?.Formatted ?? "—",
             length
@@ -141,6 +146,9 @@ internal sealed partial class MatchHistoryForm
             HistoryKey = observed?.Id ?? match.Id,
             EloHelp = report?.Help ?? "Choose a player to see game ELO.",
             Standing = game.Map.Standing,
+            Excluded = game.Result == MatchResultKind.Excluded,
+            ShortRecording = game.ShortRecording,
+            Mismatch = mismatch,
             MapSha1 = match.MapSha1,
             Host = GameText.Plain(string.IsNullOrEmpty(observed?.Host) ? match.Host : observed.Host),
             MapName = GameText.Plain(match.MapName),

@@ -494,31 +494,18 @@ public sealed partial class MatchLedger
 
     public ReviewRecord PlayerRecord(BattleTag player, BattleTag? owner)
     {
-        WinLoss overall = default,
-            together = default,
-            against = default;
-        int gamesLeft = 0;
+        // Use the same personal outcomes as the hover card. A leaver and
+        // their opponent can both lose, so inverting the opponent is unsafe.
+        var record = Summary(player, null, owner);
         bool split = owner != null && player.Key != owner.Key;
-        foreach (var (game, participant) in byPlayer.GetValueOrDefault(player.Key) ?? [])
+        return new(
+            new(record.Wins, record.Losses),
+            split ? new WinLoss(record.TogetherWins, record.TogetherLosses) : null,
+            split ? new WinLoss(record.AgainstWins, record.AgainstLosses) : null
+        )
         {
-            if (game.Result != MatchResultKind.Excluded && game.LeftEarly(participant))
-                gamesLeft++;
-            string? result = game.RecordResultFor(participant);
-            if (!PlayerMatchResult.IsWinOrLoss(result))
-                continue;
-            bool won = result == PlayerMatchResult.Win;
-            overall = overall.Add(won);
-            if (!split)
-                continue;
-            var me = game.Match.Players.FirstOrDefault(p => Key(p.BattleTag) == owner!.Key);
-            if (me == null)
-                continue;
-            if (me.Team == participant.Team)
-                together = together.Add(won);
-            else
-                against = against.Add(won);
-        }
-        return new(overall, split ? together : null, split ? against : null) { GamesLeft = gamesLeft };
+            GamesLeft = record.EarlyExits,
+        };
     }
 
     struct ResultTotals

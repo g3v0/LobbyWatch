@@ -25,6 +25,26 @@ internal sealed partial class MainForm
         quickRoster.AutoResizeRows(DataGridViewAutoSizeRowsMode.AllCellsExceptHeaders);
     }
 
+    // Hold the real layout steady for the compositor, even on a very fast disk.
+    internal async Task CaptureFolderProgress(Func<Task> capture)
+    {
+        if (!preview || notifications || FolderCheck is not { } page || scanning)
+            throw new InvalidOperationException("Progress capture requires an idle preview folder page.");
+        page.BeginCheck();
+        BeginScan("Checking map folder");
+        try
+        {
+            ShowFolderProgress(103, 228);
+            await capture();
+        }
+        finally
+        {
+            EndScan();
+            operation.Text = "Ready";
+            page.EndCheck(null, new MapFolderReview(catalog, official, scanner.RulesVersion));
+        }
+    }
+
     // The simulated publisher lists a replacement for beta2. Its synthetic digest must be the
     // sole current reference while the real beta2 stays available as an earlier recorded upload.
     internal void DiagnosticUseFixturePublisher()

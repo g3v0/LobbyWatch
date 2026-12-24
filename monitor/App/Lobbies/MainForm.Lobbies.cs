@@ -79,12 +79,20 @@ internal sealed partial class MainForm
         }
     }
 
-    HostSummary HostingFor(string raw)
+    HostSummary HostingFor(string raw) => HostingFor(raw, settings.Presentation.HostWarnings);
+
+    HostWarning OverlayHostMark(string raw) =>
+        HostingFor(raw, settings.Presentation.HostWarnings, iconOnly: true).Warning;
+
+    HostSummary HostingFor(string raw, HostWarningSettings? overlay, bool iconOnly = false)
     {
         if (!BattleTag.TryParse(GameText.Plain(raw), out var tag) || tag == null || HostOwner.IsOwner(tag))
             return default;
         EnsurePlayerNotes();
-        return new(hostHistory.For(tag), playerNotes?.Find(tag)?.Avoid == true);
+        var note = playerNotes?.Find(tag);
+        // With warnings off, painting a list of icons only needs the user's notes.
+        var record = iconOnly && overlay is { Enabled: false } ? default : hostHistory.For(tag);
+        return overlay == null ? new(record, note?.Avoid == true) : HostSummary.ForOverlay(record, note, overlay);
     }
 
     /// <summary>A saved record in a line: Avoid, the user's 1–5 rating, the note.</summary>
@@ -404,6 +412,7 @@ internal sealed partial class MainForm
             && search.TextLength == 0
             && !showingCreateGame
             && !settings.Presentation.AdvancedMode
+            && watcher == null
             && visits.All.Count == 0
             && maps.Count == 0;
         gettingStarted.SetVisible(firstUse);

@@ -45,7 +45,10 @@ public sealed record MapReviewItem(
     public ReleaseStatus? VersionStatus { get; init; }
 }
 
-public sealed record MapReplacement(string Url, bool Direct, OfficialRelease? Release, string LocalPath);
+public sealed record MapReplacement(string Url, bool Direct, OfficialRelease? Release, string LocalPath)
+{
+    internal string? ClaimedHash { get; init; }
+}
 
 public sealed record OlderRelease(string Family, string Version, string NewestThree, string Destination);
 
@@ -146,6 +149,14 @@ public sealed partial class MapFolderReview(Catalog catalog, OfficialSources sou
         return Classify(root, maps, token);
     }
 
+    // A scheduled or manual publisher refresh may finish after a folder check.
+    // Recompute download suggestions from the checked hashes without rescanning.
+    public MapReviewResult RefreshOffers(MapReviewResult review)
+    {
+        var offers = MapReleaseOffer.Missing(sources.Snapshot, review.Files, DateTime.UtcNow);
+        return offers.SequenceEqual(review.Offers) ? review : review with { Offers = offers };
+    }
+
     internal MapReviewResult Classify(string root, List<ReviewedFile> maps, CancellationToken token)
     {
         var lookup = new MapReputationLookup(catalog, ScanService.EngineVersion, rulesVersion, sources);
@@ -176,6 +187,8 @@ public sealed partial class MapFolderReview(Catalog catalog, OfficialSources sou
 
             var ordered = OrderCopies(group, original);
             var preferred = ordered[0].File!;
+            var warning = snapshot.Definitions?.Find(group.Key);
+            string? warnedFamily = warning?.Classification == "known_cheat" ? warning.Family : null;
             foreach (var map in ordered)
             {
                 var claim = MapIdentityReport.OfficialName(
@@ -199,8 +212,15 @@ public sealed partial class MapFolderReview(Catalog catalog, OfficialSources sou
                         VersionStatus = known.Kind == MapReputationKind.KnownCheat ? null : claim.Status,
                         Replacement =
                             pending != null ? new MapReplacement(MapCatalogs.StrikePage, false, null, "")
-                            : mismatch == null ? null
-                            : FindReplacement(mismatch, lookup, releases, copies),
+                            : mismatch == null && warnedFamily == null ? null
+                            : FindReplacement(
+                                snapshot,
+                                mismatch ?? OfficialNameCheck.None,
+                                warnedFamily,
+                                lookup,
+                                releases,
+                                copies
+                            ),
                         Older = mismatch == null ? SuggestMove(older, root, map, known) : null,
                     }
                 );
@@ -283,7 +303,9 @@ public sealed partial class MapFolderReview(Catalog catalog, OfficialSources sou
     }
 
     static MapReplacement? FindReplacement(
+        OfficialSnapshot snapshot,
         OfficialNameCheck claim,
+        string? warnedFamily,
         MapReputationLookup lookup,
         ILookup<string, OfficialRelease> releases,
         ILookup<string, ReviewedFile> copies
@@ -295,7 +317,7 @@ public sealed partial class MapFolderReview(Catalog catalog, OfficialSources sou
             .Select(f => f.Sha256)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
-        if (hashes.Length > 1)
+        if (hashes.Length > 1 && warnedFamily == null)
         {
             // A shared releases index is useful here. Never send a player to a
             // version-specific link, or derive a URL from the map's own text.
@@ -305,24 +327,29 @@ public sealed partial class MapFolderReview(Catalog catalog, OfficialSources sou
             return pages is [string page] ? new(page, false, null, "") : null;
         }
 
-        if (hashes.Length == 0)
-            return PublisherPage(claim);
-
-        string hash = hashes[0];
-        if (lookup.LookupSha256(hash).Kind == MapReputationKind.KnownCheat)
-            return null;
-        var release = releases[hash].OrderByDescending(r => ReviewedDefinitions.Https(r.AssetUrl)).FirstOrDefault();
-
+        var exact =
+            hashes.Length == 1
+                ? releases[hashes[0]].FirstOrDefault(r => warnedFamily == null || r.Family == warnedFamily)
+                : null;
+        string? family = warnedFamily ?? exact?.Family ?? claim.ClaimedFamily;
+        // A verified local comparison stays available without recommending
+        // the download of an obsolete file. Newer installs have their own Updates row.
+        var release =
+            exact != null && copies.Contains(exact.Sha256) ? exact
+            : family == null ? null
+            : PublisherVersionClaim.LatestStable(snapshot, family, exact);
         if (release == null)
-            return PublisherPage(claim);
-        string local = copies[hash].Select(m => m.Path).FirstOrDefault() ?? "";
+            return warnedFamily == null && exact == null ? PublisherPage(claim) : null;
+        if (lookup.LookupSha256(release.Sha256).Kind == MapReputationKind.KnownCheat)
+            return null;
+        string local = copies[release.Sha256].Select(m => m.Path).FirstOrDefault() ?? "";
         bool direct = ReviewedDefinitions.Https(release.AssetUrl);
         string link =
             direct ? release.AssetUrl
             : ReviewedDefinitions.Https(release.Source) ? release.Source
             : "";
         if (local.Length > 0 || link.Length > 0)
-            return new(link, direct, release, local);
+            return new(link, direct, release, local) { ClaimedHash = exact?.Sha256 };
 
         return PublisherPage(claim);
     }

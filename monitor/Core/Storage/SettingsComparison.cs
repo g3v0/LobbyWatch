@@ -101,6 +101,10 @@ public static class SettingsComparison
             Add("Offer updates at startup", p.OfferMapUpdates);
             section = "In game";
             Add("Lobby verdict icons", p.LobbyRows);
+            Add("Automatic host warnings", p.HostWarnings.Enabled);
+            Add("Minimum host sessions", p.HostWarnings.MinimumSessions);
+            Add("Fake sessions above", $"{p.HostWarnings.OverallPercent}%");
+            Add($"Fake sessions in last {HostRecord.RecentWindow}", p.HostWarnings.RecentFake);
             Add("Joined lobby annotations", p.JoinedLobbyAnnotations);
             Add("HUD shortcut", p.HudShortcut);
             Add("Show card in HUD", p.HudShowsCard);

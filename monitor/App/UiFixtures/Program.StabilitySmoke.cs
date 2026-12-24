@@ -241,6 +241,14 @@ internal static partial class Program
                 await Idle("Simple current map and roster", verify: () =>
                     simpleRoster.Visible && !history.Visible ? null : "current and history are mixed"
                 );
+                Click(form, "CheckMapFolder");
+                var draftPath = (TextBox)form.Controls.Find("FolderCheckPath", true).Single();
+                draftPath.Text = Path.Combine(state, "One-off");
+                await Idle("Simple folder check preserves the draft", verify: () =>
+                    draftPath.Visible && draftPath.Text == Path.Combine(state, "One-off")
+                        ? null
+                        : "the check path changed while idle"
+                );
                 Click(form, "MenuAction.Recent");
                 await Idle("Simple history with map icons", verify: () =>
                     history.Visible

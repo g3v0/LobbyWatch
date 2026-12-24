@@ -171,7 +171,7 @@ internal sealed class SetupWizard : Form
                         "LobbyWatch reads menu messages, specific parts of game memory and local maps. It saves lobby and player history on this PC and checks for map definitions online."
                     ),
                     Copy(
-                        "Turn monitoring off to start paused. You can still use Check folder… to verify downloaded maps."
+                        "Turn monitoring off to start paused. You can still use Check folder to verify downloaded maps."
                     )
                 )
             ),

@@ -7,11 +7,29 @@ internal enum HostWarning
     None = 0,
     Avoid = 1,
     Cheater = 2,
+    Saved = 4,
 }
 
 internal readonly record struct HostSummary(HostRecord Record, bool Avoid)
 {
-    public HostWarning Warning => (Avoid ? HostWarning.Avoid : 0) | (Record.Cheater ? HostWarning.Cheater : 0);
+    // History uses its original classification. Live surfaces use the overlay preferences.
+    (bool Overall, bool Recent) Warnings { get; init; } = (Record.OverallMajority, Record.RecentMajority);
+    bool Saved { get; init; }
+
+    public static HostSummary ForOverlay(HostRecord record, PlayerNote? note, HostWarningSettings settings) =>
+        new(record, note?.Avoid == true)
+        {
+            Warnings = settings.Evaluate(record),
+            Saved = note?.PersonalRating != null || !string.IsNullOrWhiteSpace(note?.Note),
+        };
+
+    public HostWarning Warning =>
+        (Warnings.Overall || Warnings.Recent ? HostWarning.Cheater : HostWarning.None)
+        | (
+            Avoid ? HostWarning.Avoid
+            : Saved ? HostWarning.Saved
+            : HostWarning.None
+        );
     public string Counts =>
         $"{Record.Legit} legit · {Record.Fake} fake"
         + (Record.Uncredited > 0 ? $" · {Record.Uncredited} legit excluded from sessions" : "")
@@ -26,7 +44,7 @@ internal readonly record struct HostSummary(HostRecord Record, bool Avoid)
                 : ""
         );
     public string Reason =>
-        (Record.OverallMajority, Record.RecentMajority) switch
+        Warnings switch
         {
             (true, true) when Record.Sessions > HostRecord.RecentWindow =>
                 $"Fake listings in {Record.FakeSessions} of {Record.Sessions} sessions, including {Record.RecentFake} of the last {HostRecord.RecentWindow}",
@@ -37,9 +55,14 @@ internal readonly record struct HostSummary(HostRecord Record, bool Avoid)
     public string Detail =>
         string.Join(
             "\r\n",
-            new[] { Avoid ? "On your Avoid list" : "", Reason, Record.Total > 0 ? "Hosted maps: " + Counts : "" }.Where(
-                s => s.Length != 0
-            )
+            new[]
+            {
+                Avoid ? "On your Avoid list"
+                : Saved ? "You saved a note or rating for this host"
+                : "",
+                Reason,
+                Record.Total > 0 ? "Hosted maps: " + Counts : "",
+            }.Where(s => s.Length != 0)
         );
 }
 

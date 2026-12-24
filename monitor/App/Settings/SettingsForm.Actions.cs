@@ -275,7 +275,8 @@ internal sealed partial class SettingsForm
                 ? "This enables menu, local file and game memory checks. LobbyWatch will connect without asking when monitoring is on."
             : page == displaysPage
                 ? "The desktop badge will stop appearing automatically. Placement and opacity will return to their defaults."
-            : page == gamePage ? "Lobby icons, joined-lobby annotations and the HUD shortcut will turn on."
+            : page == gamePage
+                ? "Lobby icons, joined-lobby annotations and the HUD shortcut will turn on. Automatic host warnings will turn off."
             : "Custom labels, colors, tray notifications and sounds will return to their defaults.";
         var dialog = new Form
         {
@@ -385,6 +386,7 @@ internal sealed partial class SettingsForm
         else if (page == gamePage)
         {
             lobbyRows.SelectedIndex = (int)p.LobbyRows;
+            LoadHostWarnings(p.HostWarnings);
             roomAnnotations.Checked = p.JoinedLobbyAnnotations;
             hudShortcut.Checked = p.HudShortcut;
             hudShowsCard.Checked = p.HudShowsCard;

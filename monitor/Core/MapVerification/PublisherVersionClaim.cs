@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace LobbyWatch;
@@ -46,19 +48,101 @@ internal static class PublisherVersionClaim
         );
     }
 
+    // Comparison only. Never use this key for paths, lobby identity, display or trust.
+    // Compatibility decomposition covers full-width and mathematical forms. Fold
+    // common Greek/Cyrillic lookalikes in the Latin publisher names we support.
+    internal static string ComparisonText(string label)
+    {
+        if (label.Length is 0 or > 1024)
+            return "";
+        if (label.All(char.IsAscii))
+            return GameText.Plain(label).Trim();
+        string text;
+        try
+        {
+            text = label.Normalize(NormalizationForm.FormKD);
+        }
+        catch (ArgumentException)
+        {
+            return "";
+        }
+        var result = new StringBuilder(text.Length);
+        foreach (var rune in text.EnumerateRunes())
+        {
+            if (
+                Rune.GetUnicodeCategory(rune)
+                    is UnicodeCategory.Format
+                        or UnicodeCategory.NonSpacingMark
+                        or UnicodeCategory.EnclosingMark
+                        or UnicodeCategory.SpacingCombiningMark
+                || rune.Value is 0x115f or 0x1160 or 0x2800 or 0x3164 or 0xffa0
+            )
+                continue;
+            if (Rune.IsWhiteSpace(rune))
+                result.Append(' ');
+            else if (!rune.IsBmp)
+                result.Append(rune.ToString());
+            else
+                result.Append(
+                    (char)rune.Value switch
+                    {
+                        'А' or 'а' or 'Α' or 'α' => 'a',
+                        'В' or 'Β' => 'b',
+                        'С' or 'с' or 'Ϲ' or 'ϲ' => 'c',
+                        'ԁ' => 'd',
+                        'Е' or 'е' or 'Ε' or 'ε' => 'e',
+                        'ɡ' => 'g',
+                        'Н' or 'Η' => 'h',
+                        'І' or 'і' or 'Ι' or 'ι' or 'ı' => 'i',
+                        'Ј' or 'ј' => 'j',
+                        'Κ' or 'К' or 'к' => 'k',
+                        'Ӏ' or 'ӏ' or 'ℓ' => 'l',
+                        'М' or 'Μ' => 'm',
+                        'Ν' => 'n',
+                        'О' or 'о' or 'Ο' or 'ο' => 'o',
+                        'Р' or 'р' or 'Ρ' or 'ρ' => 'p',
+                        'Ѕ' or 'ѕ' => 's',
+                        'Т' or 'т' or 'Τ' or 'τ' => 't',
+                        'ν' or 'ѵ' => 'v',
+                        'Х' or 'х' or 'Χ' or 'χ' => 'x',
+                        'У' or 'у' or 'Υ' => 'y',
+                        'Ζ' => 'z',
+                        '‐' or '‑' or '–' or '−' => '-',
+                        var c => c,
+                    }
+                );
+        }
+        return GameText.Plain(result.ToString()).Trim();
+    }
+
+    // "1.26 2x" describes a variant. Joining the words first produces "1.262x",
+    // which sorts after 1.95. Compact filenames can already have that spelling.
+    // Never use the base number alone as a claim to the publisher's original upload.
+    static readonly Regex TowerMultiplier = new(
+        @"^Tower[_-]*Survivors[_-]*(?:v\.?[_-]*)?(?:(?<base>" + Number + @")[_-]*)?\(?(?:2[x×]|[x×]2)\)?$",
+        IgnoreCase
+    );
+
+    static string? TowerVariant(string text)
+    {
+        var match = TowerMultiplier.Match(Regex.Replace(text, @"\s+", ""));
+        return match.Success ? match.Groups["base"].Value : null;
+    }
+
     internal static string? Claimed(string family, string label)
     {
         if (label.Length is 0 or > 512)
             return null;
         static string Compact(string value) => value.Replace(" ", "").Replace("_", "").Replace("-", "");
-        string text = GameText.Plain(label).Trim();
+        string text = ComparisonText(label);
+        if ((family is "Tower Survivors" or "TowerSurvivors") && TowerVariant(text) != null)
+            return null;
         if (family == "Legion TD")
-            text = Regex.Replace(
-                text,
-                @"[ _]+Team[ _]+OZE$",
-                "",
-                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
-            );
+        {
+            text = Regex.Replace(text, @"\s+", "");
+            text = Regex.Replace(text, @"[_-]*Team[_-]*OZE!?$", "", IgnoreCase);
+            text = Regex.Replace(text, @"^Legion[_-]*TD[_-]*W3C", "LegionTD", IgnoreCase);
+        }
         if (family == "Battle Tanks")
         {
             text = Regex.Replace(text, @"[ _]+Protected$", "", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -69,7 +153,7 @@ internal static class PublisherVersionClaim
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
             );
         }
-        var match = ClaimParts.Match(text);
+        var match = ClaimParts.Match(Regex.Replace(text, @"\s+", ""));
         if (!match.Success)
             return null;
         string stem = Compact(match.Groups["family"].Value);
@@ -90,7 +174,7 @@ internal static class PublisherVersionClaim
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<OfficialSnapshot, Series[]> SeriesBySnapshot =
         new();
 
-    static string Key(string label) => new(label.Where(char.IsLetterOrDigit).ToArray());
+    static string Key(string label) => new(ComparisonText(label).Where(char.IsLetterOrDigit).ToArray());
 
     // Only positive publisher identities establish a release history. A cheat labelled
     // "2.0", a community claim or a freshly downloaded definitions file cannot advance it.
@@ -114,6 +198,8 @@ internal static class PublisherVersionClaim
             return null;
         if (family is "YouTD" or "DBZ Tribute Elite")
         {
+            if (claimed)
+                label = ComparisonText(label);
             if (claimed && !Key(label).StartsWith(Key(family), StringComparison.OrdinalIgnoreCase))
                 return null;
             var parts = (family == "YouTD" ? YouTd : Elite).Match(label);
@@ -133,6 +219,21 @@ internal static class PublisherVersionClaim
             }
             rank.Letter = parts.Groups["classic"].Value.ToLowerInvariant();
             return new(number + rank.Letter, "Classic", rank);
+        }
+        if (claimed && family == "Legion TD")
+        {
+            // Old pre-OZE betas use a letter after the build number, e.g. 1.8 Beta 51c.
+            // Keep that distinct from the publisher's ordinary numbered betas.
+            var legacy = Regex.Match(
+                ComparisonText(label),
+                @"^Legion[\s_-]*TD[\s_-]*v?([0-9]{1,6}\.[0-9]{1,6})[\s_-]*beta[\s_-]*([0-9]{1,4})([a-z])$",
+                IgnoreCase
+            );
+            if (legacy.Success && Order(legacy.Groups[1].Value + "-beta" + legacy.Groups[2].Value) is { } beta)
+            {
+                beta.Letter = legacy.Groups[3].Value.ToLowerInvariant();
+                return new($"{legacy.Groups[1].Value} Beta {beta.Serial}{beta.Letter}", "", beta);
+            }
         }
         string? version = claimed ? Claimed(family, label) : label.TrimStart('v', 'V');
         return version != null && Order(version) is { } order ? new(version, "", order) : null;
@@ -252,7 +353,11 @@ internal static class PublisherVersionClaim
             }
             var fromFile = Read(file);
             var fromTitle = Read(title);
-            if (fromFile != null && fromTitle != null && fromFile != fromTitle)
+            if (
+                fromFile != null
+                && fromTitle != null
+                && (fromFile.Track != fromTitle.Track || fromFile.Rank != fromTitle.Rank)
+            )
                 return null;
             string family = series.Family;
             if ((fromFile ?? fromTitle) is not { } claim || listed.Contains(Identity(family, claim)))
@@ -284,6 +389,52 @@ internal static class PublisherVersionClaim
     internal static ReleaseStatus? Older(OfficialSnapshot snapshot, string hash) => Versions(snapshot).Older(hash);
 
     internal static string? Current(OfficialSnapshot snapshot, string hash) => Versions(snapshot).Current(hash);
+
+    // Cleanup recommends a playable stable release. A warning supplies a
+    // family, never a trusted version, asset URL or digest. Use the publisher's
+    // edition and tileset when available and refuse ambiguous replacements.
+    internal static OfficialRelease? LatestStable(OfficialSnapshot snapshot, string family, OfficialRelease? reference)
+    {
+        static string? Edition(OfficialRelease release) =>
+            release.Definition?.Edition
+            ?? (
+                release.Repository == GitHubPublisher.Legion
+                    ? release.Name.Contains("_W3C_", StringComparison.OrdinalIgnoreCase)
+                        ? "W3Champions"
+                        : "Battle.net"
+                    : null
+            );
+        var listed = snapshot
+            .AllReleases.Where(r => r.Family == family && r.SeriesRelease && !r.Prerelease && !r.Superseded)
+            .Select(r => (Release: r, Tag: ParseTag(family, r.Version, false)))
+            .Where(x => x.Tag is { Rank.Stage: >= 0 })
+            .Where(x =>
+                reference == null
+                || (
+                    Edition(x.Release) == Edition(reference)
+                    && x.Release.Definition?.Tileset == reference.Definition?.Tileset
+                    && x.Tag!.Track == ParseTag(family, reference.Version, false)?.Track
+                )
+            )
+            .ToArray();
+        if (
+            listed.Length == 0
+            || listed
+                .Select(x => (x.Tag!.Track, Edition(x.Release), x.Release.Definition?.Tileset))
+                .Distinct()
+                .Skip(1)
+                .Any()
+        )
+            return null;
+        var latest = listed.Max(x => x.Tag!.Rank);
+        var candidates = listed
+            .Where(x => x.Tag!.Rank == latest)
+            .Select(x => x.Release)
+            .OrderByDescending(r => ReviewedDefinitions.Https(r.AssetUrl))
+            .DistinctBy(r => r.Sha256, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        return candidates is [var only] && Digests.IsSha256(only.Sha256) ? only : null;
+    }
 
     static Series[] SupportedSeries(OfficialSnapshot snapshot) =>
         snapshot
@@ -364,27 +515,19 @@ internal static class PublisherVersionClaim
     // as just "Legion TD". This only affects inference about an unlisted file.
     // Exact release names, signed warnings and publisher bytes are checked separately.
     static readonly Regex LegionEdition = new(
-        @"^legiontd(?:v?[0-9]{1,6}(?:[a-z])?)?(?:mega|crazy)(?:td)?(?:v?[0-9]|$)",
+        @"^legiontd(?:v?[0-9]{1,6}(?:[a-z])?)?(?:mega|crazy|war|ozlab)(?:td)?(?:v?[0-9]|sx[0-9]|$)",
         IgnoreCase
     );
 
     static bool SeparateEdition(string fileKey, string titleKey)
     {
         static bool Fork(string key) => key.Length <= 512 && LegionEdition.IsMatch(key);
-        static bool Generic(string key) => key.Equals("LegionTD", StringComparison.OrdinalIgnoreCase);
         if (
             fileKey.Contains("TeamOZE", StringComparison.OrdinalIgnoreCase)
             || titleKey.Contains("TeamOZE", StringComparison.OrdinalIgnoreCase)
         )
             return false;
-        return Fork(fileKey)
-                && (
-                    Fork(titleKey)
-                    || Generic(titleKey)
-                    || !titleKey.StartsWith("LegionTD", StringComparison.OrdinalIgnoreCase)
-                )
-            || Fork(titleKey)
-                && (Generic(fileKey) || !fileKey.StartsWith("LegionTD", StringComparison.OrdinalIgnoreCase));
+        return Fork(fileKey) || Fork(titleKey);
     }
 
     sealed class Withdrawals
@@ -486,11 +629,17 @@ internal static class PublisherVersionClaim
             return Uncertain(snapshot, old);
         }
         var series = SeriesBySnapshot.GetValue(snapshot, SupportedSeries);
-        string fileKey = Key(Path.GetFileNameWithoutExtension(MapFileNames.Released(leaf)));
+        string stem = Path.GetFileNameWithoutExtension(MapFileNames.Released(leaf));
+        string fileKey = Key(stem);
         string titleKey = Key(title);
         var match = series.FirstOrDefault(s => ClaimsSeries(s, titleKey))
             ?? series.FirstOrDefault(s => ClaimsSeries(s, fileKey));
-        if (match?.Family == "Legion TD" && SeparateEdition(fileKey, titleKey))
+        if (
+            match?.Family == "Legion TD"
+            && SeparateEdition(fileKey, titleKey)
+            && Claimed(match.Family, stem) == null
+            && Claimed(match.Family, title) == null
+        )
             return null;
         if (match != null)
         {
@@ -555,8 +704,13 @@ internal static class PublisherVersionClaim
                 c.Family.Equals(match.Family, StringComparison.OrdinalIgnoreCase) && Recent(c.CheckedUtc, now)
             )
             .MaxBy(c => c.CheckedUtc);
-        var status = Versions(snapshot)
-            .Unlisted(match, Path.GetFileNameWithoutExtension(MapFileNames.Released(leaf)), title, check);
+        // An explicitly marked variant can be unlisted without being a future
+        // release. Exact filename/title comparisons and known hashes run first.
+        var variant =
+            match.Family == "Tower Survivors"
+                ? TowerVariant(ComparisonText(title)) ?? TowerVariant(ComparisonText(stem))
+                : null;
+        var status = variant == null ? Versions(snapshot).Unlisted(match, stem, title, check) : null;
         if (status?.Flag == MapFlags.AnnouncedVersion)
             return new(
                 OfficialNameResult.UnrecognizedFile,
@@ -569,15 +723,22 @@ internal static class PublisherVersionClaim
                 Status = status,
                 ListReadUtc = check.CheckedUtc,
             };
+        string reason = $"The {basis} matches no known official release of {match.Family}.";
+        if (variant != null)
+        {
+            string version = variant.Length == 0 ? "" : $" {variant}";
+            reason = $"The name indicates a 2x variant of {match.Family}{version}. {reason}";
+        }
         return new(
             OfficialNameResult.UnrecognizedFile,
             match.Family,
-            Conclusion: status?.Detail ?? $"The {basis} matches no known official release of {match.Family}.",
+            Conclusion: status?.Detail ?? reason,
             Source: match.Source
         )
         {
             By = by,
             Basis = status == null ? basis : "",
+            ClaimedFamily = match.Family,
             Status = status,
             ListReadUtc = match.Releases.Any(r => r.Definition == null) ? snapshot.CheckedFor(match.Family) : default,
             DefinitionsRevision = match.Releases.Any(r => r.Definition != null) ? snapshot.Definitions!.Revision : 0,
@@ -626,6 +787,7 @@ internal static class PublisherVersionClaim
                 )
                 {
                     By = basis,
+                    ClaimedFamily = check.Family,
                     ListReadUtc = check.CheckedUtc,
                 };
             }

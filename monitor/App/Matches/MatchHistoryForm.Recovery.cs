@@ -78,7 +78,9 @@ internal sealed partial class MatchHistoryForm
             return;
         await RunRecovery(async token =>
         {
-            var preview = await service.PrepareRecoveryAsync(dialog.Target, dialog.Player, token);
+            var preview = dialog.Files is { } files
+                ? await service.PrepareFilesAsync(files, null, token)
+                : await service.PrepareRecoveryAsync(dialog.Target, dialog.Player, token);
             if (IsDisposed || token.IsCancellationRequested)
                 return null;
             if (preview.Games == 0)
@@ -141,6 +143,7 @@ internal sealed partial class MatchHistoryForm
 internal sealed class LegionRecoveryDialog : Form
 {
     public string? Target { get; private set; }
+    public string[]? Files { get; private set; }
     public BattleTag? Player { get; private set; }
 
     public LegionRecoveryDialog(
@@ -188,7 +191,7 @@ internal sealed class LegionRecoveryDialog : Form
         );
         Paragraph(RecoveryPreview.PrivacyNotice, AppTheme.Body, AppTheme.Muted);
         Paragraph(
-            "Replay imports stay offline. Choose a player, a game or your history to preview the request. Nothing is sent until you confirm."
+            "Choose up to 64 replay files to import locally, or use saved history. Preview all missing stats together. Nothing is sent until you confirm."
         );
         var select = new WheelSafeComboBox
         {
@@ -214,7 +217,7 @@ internal sealed class LegionRecoveryDialog : Form
             );
         if (options.Folder.Length == 0)
             Paragraph("Set a folder in Replay options for history recovery, or import one file to recover that game.");
-        Button Action(string name, string text, bool enabled, string? id, bool individual = false)
+        Button Action(string name, string text, bool enabled, string? id, bool individual = false, bool files = false)
         {
             var b = new WardButton
             {
@@ -225,6 +228,26 @@ internal sealed class LegionRecoveryDialog : Form
             };
             b.Click += (_, _) =>
             {
+                if (files)
+                {
+                    using var choose = new OpenFileDialog
+                    {
+                        Title = "Import up to 64 replays offline and preview missing Legion stats",
+                        InitialDirectory = options.Folder,
+                        Filter = "Saved Warcraft III replays (*.w3g)|*.w3g",
+                        Multiselect = true,
+                        CheckFileExists = true,
+                        RestoreDirectory = true,
+                    };
+                    if (choose.ShowDialog(this) != DialogResult.OK)
+                        return;
+                    if (choose.FileNames.Length > 64)
+                    {
+                        MessageBox.Show(this, "Select up to 64 replays at a time.", Text);
+                        return;
+                    }
+                    Files = choose.FileNames;
+                }
                 if (individual)
                 {
                     if (!BattleTag.TryParse(select.SelectedItem as string ?? "", out var player))
@@ -237,9 +260,16 @@ internal sealed class LegionRecoveryDialog : Form
             layout.Controls.Add(b);
             return b;
         }
-        Action("RecoverPlayer", "Recover this player's ELO", selected && select.Items.Count > 0, match?.Id, true);
-        Action("RecoverSelected", "Recover this game's ELO", selected, match?.Id);
-        Action("RecoverHistory", "Recover missing ELO from history", ready, "");
+        Action(
+            "RecoverPlayer",
+            "Preview this player in this game",
+            selected && select.Items.Count > 0,
+            match?.Id,
+            true
+        );
+        Action("RecoverSelected", "Preview this game", selected, match?.Id);
+        Action("RecoverFiles", "Choose multiple replays…", host.Length > 0, "", files: true);
+        Action("RecoverHistory", "Preview all missing stats in history", ready, "");
         CancelButton = Action("CancelRecovery", "Cancel", true, null);
         AppTheme.Apply(this);
     }

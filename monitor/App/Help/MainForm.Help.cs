@@ -49,8 +49,7 @@ internal sealed partial class MainForm
         Help(
             "CheckMapFolder",
             "Check a map folder",
-            "Check maps directly inside one folder. Guided cleanup lets you recycle or quarantine fake maps, restore verified filenames and get missing official copies. Check several rows or choose Select all to confirm one batch per step. Your configured download folder stays the same.",
-            ScanUnavailable
+            "Review the folder path, start a check and see the results. Browsing here leaves the monitored download folder unchanged."
         );
         Help(
             "MenuAction.LocalMaps",

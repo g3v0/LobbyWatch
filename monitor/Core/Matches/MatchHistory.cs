@@ -233,6 +233,7 @@ public sealed record ResolvedMatch(
         }
     }
     public MapVerdict Map { get; init; } = MapVerdict.NotTracked;
+    public bool ShortRecording { get; init; }
 
     /// <summary>The result is known, but the map file is not, so it moves no rating yet.</summary>
     public bool HeldForMapReview => Map.Standing == MapStanding.Unreviewed;

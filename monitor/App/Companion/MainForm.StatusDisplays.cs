@@ -62,7 +62,8 @@ internal sealed partial class MainForm
                 LobbyMark,
                 game => RowSurface(game, GetForegroundWindow()),
                 CreateGameMarks,
-                host => HostingFor(host).Warning
+                OverlayHostMark,
+                HostNote
             );
             lobbyOverlay.SetPollInterval(settings.Observation.ListIconPollMilliseconds);
         }
@@ -238,7 +239,7 @@ internal sealed partial class MainForm
     internal LobbyRowMark LobbyMark(ListingAssociation item, ListingProofForDisplay? rowProof = null)
     {
         var mark = MapMark(item, rowProof);
-        var warning = HostingFor(item.Listing.Host).Warning;
+        var warning = OverlayHostMark(item.Listing.Host);
         return warning == HostWarning.None ? mark : mark with { Host = warning };
     }
 

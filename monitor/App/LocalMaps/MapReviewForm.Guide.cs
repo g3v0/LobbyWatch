@@ -2,7 +2,30 @@ using LobbyWatch;
 
 internal sealed partial class MapReviewForm
 {
-    readonly MapReviewProgress progress = new();
+    readonly MapReviewProgress progress;
+
+    internal void OpenCategory(Category category, bool cleanup, Entry? selected = null)
+    {
+        if (!cleanup)
+        {
+            Choose(category);
+            // Before the dialog loads the bound list can exist without native grid rows.
+            if (selected != null)
+            {
+                Load += (_, _) =>
+                {
+                    int index = rows.ToList().FindIndex(row => EntryKey(row) == EntryKey(selected));
+                    if (index >= 0 && index < grid.RowCount)
+                        grid.CurrentCell = grid.Rows[index].Cells[0];
+                };
+            }
+            return;
+        }
+        if (Cleanup.All(c => Pending(c) == 0))
+            progress.ReviewAgain();
+        StartStep(Category.Flagged);
+    }
+
     readonly TableLayoutPanel guideBar = new()
     {
         AutoSize = true,
@@ -91,6 +114,8 @@ internal sealed partial class MapReviewForm
     {
         if (busy)
             return;
+        if (!guiding && simple)
+            expanded = false;
         finished = false;
         guiding = true;
         View = category;
@@ -122,9 +147,32 @@ internal sealed partial class MapReviewForm
     bool Skipped(Entry entry) =>
         entry.Item is { } item ? progress.WasSkipped(item) : entry.Offer is { } offer && progress.WasSkipped(offer);
 
+    // File actions grow to the left. Finish review and Close stay in place.
+    Control ReviewFooter()
+    {
+        var row = new TableLayoutPanel
+        {
+            ColumnCount = 7,
+            RowCount = 1,
+            Dock = DockStyle.Fill,
+            AutoSize = true,
+            Margin = new(0, 5, 0, 0),
+        };
+        row.ColumnStyles.Add(new(SizeType.Percent, 100));
+        recheck.Anchor = AnchorStyles.Left;
+        row.Controls.Add(recheck, 0, 0);
+        foreach (var button in new[] { quarantine, action, moveAll, skip, guide, close })
+        {
+            row.ColumnStyles.Add(new(SizeType.AutoSize));
+            button.Anchor = AnchorStyles.Right;
+            row.Controls.Add(button, row.ColumnStyles.Count - 1, 0);
+        }
+        return row;
+    }
+
     Control ReviewBar()
     {
-        guideBar.ColumnCount = 5;
+        guideBar.ColumnCount = 2;
         guideBar.ColumnStyles.Add(new(SizeType.Percent, 100));
         totals.Name = "ReviewTotals";
         totals.AutoSize = false;
@@ -133,13 +181,10 @@ internal sealed partial class MapReviewForm
         totals.TextAlign = ContentAlignment.MiddleLeft;
         totals.MinimumSize = new(0, AppTheme.Body.Height + 6);
         guideBar.Controls.Add(totals, 0, 0);
-        foreach (var button in new[] { errors, download, skip, guide })
-        {
-            guideBar.ColumnStyles.Add(new(SizeType.AutoSize));
-            button.Anchor = AnchorStyles.Right;
-            button.Margin = new(4, 0, 0, 0);
-            guideBar.Controls.Add(button, guideBar.ColumnStyles.Count - 1, 0);
-        }
+        guideBar.ColumnStyles.Add(new(SizeType.AutoSize));
+        errors.Anchor = AnchorStyles.Right;
+        errors.Margin = new(4, 0, 0, 0);
+        guideBar.Controls.Add(errors, 1, 0);
         errors.Click += (_, _) => Choose(Category.Errors);
         download.Click += async (_, _) => await CheckDownload();
         ControlHelp.Set(
@@ -205,20 +250,26 @@ internal sealed partial class MapReviewForm
 
     void UpdateReviewBar()
     {
-        guideBar.Enabled = !busy;
+        guideBar.Enabled = download.Enabled = guide.Enabled = !busy;
         headingLabel.Text =
             startupUpdates ? "Map updates"
             : guiding ? "Cleanup"
+            : finished ? "Review summary"
             : "Folder check";
+        guideBar.SetVisible(View != Category.Catalog || finished);
+        catalogSearch.SetVisible(View == Category.Catalog && !finished);
         filters.SetVisible(!startupUpdates && !guiding);
         steps.SetVisible(guiding);
         steps.Enabled = !busy;
         UpdateSelectionTools();
         download.Text = marked.Count > 0 ? "Check downloads…" : "Check download…";
         download.SetVisible(
-            !guiding
-                || View == Category.Missing
-                || marked.Count == 0 && Selected?.Item?.Replacement is { Release: null, Url.Length: > 0 }
+            !finished
+                && (
+                    !guiding && (!simple || View is Category.Catalog or Category.Downloads || downloadTarget != null)
+                    || View == Category.Missing
+                    || marked.Count == 0 && Selected?.Item?.Replacement is { Release: null, Url.Length: > 0 }
+                )
         );
         if (startupUpdates)
         {
@@ -246,11 +297,11 @@ internal sealed partial class MapReviewForm
             }
         }
         errors.Text = $"Couldn’t check {unreadable:N0}";
-        errors.SetVisible(unreadable > 0 && !guiding);
+        errors.SetVisible(unreadable > 0 && !guiding && !finished);
         errors.ForeColor = AppTheme.Warning;
         skip.SetVisible(guiding);
         skip.Text = marked.Count > 0 ? $"Skip ({marked.Count:N0})" : "Skip";
-        skip.Enabled = guiding && (marked.Count > 0 || Selected is { } row && !Skipped(row));
+        skip.Enabled = !busy && guiding && (marked.Count > 0 || Selected is { } row && !Skipped(row));
         guide.Text =
             guiding ? "Finish review"
             : suggestions == 0 ? "Summary"
@@ -266,9 +317,8 @@ internal sealed partial class MapReviewForm
                 : "Review flagged files, restore verified filenames and get missing official maps. Check several maps to confirm them together."
         );
         totals.Text =
-            guiding
-                ? $"Step {Array.IndexOf(Cleanup, View) + 1} of 3   ·   {Pending(View):N0} left   ·   {progress.Changed:N0} changed"
-            : finished ? $"Review summary   ·   {flaggedCount:N0} still flagged"
+            guiding ? $"{Pending(View):N0} left   ·   {progress.Changed:N0} changed"
+            : finished ? $"{flaggedCount:N0} still flagged"
             : (
                 progress.Missing.Count > 0 ? $"{progress.Missing.Count:N0} missing   ·   "
                 : flaggedCount == 0 ? "None flagged   ·   "
@@ -303,7 +353,7 @@ internal sealed partial class MapReviewForm
 
     IEnumerable<EvidenceBlock> Summary()
     {
-        yield return new EvidenceTitle("Review summary", review.Root);
+        yield return new EvidenceTitle("Checked folder", review.Root);
         yield return new EvidenceField(
             "Files checked",
             $"{review.Files.Count - unreadable:N0} of {review.Files.Count:N0}",

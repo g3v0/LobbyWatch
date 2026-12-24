@@ -31,6 +31,7 @@ internal sealed class LobbyHostOverlay : LobbyIconWindow
 {
     internal Bitmap? Frame { get; private set; }
     internal HostWarning Warning { get; private set; }
+    HostIconStyle style;
 
     internal static Rectangle Position(LobbyHostField field, Rectangle client, float sx, float sy)
     {
@@ -52,7 +53,7 @@ internal sealed class LobbyHostOverlay : LobbyIconWindow
         return client.Contains(box) ? box : Rectangle.Empty;
     }
 
-    internal void Display(Rectangle box, HostWarning warning, LobbyRowSurface surface)
+    internal void Display(Rectangle box, HostWarning warning, LobbyRowSurface surface, HostIconStyle personal)
     {
         if (box.IsEmpty || warning == HostWarning.None)
         {
@@ -60,15 +61,16 @@ internal sealed class LobbyHostOverlay : LobbyIconWindow
                 Hide();
             return;
         }
-        if (Visible && Warning == warning && Bounds == box)
+        if (Visible && Warning == warning && style == personal && Bounds == box)
             return;
-        if (Frame?.Size != box.Size || Warning != warning)
+        if (Frame?.Size != box.Size || Warning != warning || style != personal)
         {
             Frame?.Dispose();
             Frame = new Bitmap(box.Width, box.Height, PixelFormat.Format32bppPArgb);
             using var g = Graphics.FromImage(Frame);
-            HostIcon.Paint(g, new(Point.Empty, box.Size), warning);
+            HostIcon.Paint(g, new(Point.Empty, box.Size), warning, personal);
             Warning = warning;
+            style = personal;
         }
         if (Bounds != box)
             Bounds = box;

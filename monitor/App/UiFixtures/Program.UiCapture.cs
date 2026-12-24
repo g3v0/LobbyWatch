@@ -26,6 +26,7 @@ internal static partial class Program
         MapDetails,
         PaneDrags,
         Branding,
+        FolderAndMatches,
         FolderCleanup,
     }
 
@@ -76,6 +77,14 @@ internal static partial class Program
                 WriteLibraryCaptureFixtures(state);
             if (pages is CapturePages.Branding or CapturePages.FolderCleanup)
                 new SettingsStore(Path.Combine(state, "settings.json")).Save(new() { MapsFolder = @"C:\Fixture\Maps" });
+            if (pages == CapturePages.FolderAndMatches)
+            {
+                WriteCaptureFixtures(state, includeExclusions: true);
+                WriteLibraryCaptureFixtures(state);
+                new SettingsStore(Path.Combine(state, "settings.json")).Save(
+                    new() { MapsFolder = Path.Combine(state, "Sample maps", "Download") }
+                );
+            }
             if (pages == CapturePages.MapDetails)
             {
                 WriteLibraryCaptureFixtures(state);
@@ -224,7 +233,7 @@ internal static partial class Program
             canCancel =
                 progress.Visible
                 && check.Visible
-                && !check.Enabled
+                && check.Enabled
                 && cancel.CanSelect
                 && MenuActionUnobscured(form, cancel);
             if (!canCancel)
@@ -246,6 +255,278 @@ internal static partial class Program
             throw new InvalidOperationException(
                 "Cancelling a check should restore Check folder and keep Game status open."
             );
+    }
+
+    static async Task CaptureFolderAndMatches(MainForm form, Func<Form, string, Task> shot)
+    {
+        static void Click(Control parent, string name) =>
+            ((Button)parent.Controls.Find(name, true).Single()).PerformClick();
+
+        static void CheckFooter(Control page, params string[] names)
+        {
+            Rectangle client = page.RectangleToScreen(page.ClientRectangle);
+            var occupied = new List<Rectangle>();
+            foreach (string name in names)
+            {
+                var button = (Button)page.Controls.Find(name, true).Single();
+                var bounds = button.Parent!.RectangleToScreen(button.Bounds);
+                if (
+                    !button.Visible
+                    || !client.Contains(bounds)
+                    || bounds.Bottom < client.Bottom - button.Height
+                    || bounds.Width < TextRenderer.MeasureText(button.Text, button.Font).Width
+                    || occupied.Any(r => r.IntersectsWith(bounds))
+                )
+                    throw new InvalidOperationException(
+                        $"{name} is missing, clipped or outside the footer at {bounds} in {client}."
+                    );
+                occupied.Add(bounds);
+            }
+        }
+
+        static void CheckFolderAction(Control page, string name)
+        {
+            var action = (WardButton)page.Controls.Find(name, true).Single();
+            var before = page
+                .Controls.Find(name == "FolderCheckCancel" ? "FolderCheckProgress" : "FolderCheckStatus", true)
+                .Single();
+            if (!before.Visible && name == "FolderCheckStart" && action.Text == "Re-check")
+                before = page.Controls.Find("FolderCheckBrowse", true).Single().Parent!;
+            var button = action.RectangleToScreen(action.ClientRectangle);
+            int gap = button.Top - before.RectangleToScreen(before.ClientRectangle).Bottom;
+            if (
+                !before.Visible
+                || !action.Visible
+                || !page.RectangleToScreen(page.ClientRectangle).Contains(button)
+                || !action.CanShowText(action.Text, action.Width)
+                || gap < 0
+                || gap > action.Height
+            )
+                throw new InvalidOperationException(
+                    $"{name} is clipped or detached from the form at {button}, gap {gap}."
+                );
+        }
+
+        static WardGrid CheckResults(Control page)
+        {
+            CheckFolderAction(page, "FolderCheckStart");
+            var grid = (WardGrid)page.Controls.Find("FolderResultsGrid", true).Single();
+            if (
+                grid.RowCount != 5
+                || grid.Rows[0].Cells[0].Value?.ToString() != "Fake map"
+                || grid.DisplayedRowCount(false) < 2
+                || grid.Controls.OfType<HScrollBar>().Any(b => b.Visible)
+            )
+                throw new InvalidOperationException(
+                    $"Inline results missing, out of order or clipped at {grid.Bounds}."
+                );
+            foreach (string name in new[] { "FolderResultsOpen", "FolderResultsAttention" })
+            {
+                var button = (WardButton)page.Controls.Find(name, true).Single();
+                var bounds = button.RectangleToScreen(button.ClientRectangle);
+                int gap = bounds.Top - grid.RectangleToScreen(grid.ClientRectangle).Bottom;
+                if (
+                    !button.CanSelect
+                    || !button.CanShowText(button.Text, button.Width)
+                    || !page.RectangleToScreen(page.ClientRectangle).Contains(bounds)
+                    || gap < 0
+                    || gap > button.Height
+                )
+                    throw new InvalidOperationException($"{name} is clipped or detached from its results at {bounds}.");
+            }
+            return grid;
+        }
+
+        static void CheckProgress(Control container, string stop)
+        {
+            if (container is FolderCheckForm)
+            {
+                CheckFolderAction(container, stop);
+                var path = (TextBox)container.Controls.Find("FolderCheckPath", true).Single();
+                int lines = path.GetLineFromCharIndex(path.TextLength) + 1;
+                if (
+                    lines * path.Font.Height > path.ClientSize.Height
+                    || !path.Parent!.Parent!.ClientRectangle.Contains(path.Parent.Bounds)
+                )
+                    throw new InvalidOperationException($"Folder path needs {lines} lines at {path.Bounds}.");
+            }
+            var cancel = container.Controls.Find(stop, true).Single();
+            var bar = Descendants(container).OfType<ProgressBar>().Single(b => b.Visible);
+            if (
+                !cancel.CanSelect
+                || bar.Width < bar.Parent!.ClientSize.Width * 0.8
+                || !bar.Parent.ClientRectangle.Contains(bar.Bounds)
+                || bar.Maximum != 228
+                || bar.Value != 103
+            )
+                throw new InvalidOperationException($"Folder progress clipped at {bar.Bounds} or missing {stop}.");
+        }
+
+        string folder = form.DiagnosticSettings.MapsFolder;
+        using (var empty = EmptyMonitorFixture(Path.GetDirectoryName(folder)!))
+        {
+            empty.Show(form);
+            Click(empty, "MenuAction.Recent");
+            empty.SetMapsFolder(folder);
+            await shot(empty, "simple-configured");
+            if (empty.Controls.Find("GettingStarted", true).Single().Visible)
+                throw new InvalidOperationException("Setup is still visible after saving a folder.");
+            empty.DiagnosticExit();
+        }
+        form.DiagnosticWatchFolder(folder);
+        Click(form, "CheckMapFolder");
+        var page = (FolderCheckForm)form.DiagnosticWorkspace("FolderCheck")!;
+        var normal = form.Size;
+        await shot(form, "simple-folder");
+        CheckFolderAction(page, "FolderCheckStart");
+        var original = form.Bounds;
+        var area = Screen.FromControl(form).WorkingArea;
+        if (area.Width >= 1260 && area.Height >= 800)
+        {
+            form.Bounds = new(area.Left + (area.Width - 1260) / 2, area.Top + (area.Height - 800) / 2, 1260, 800);
+            var resized = form.Bounds;
+            await shot(form, "simple-resized");
+            form.DiagnosticAdvanced(true);
+            await shot(form, "advanced-after-resize");
+            CheckFolderAction(page, "FolderCheckStart");
+            if (form.Bounds != resized)
+                throw new InvalidOperationException(
+                    $"Advanced changed resized bounds from {resized} to {form.Bounds}."
+                );
+            form.DiagnosticAdvanced(false);
+            if (form.Bounds != resized)
+                throw new InvalidOperationException("Switching back to Simple moved the resized window.");
+            form.Bounds = original;
+        }
+        await form.CaptureFolderProgress(async () =>
+        {
+            await shot(form, "simple-progress");
+            CheckProgress(page, "FolderCheckCancel");
+            form.Size = form.MinimumSize;
+            await shot(form, "simple-folder-progress-minimum");
+            CheckProgress(page, "FolderCheckCancel");
+            Click(form, "MenuAction.Recent");
+            await shot(form, "simple-progress-minimum");
+            CheckProgress(form, "CancelScan");
+            Click(form, "CheckMapFolder");
+            Click(form, "WorkspaceWindow");
+            page.Size = page.MinimumSize;
+            await shot(page, "detached-progress-minimum");
+            CheckProgress(page, "FolderCheckCancel");
+            Click(form, "WorkspaceWindow");
+        });
+        await form.CheckMapFolder(folder);
+        await shot(form, "simple-results-minimum");
+        var inline = CheckResults(page);
+        form.Size = normal;
+        await shot(form, "simple-results");
+        var views = (WardComboBox)page.Controls.Find("FolderResultsView", true).Single();
+        views.SelectedIndex = views.FindString("Flagged");
+        if (inline.RowCount != 1 || inline.Rows[0].Cells[0].Value?.ToString() != "Fake map")
+            throw new InvalidOperationException("The flagged view must show only flagged files.");
+        views.SelectedIndex = views.FindString("Updates");
+        if (inline.RowCount != 1 || inline.Rows[0].Cells[2].Value?.ToString() != "Legion_TD_11.5_Team_OZE.w3x")
+            throw new InvalidOperationException("The updates view must show the installed map upgrade.");
+        await shot(form, "simple-results-updates");
+        views.SelectedIndex = 0;
+        var filter = (TextBox)page.Controls.Find("FolderResultsSearch", true).Single();
+        filter.Text = "no such file";
+        if (inline.RowCount != 0 || page.Controls.Find("FolderResultsOpen", true).Single().Enabled)
+            throw new InvalidOperationException("An empty search must disable opening the previous map.");
+        filter.Text = "Forest";
+        await shot(form, "simple-results-filter");
+        if (inline.RowCount != 1 || inline.CurrentRow?.Cells[2].Value?.ToString() != "Forest.w3m")
+            throw new InvalidOperationException("Filtering should show the single matching map.");
+        Exception? openError = null;
+        form.BeginInvoke(() =>
+        {
+            try
+            {
+                Click(page, "FolderResultsOpen");
+            }
+            catch (Exception error)
+            {
+                openError = error;
+            }
+        });
+        for (int i = 0; i < 120 && !Application.OpenForms.OfType<MapReviewForm>().Any(); i++)
+        {
+            if (openError != null)
+                throw new InvalidOperationException("Opening a folder result failed.", openError);
+            await Task.Delay(40);
+        }
+        using (var review = Application.OpenForms.OfType<MapReviewForm>().Single())
+        {
+            var grid = (WardGrid)review.Controls.Find("ReviewGrid", true).Single();
+            await shot(review, "folder-review");
+            if (grid.CurrentRow?.Cells[2].Value?.ToString() != "Forest.w3m")
+                throw new InvalidOperationException("Review must open on the selected file.");
+            review.Size = review.MinimumSize;
+            grid.CurrentCell = grid
+                .Rows.Cast<DataGridViewRow>()
+                .First(r => r.Cells[0].Value?.ToString() == "Fake map")
+                .Cells[0];
+            await shot(review, "folder-fake-minimum");
+            Click(review, "ReviewTechnical");
+            await shot(review, "folder-detail-minimum");
+            Click(review, "ReviewGuide");
+            await shot(review, "folder-cleanup-minimum");
+            var commands = review.Controls.Find("ReviewGuide", true).Single().Parent!;
+            CheckFooter(commands, "ReviewRecheck", "ReviewSkip", "ReviewGuide");
+            var evidence = review.Controls.Find("ReviewDetails", true).Single();
+            var commandBounds = commands.RectangleToScreen(commands.ClientRectangle);
+            int space = commandBounds.Top - evidence.RectangleToScreen(evidence.ClientRectangle).Bottom;
+            if (
+                !review.RectangleToScreen(review.ClientRectangle).Contains(commandBounds)
+                || space < 0
+                || space > commands.Height * 3
+            )
+                throw new InvalidOperationException(
+                    $"Cleanup commands clipped or detached from the file, gap {space}."
+                );
+            review.Close();
+        }
+        await Task.Delay(100);
+        if (filter.Text != "Forest" || inline.RowCount != 1)
+            throw new InvalidOperationException("Closing review lost the active search.");
+        filter.Clear();
+        form.DiagnosticAdvanced(true);
+        Click(form, "CheckMapFolder");
+        var large = form.Size;
+        await form.CaptureFolderProgress(async () =>
+        {
+            await shot(form, "advanced-progress");
+            form.Size = form.MinimumSize;
+            await shot(form, "advanced-progress-minimum");
+            CheckProgress(page, "FolderCheckCancel");
+        });
+        await form.CheckMapFolder(folder);
+        await shot(form, "advanced-results-minimum");
+        CheckResults(page);
+        form.Size = large;
+        await shot(form, "advanced-results");
+        form.Size = form.MinimumSize;
+        Click(form, "MenuAction.LocalMaps");
+        await shot(form, "advanced-local-minimum");
+        CheckFooter(form.DiagnosticWorkspace("LocalMaps")!, "ReviewFolder");
+        Click(form, "MenuAction.History");
+        var matches = (MatchHistoryForm)form.DiagnosticWorkspace("History")!;
+        form.DiagnosticIdleTick();
+        await Task.Delay(400);
+        matches.SelectMatch(new string('f', 64));
+        await shot(form, "matches-cheat-minimum");
+        matches.SelectMatch(new string('7', 64));
+        await shot(form, "matches-fake-minimum");
+        matches.SelectMatch(new string('a', 64));
+        await shot(form, "matches-win-minimum");
+        matches.SelectMatch(new string('7', 64));
+        form.Size = large;
+        await shot(form, "matches-fake");
+        matches.SelectMatch(new string('6', 64));
+        await shot(form, "matches-short");
+        using var recovery = matches.RecoveryDialog();
+        recovery.Show(form);
+        await shot(recovery, "matches-recovery");
     }
 
     static async Task CaptureWalkthrough(
@@ -312,11 +593,23 @@ internal static partial class Program
                     throw new InvalidOperationException("Unexpected control in verification view: " + name);
         }
         void Click(Control owner, string name) => ((Button)owner.Controls.Find(name, true).Single()).PerformClick();
+        if (pages == CapturePages.FolderAndMatches)
+        {
+            await CaptureFolderAndMatches(form, (window, name) => Shot(window, name));
+            return;
+        }
         if (pages == CapturePages.FolderCleanup)
         {
             await CaptureCleanup();
             await ApplyCleanup();
-            await CaptureCleanupBatch(form, state, (window, name) => Shot(window, name));
+            // Exercise both actions with the same newest-only offers in independent folders.
+            await CaptureCleanupBatch(form, state, (window, name) => Shot(window, name), copy: false);
+            await CaptureCleanupBatch(
+                form,
+                state,
+                (window, name) => name == "batch-copy" ? Shot(window, name) : Task.CompletedTask,
+                copy: true
+            );
             return;
         }
         if (pages == CapturePages.Branding)
@@ -517,7 +810,9 @@ internal static partial class Program
         var recentRows = (WardGrid)form.Controls.Find("RecentLobbies", true).Single();
         var layoutProblems = new List<string>();
         var menu = (TableLayoutPanel)form.Controls.Find("MenuActionBar", true).Single();
-        if (menu.GetControlFromPosition(0, 0)!.Top < menu.LogicalToDeviceUnits(10))
+        var brand = ((TableLayoutPanel)menu.Parent!).GetControlFromPosition(0, 0)!;
+        int mainTop = menu.Top + menu.GetControlFromPosition(0, 0)!.Top;
+        if (mainTop - brand.Bottom < menu.LogicalToDeviceUnits(10))
             layoutProblems.Add("Navigation needs space below the brand.");
         var recordedGame = recentRows
             .Rows.Cast<DataGridViewRow>()
@@ -664,8 +959,14 @@ internal static partial class Program
             await Task.Delay(80);
         }
         var checkFolder = Path.Combine(state, "Sample maps", "Download");
+        Click(form, "CheckMapFolder");
+        var checkPage = (FolderCheckForm)form.DiagnosticWorkspace("FolderCheck")!;
+        checkPage.Controls.Find("FolderCheckPath", true).Single().Text = checkFolder;
+        await Shot(form, "simple-folder-path");
         var cancelled = form.CheckMapFolder(checkFolder);
-        Click(form, "CancelScan");
+        if (checkPage.Controls.Find("FolderCheckStart", true).Single().Enabled)
+            throw new InvalidOperationException("A second folder check cannot start while checking.");
+        Click(checkPage, "FolderCheckCancel");
         await cancelled;
         if (
             Application.OpenForms.OfType<MapReviewForm>().Any()
@@ -674,11 +975,14 @@ internal static partial class Program
             throw new InvalidOperationException(
                 "Cancelling a folder check must return to the same page without opening results."
             );
-        var check = form.CheckMapFolder(checkFolder);
-        for (int i = 0; i < 120 && !check.IsCompleted && !Application.OpenForms.OfType<MapReviewForm>().Any(); i++)
+        await form.CheckMapFolder(checkFolder);
+        await Shot(form, "simple-folder-results");
+        var categories = (WardComboBox)checkPage.Controls.Find("FolderResultsView", true).Single();
+        if (!categories.Visible || categories.FindString("Flagged") < 0)
+            throw new InvalidOperationException("Flagged files must be reachable from the folder results.");
+        form.BeginInvoke(() => Click(checkPage, "FolderResultsOpen"));
+        for (int i = 0; i < 120 && !Application.OpenForms.OfType<MapReviewForm>().Any(); i++)
             await Task.Delay(40);
-        if (check.IsCompleted)
-            await check;
         using (var results = Application.OpenForms.OfType<MapReviewForm>().Single())
         {
             var files = (WardGrid)results.Controls.Find("ReviewGrid", true).Single();
@@ -693,19 +997,21 @@ internal static partial class Program
                 flagFilter.Symbol != WardIcon.Warning
                 || flagFilter.FlatAppearance.BorderColor == AppTheme.Border
                 || flagFilter.Parent == results.Controls.Find("ReviewRecheck", true).Single().Parent
-                || results.Controls.Find("ReviewNames", true).Single().Text != "Renames 0"
-                || !results.Controls.Find("ReviewOlder", true).Any(b => b.Visible)
+                || results.Controls.Find("ReviewNames", true).Single().Visible
+                || results.Controls.Find("ReviewOlder", true).Single().Visible
+                || !results.Controls.Find("ReviewDownloads", true).Single().Visible
             )
                 throw new InvalidOperationException(
-                    "Flagged needs a visible warning, with Renames and Older beside it and Re-check outside the filters."
+                    "Show flagged warnings and available updates. Hide empty views and keep Re-check outside the filters."
                 );
             {
-                if (!results.Controls.Find("ReviewReveal", true).Single().Visible || files.DisplayedRowCount(false) < 5)
+                if (results.Controls.Find("ReviewReveal", true).Single().Visible || files.DisplayedRowCount(false) < 5)
                     throw new InvalidOperationException(
-                        "Folder check must fit the five sample rows and expose Show in folder."
+                        "Folder check must fit the five sample rows and group file actions under Details and paths."
                     );
                 var fake = files.Rows.Cast<DataGridViewRow>().Single(r => r.Cells[0].Value?.ToString() == "Fake map");
                 files.CurrentCell = fake.Cells[0];
+                Click(results, "ReviewTechnical");
                 var official = results.Controls.Find("ReviewPublisher", true).Single();
                 var path = Path.Combine(checkFolder, "River_Crossing_2.0~1.w3x");
                 var before = File.ReadAllBytes(path);
@@ -743,7 +1049,6 @@ internal static partial class Program
                 );
                 if (files.CurrentRow != fake || !before.SequenceEqual(File.ReadAllBytes(path)))
                     throw new InvalidOperationException("Cancelling must preserve both selection and file contents.");
-                Click(results, "ReviewTechnical");
                 var evidence = (WardEvidence)results.Controls.Find("ReviewDetails", true).Single();
                 if (!evidence.PlainText().Contains(path) || !evidence.PlainText().Contains("SHA-256"))
                     throw new InvalidOperationException(
@@ -809,15 +1114,22 @@ internal static partial class Program
                 )
                     throw new InvalidOperationException("Flagged files must exclude unrecognized and verified maps.");
                 Click(results, "ReviewDownloads");
-                if (files.RowCount != 0)
-                    throw new InvalidOperationException("Unrelated catalog listings are not updates.");
+                // The sample River Crossing file also has a verified Legion TD 2.0 hash.
+                if (
+                    files.RowCount != 1
+                    || files.CurrentRow?.Cells[2].Value?.ToString() != "Legion_TD_11.5_Team_OZE.w3x"
+                )
+                    throw new InvalidOperationException("Only the stable Legion TD upgrade belongs in Updates.");
+                await Shot(results, "simple-folder-updates");
                 OtherView(results, "Catalog");
                 if (files.RowCount == 0 || !results.Controls.Find("ReviewAction", true).Single().Visible)
                     layoutProblems.Add("Folder check should include publisher links.");
             }
             results.Close();
         }
-        await check;
+        await Task.Delay(80);
+        // The folder workspace stays selected after closing its results.
+        Click(form, "MenuAction.Monitor");
         if (layoutProblems.Count > 0)
             throw new InvalidOperationException(string.Join(" ", layoutProblems));
         using (var actions = await ReviewFixture(Path.Combine(state, "simple"), simple: true))
@@ -1012,6 +1324,16 @@ internal static partial class Program
             )
                 throw new InvalidOperationException("Keep the exact missing download after the fake has moved.");
             await Shot(missing, "cleanup-missing");
+            var info = (WardEvidence)missing.Controls.Find("ReviewDetails", true).Single();
+            if (info.PlainText().Contains("Publisher SHA-256"))
+                throw new InvalidOperationException(
+                    "The compact view should keep download hashes under Details and paths."
+                );
+            Click(missing, "ReviewTechnical");
+            if (!info.PlainText().Contains("Publisher SHA-256"))
+                throw new InvalidOperationException("Download details must retain the publisher hash.");
+            await Shot(missing, "cleanup-missing-details");
+            Click(missing, "ReviewTechnical");
             await CancelReview(missing, "ReviewAction", "cleanup-download-confirm", "/download/11.5/", "SHA-256");
             Click(missing, "ReviewSkip");
             string skipped = ((WardEvidence)missing.Controls.Find("ReviewDetails", true).Single()).PlainText();
@@ -1129,10 +1451,19 @@ internal static partial class Program
                     throw new InvalidOperationException(message);
             });
             await Shot(art, "history-engravings");
+            var detailsPane = art.Controls.Find("EvidencePane", true).Single();
+            var scroll = (WardScrollPanel)art.Controls.Find("DetailsScroll", true).Single();
+            var split = (WardSplit)art.Controls.Find("MonitorSplit", true).Single();
+            var originalShare = split.Share;
+            art.Size = new(1350, 800);
+            split.Share = 0.635;
+            await Shot(art, "advanced-history-1350");
+            if (detailsPane.ClientSize.Width - scroll.Width > detailsPane.LogicalToDeviceUnits(24))
+                throw new InvalidOperationException("Stacked padding narrows the Details viewport.");
+            split.Share = originalShare;
             art.Size = art.MinimumSize;
             await Shot(art, "history-engravings-minimum");
             var rows = (WardGrid)art.Controls.Find("RecentLobbies", true).Single();
-            var scroll = (WardScrollPanel)art.Controls.Find("DetailsScroll", true).Single();
             rows.FirstDisplayedScrollingRowIndex = rows.RowCount - 1;
             scroll.AutoScrollPosition = new(0, 215);
             await Shot(art, "history-scrolled");
@@ -1144,6 +1475,8 @@ internal static partial class Program
                 throw new InvalidOperationException("History and Details scroll cues must follow their own viewports.");
         }
         advanced.Checked = true;
+        if (!recentRows.Visible)
+            throw new InvalidOperationException("Map monitor history must be visible after leaving Check folder.");
         await Shot(form, "advanced-history");
         if (pages == CapturePages.HistoryCards)
         {
@@ -3753,7 +4086,7 @@ internal static partial class Program
         tabs.SelectedTab = previous;
     }
 
-    static void WriteCaptureFixtures(string state)
+    static void WriteCaptureFixtures(string state, bool includeExclusions = false)
     {
         var notes = new PlayerNotesStore(Path.Combine(state, "players.json"));
         foreach (
@@ -3853,6 +4186,31 @@ internal static partial class Program
         ]);
         // What makes it a cheat map is knowledge of the file; here, a manual map review.
         store.ReviewMap(new string('9', 40), true);
+        if (includeExclusions)
+        {
+            var named = LobbyWatch.Replays.LegionReplayMaps.Supported.First(m => m.Sha1 != games[0].MapSha1);
+            store.Import([
+                games[0] with
+                {
+                    Id = new string('7', 64),
+                    ReplaySha256 = new string('7', 64),
+                    SavedUtc = DateTimeOffset.UtcNow,
+                    FileName = "Short mismatch.w3g",
+                    MapFile = $"Legion_TD_{named.Version}_Team_OZE.w3x",
+                    LobbyName = "Legion TD quick lobby",
+                    DurationMilliseconds = 88000,
+                },
+                games[0] with
+                {
+                    Id = new string('6', 64),
+                    ReplaySha256 = new string('6', 64),
+                    SavedUtc = DateTimeOffset.UtcNow.AddMinutes(-15),
+                    FileName = "Short recording.w3g",
+                    LobbyName = "Legion TD restart",
+                    DurationMilliseconds = 67000,
+                },
+            ]);
+        }
         store.SavePreferences(
             new() { OwnBattleTag = "Example#1234", Folder = @"C:\Warcraft III\Replays\Autosaved\Multiplayer" }
         );

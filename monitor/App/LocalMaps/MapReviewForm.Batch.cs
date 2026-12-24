@@ -36,7 +36,7 @@ internal sealed partial class MapReviewForm
     };
     int eligibleCount;
 
-    static string EntryKey(Entry entry) => entry.Item?.Map.Path ?? entry.Offer!.Release.Sha256;
+    internal static string EntryKey(Entry entry) => entry.Item?.Map.Path ?? entry.Offer!.Release.Sha256;
 
     bool CanMark(Entry entry) =>
         guiding
@@ -75,7 +75,7 @@ internal sealed partial class MapReviewForm
 
     void UpdateSelectionTools()
     {
-        selectionTools.SetVisible(guiding);
+        selectionTools.SetVisible(guiding && (eligibleCount > 1 || marked.Count > 0));
         selectAll.Enabled = !busy && marked.Count < eligibleCount;
         clear.Enabled = !busy && marked.Count != 0;
         if (pick.Visible == guiding)

@@ -154,7 +154,7 @@ internal sealed partial class MainForm
             yield break;
         if (note?.Avoid == true)
             yield return new EvidenceField("Your flag", "Avoid", ValueInk: AppTheme.Warning);
-        var hosting = HostingFor(raw);
+        var hosting = HostingFor(raw, overlay: null);
         if (hosting.Record.Cheater)
             yield return new EvidenceField(
                 "Host warning",

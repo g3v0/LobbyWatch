@@ -263,6 +263,76 @@ internal static class SourceTests
             await service.CheckTower(default);
             var tower = service.Snapshot;
             DateTime checkedAt = tower.TowerCheck!.CheckedUtc;
+            const string speedFile = "TowerSurvivorsv1.262x~1.w3x";
+            const string speedTitle = "Tower Survivors 1.26 2x";
+            foreach (
+                var (title, file, version) in new[]
+                {
+                    (speedTitle, "renamed.w3x", "1.26"),
+                    ("To wer Sur vivors v1.26 2 x", "renamed.w3x", "1.26"),
+                    ("", speedFile, "1.26"),
+                    ("Tower Survivors v1.26 2X", "TowerSurvivorsv1.26_2x.w3x", "1.26"),
+                    ("|cffff0000Tower Survivors|r v1.31\u00a02\u200bх", "renamed.w3x", "1.31"),
+                    ("Tower Survivors 1.25.9.2 (2×)", "renamed.w3x", "1.25.9.2"),
+                    ("", "Tower_Survivors_v1.90-x2.w3x", "1.90"),
+                }
+            )
+            {
+                foreach (var time in new[] { checkedAt, checkedAt.AddHours(1) })
+                {
+                    var variant = Claim(tower, time, title, file);
+                    Verify(
+                        variant
+                            is {
+                                Result: OfficialNameResult.UnrecognizedFile,
+                                Flag: MapFlags.OfficialNameDifferentHash,
+                                Status: null,
+                                Files.Count: 0,
+                            }
+                            && variant.Conclusion.Contains($"2x variant of Tower Survivors {version}."),
+                        $"Tower multiplier stays separate from the release number in {title} / {file} at {time:u}"
+                    );
+                }
+            }
+            var tower126 = tower.AllReleases.Single(r => r.Family == "Tower Survivors" && r.Version == "1.26");
+            Verify(
+                PublisherVersionClaim.TowerFileVersion("TowerSurvivorsv1.26 2x.w3x") == null
+                    && PublisherVersionClaim.TowerFileVersion(tower126.Name) == "1.26"
+                    && OfficialSources.Match(tower, speedFile, hash, checkedAt)
+                        is { Kind: SourceKind.NameDifferentHash, Status: "Fake map" }
+                    && OfficialSources.Match(tower, speedFile, tower126.Sha256, checkedAt).Kind == SourceKind.Exact
+                    && MapIdentityReport
+                        .OfficialName(
+                            catalog,
+                            tower,
+                            checkedAt,
+                            speedFile,
+                            "",
+                            [tower126.Sha256],
+                            "This file",
+                            speedTitle
+                        )
+                        .Flag == MapFlags.OlderRelease,
+                "a multiplier cannot update Hive's latest version or override verified Tower bytes"
+            );
+            Verify(
+                Claim(tower, checkedAt, speedTitle, tower126.Name).Result == OfficialNameResult.DifferentHash
+                    && Claim(tower, checkedAt, "Tower Survivors v1.26", speedFile).Result
+                        == OfficialNameResult.DifferentHash
+                    && Claim(tower, checkedAt, "Tower Survivors v1.262").Flag == MapFlags.UnpublishedVersion
+                    && Claim(tower, checkedAt, "Tower Survivors Endless Ascension v1.26 2x").Flag == MapFlags.None,
+                "a variant label cannot cancel a separate original claim or change another edition"
+            );
+            string speedPath = Path.Combine(state, speedFile);
+            var speedReview = new MapFolderReview(catalog, service, ScanService.DefinitionsOnly).Classify(
+                state,
+                [new(speedPath, null, new(speedPath, hash, 1, 1, "sample"))],
+                default
+            );
+            Verify(
+                speedReview.Files.Single() is { Flagged: true, CanQuarantine: false, CanRecycle: false },
+                "an unlisted Tower variant is flagged without making missing history a removal reason"
+            );
             using (var reopened = new OfficialSources(state))
                 Verify(
                     reopened.Snapshot.TowerCheck == tower.TowerCheck
@@ -381,13 +451,13 @@ internal static class SourceTests
         CatalogSource Status(string id) => manager.Sources().Single(s => s.Id == id);
         var first = manager.Maps(MapCatalogs.Signed).Single(m => m.Family == repo.Family && m.Version == "2.1e");
         var digest = new string('c', 64);
-        object Asset(string tag, string version, string? hash)
+        object Asset(string tag, string version, string? hash, bool prerelease = false)
         {
             string name = $"Tribute_Reforged_{version}.w3x";
             return new
             {
                 draft = false,
-                prerelease = false,
+                prerelease,
                 tag_name = tag,
                 html_url = repo.Page + "/tag/" + tag,
                 assets = new[]
@@ -410,6 +480,9 @@ internal static class SourceTests
                 Asset("v2.1f", "2.1f", digest),
                 Asset("version-2.1f", "2.1f", digest),
                 Asset("version-2.1g", "2.1g", null),
+                Asset("version-0.84", "0.84_beta", null, prerelease: true),
+                Asset("version-0.64a-release", "0.64a_beta", digest, prerelease: true),
+                Asset("2021-02-21-396f401", "dont_download", digest, prerelease: true),
             }
         );
         var extra = new OfficialSnapshot(DateTime.UtcNow, OfficialSources.ParseLegion(legion));
@@ -428,7 +501,7 @@ internal static class SourceTests
                 && read != default
                 && service.Snapshot.CheckedUtc == default
                 && Status(repo.Id) is { Enabled: true, Count: 4, Error: "", Metadata.Family: "DBZ Tribute Reforged" },
-            "Reforged alone requests the pinned repository, with both forms of its release tags"
+            "Reforged reads both production tag formats and skips legacy development archives"
         );
         check(
             manager.Browse().Single(row => row.Map.Sha256 == digest).Sources == repo.Publisher,

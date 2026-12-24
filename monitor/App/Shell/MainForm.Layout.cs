@@ -115,7 +115,6 @@ internal sealed partial class MainForm
         AutoSize = false,
     };
     readonly List<(Control Item, RowStyle Row, bool AdvancedOnly)> navigationRows = [];
-    WardButton checkFolder = null!;
     FlowLayoutPanel? evidenceActions;
     TableLayoutPanel? evidenceLayout;
     WardCard? evidencePane;
@@ -172,7 +171,7 @@ internal sealed partial class MainForm
             Name = "MenuActionBar",
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            Padding = new(0, 12, 0, 0),
+            Padding = new(0, 8, 0, 0),
             Margin = Padding.Empty,
         };
         nav.ColumnStyles.Add(new(SizeType.Percent, 100));
@@ -186,7 +185,14 @@ internal sealed partial class MainForm
         void Section(string title, bool advancedOnly)
         {
             var heading = AppTheme.Label(title, AppTheme.Small, AppTheme.Muted);
-            heading.Margin = new(12, nav.RowCount == 0 ? 0 : 7, 0, 0);
+            heading.Margin = new(
+                12,
+                nav.RowCount == 0 ? 0
+                    : title == "DEFINITIONS" ? 12
+                    : 7,
+                0,
+                3
+            );
             AddRow(heading, advancedOnly);
         }
         void AddButton(WardButton button, WardIcon icon, bool advancedOnly, bool secondary = false)
@@ -225,17 +231,8 @@ internal sealed partial class MainForm
 
         Section("MAPS", advancedOnly: false);
         Nav(WorkspaceId.LocalMaps, "Local maps", WardIcon.Folder, ShowLocalMaps);
-        navigation[WorkspaceId.LocalMaps].Margin = Padding.Empty;
-        checkFolder = Button("Check folder…", PickFolderToCheck);
-        checkFolder.Name = "CheckMapFolder";
-        checkFolder.AutoSize = false;
-        checkFolder.Dock = DockStyle.Fill;
-        checkFolder.Font = AppTheme.ChipFont;
-        checkFolder.ForeColor = AppTheme.Info;
-        checkFolder.BackColor = AppTheme.Rail;
-        checkFolder.Symbol = WardIcon.Review;
-        mapActions.Add((checkFolder, MapActionTarget.AnyFile));
-        AddRow(checkFolder, advancedOnly: false);
+        Nav(WorkspaceId.FolderCheck, "Check folder", WardIcon.Review, ShowFolderCheck);
+        navigation[WorkspaceId.FolderCheck].Name = "CheckMapFolder";
 
         Section("DEFINITIONS", advancedOnly: true);
         Nav(WorkspaceId.Catalog, "Map catalogs", WardIcon.Shield, ShowCatalog);
@@ -701,7 +698,8 @@ internal sealed partial class MainForm
         {
             Name = "DetailsTab",
             BackColor = AppTheme.Surface,
-            Padding = new Padding(10, 12, 6, 6),
+            // The evidence cards already inset their borders and text.
+            Padding = new Padding(0, 2, 0, 0),
         };
         var detailLayout = evidenceLayout = new TableLayoutPanel
         {
@@ -790,7 +788,7 @@ internal sealed partial class MainForm
         {
             Name = "EvidencePane",
             Dock = DockStyle.Fill,
-            Padding = new(6),
+            Padding = new(4),
             Margin = Padding.Empty,
         };
         evidencePane.Controls.Add(tabs);
@@ -822,38 +820,63 @@ internal sealed partial class MainForm
         {
             Dock = DockStyle.Fill,
             AutoSize = true,
-            ColumnCount = 4,
-            RowCount = 1,
+            ColumnCount = 2,
+            RowCount = 3,
             Margin = Padding.Empty,
-            Padding = new Padding(14, 6, 14, 8),
+            Padding = new Padding(14, 4, 14, 8),
         };
-        progress.ColumnStyles.Add(new(SizeType.Percent, 55));
-        progress.ColumnStyles.Add(new(SizeType.Percent, 45));
+        progress.ColumnStyles.Add(new(SizeType.Percent, 100));
         progress.ColumnStyles.Add(new(SizeType.AutoSize));
-        progress.ColumnStyles.Add(new(SizeType.AutoSize));
+        progress.RowStyles.Add(new(SizeType.AutoSize));
+        progress.RowStyles.Add(new(SizeType.AutoSize));
+        progress.RowStyles.Add(new(SizeType.AutoSize));
         operation.Dock = DockStyle.Fill;
+        operation.AutoEllipsis = true;
         operation.TextAlign = ContentAlignment.MiddleLeft;
         operation.ForeColor = AppTheme.Muted;
-        activity.Anchor = AnchorStyles.None;
-        activity.Width = 100;
+        operation.Margin = Padding.Empty;
+        operation.Height = operation.Font.Height + 4;
+        activity.Dock = DockStyle.Fill;
+        activity.Margin = new(0, 4, 0, 0);
+        activity.Height = 12;
         AppTheme.Button(cancelScan);
         cancelScan.AutoSize = true;
-        cancelScan.Dock = DockStyle.Fill;
+        cancelScan.Anchor = AnchorStyles.Right;
         cancelScan.Visible = false;
         progress.Controls.Add(operation, 0, 0);
-        progress.Controls.Add(scanTiming, 1, 0);
-        progress.Controls.Add(activity, 2, 0);
-        progress.Controls.Add(cancelScan, 3, 0);
-        cancelScan.Click += (_, _) =>
-        {
-            scanCancellation?.Cancel();
-            operation.Text = "Cancelling…";
-        };
+        scanTiming.AutoSize = true;
+        scanTiming.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        progress.Controls.Add(scanTiming, 0, 1);
+        progress.SetColumnSpan(scanTiming, 2);
+        progress.Controls.Add(activity, 0, 2);
+        progress.SetColumnSpan(activity, 2);
+        progress.Controls.Add(cancelScan, 1, 0);
+        cancelScan.Click += (_, _) => CancelCurrentScan();
         heartbeat.Tick += (_, _) => RenderProgress();
-        // An idle "Ready" line says nothing; the row appears once a scan has something to report.
+        scanTiming.SizeChanged += (_, _) => FitScanTiming();
         progress.Visible = false;
-        operation.TextChanged += (_, _) => progress.Visible = operation.Text != "Ready";
+        operation.TextChanged += (_, _) =>
+        {
+            UpdateProgressVisibility();
+            ControlHelp.SetDetail(operation, operation.Text);
+        };
         return progress;
+    }
+
+    // The folder page has its own progress next to the selected path. Keep
+    // Cancel reachable in the shell when viewing another page or popping out.
+    void UpdateProgressVisibility() =>
+        operation.Parent?.SetVisible(
+            operation.Text != "Ready"
+                && !(activeWorkspace == WorkspaceId.FolderCheck && FolderCheck is { Checking: true, TopLevel: false })
+        );
+
+    void FitScanTiming()
+    {
+        scanTiming.Fit(scanTiming.ClientSize.Width);
+        var size = new Size(0, scanTiming.LineHeight * scanTiming.Lines);
+        if (scanTiming.MinimumSize != size)
+            scanTiming.MinimumSize = size;
     }
 
     readonly StatusFacts scanTiming = new(("Scan stage", WardIcon.Search), ("Elapsed time", WardIcon.Clock));
@@ -973,6 +996,7 @@ internal sealed partial class MainForm
     void UpdateActionAvailability()
     {
         bool busy = scanning || folderScanning;
+        FolderCheck?.SetBusy(busy);
         var file = Selected;
         viewVisitPlayers.Enabled = SelectedVisit != null;
         bool hasHistoryEntry = file != null || SelectedVisit != null || createGameFile != null;

@@ -60,6 +60,11 @@ internal static partial class Program
             UiCapture(args[1], null, CapturePages.Branding);
             return;
         }
+        if (args.Length == 2 && args[0] == "--folder-and-matches-capture")
+        {
+            UiCapture(args[1], null, CapturePages.FolderAndMatches);
+            return;
+        }
         if (args.Length == 2 && args[0] == "--folder-cleanup-capture")
         {
             UiCapture(args[1], null, CapturePages.FolderCleanup);

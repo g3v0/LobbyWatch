@@ -88,6 +88,16 @@ internal static class ReviewedDefinitionTests
                     ),
                 "both legacy beta2 warnings resolve by file and advertised hash"
             );
+            const string hf2 = "e0165bbb26831dcd529ee99791b608b6befc45ed0a9f08a6f5180043c5b92633";
+            check(
+                local.LookupSha256(hf2).Kind == MapReputationKind.KnownCheat
+                    && local
+                        .LookupSha1("c5d23fb6075166b6686cc392e2c18049e1665cdd")
+                        .Matches.Any(m => m.Sha256 == hf2 && m.Kind == MapReputationKind.KnownCheat)
+                    && local.LookupSha256("7434af37d4d9b52fd04ebb3243df2a9453d575fc06429d327cc04f6a370fa2a7").Kind
+                        == MapReputationKind.OfficialRelease,
+                "both reviewed HF2 hashes warn offline while the final Team OZE 11.5 remains official"
+            );
             var old = paired[0];
             var original = new CatalogEntry(
                 old.Sha256,

@@ -10,6 +10,8 @@ internal readonly record struct LobbyRowSurface(Rectangle Bounds, bool Paused = 
     nint? InsertAfter { get; init; }
     HashSet<nint>? InPlace { get; init; }
 
+    internal bool CanHover => !Paused && InsertAfter == null && Bounds is { Width: > 0, Height: > 0 };
+
     internal bool Position(Form mark)
     {
         if (!mark.Visible)

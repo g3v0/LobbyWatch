@@ -45,9 +45,12 @@ internal static class MapFolderReviewTests
                     DateTime.UtcNow,
                     false
                 );
+            var newHash = ReviewedDefinitions
+                .Bundled.Value.Releases.Single(r => r.Family == "Legion TD" && r.Version == "11.5")
+                .Sha256;
             var snapshot = new OfficialSnapshot(
                 DateTime.UtcNow,
-                [Upload("11.4", release.Sha256), Upload("11.5", new string('c', 64))]
+                [Upload("11.4", release.Sha256), Upload("11.5", newHash)]
             );
             File.WriteAllText(Path.Combine(scratch, "official-sources.json"), Json.Write(snapshot));
             using var sources = new OfficialSources(scratch, null, null, ReviewedDefinitions.Bundled.Value, null);
@@ -83,7 +86,6 @@ internal static class MapFolderReviewTests
                     && !MapReleaseOffer.Missing(snapshot, [], DateTime.UtcNow).Any(o => o.Update),
                 "stale publisher evidence and a completely missing family do not trigger update prompts"
             );
-            var newHash = new string('c', 64);
             var held = first.Files[0] with { Map = new("alias.w3x", null, release with { Sha256 = newHash }) };
             check(
                 !MapReleaseOffer
@@ -104,6 +106,41 @@ internal static class MapFolderReviewTests
                 !MapReleaseOffer.Missing(snapshot, [.. first.Files, uncertain], DateTime.UtcNow).Any(o => o.Update),
                 "an incomplete inventory suppresses startup prompts"
             );
+            var final = snapshot.Releases[1] with { Version = "v11.5" };
+            var preview = Upload("11.5-beta5", release.Sha256) with { Version = "v11.5-beta5" };
+            // Team OZE publishes betas as regular GitHub releases. The signed
+            // version omits the leading v and may arrive before the direct list.
+            var published = snapshot with { Releases = [preview, final] };
+            var manual = MapReleaseOffer.Missing(published, [.. first.Files, uncertain], DateTime.UtcNow);
+            check(
+                manual.Single() is { ForInstalledMap: true, Update: false, Release.Version: "v11.5", Direct: true }
+                    && MapReleaseOffer.Missing(published, first.Files, DateTime.UtcNow).Single().Update
+                    && MapReleaseOffer.Missing(published, [held], DateTime.UtcNow).Count == 0,
+                "beta5 upgrades to final 11.5 despite an unreadable file and never returns as an update to final"
+            );
+            var stale = MapReleaseOffer.Missing(published, first.Files, DateTime.UtcNow.AddHours(1));
+            check(
+                stale.Single() is { ForInstalledMap: true, Update: false }
+                    && service.RefreshOffers(first with { Offers = [] }).Offers.Any(o => o.ForInstalledMap),
+                "folder review shows recorded upgrades after a refresh without relaxing the startup freshness limit"
+            );
+            var tower = sources.Snapshot.AllReleases.Where(r => r.Family == "Tower Survivors").ToArray();
+            var oldTower = tower.Single(r => r.Version == "1.29");
+            var latestTower = tower.Single(r => r.Version == "1.95");
+            var towerClaim = first.Files[0] with
+            {
+                Finding = KnownCheat,
+                Replacement = new(oldTower.Source, false, oldTower, ""),
+            };
+            var towerCopy = held with { Map = held.Map with { File = release with { Sha256 = latestTower.Sha256 } } };
+            var towerPass = new MapReviewProgress();
+            towerPass.Refresh(first with { Files = [towerClaim] }, service);
+            check(
+                towerPass.Missing.Single().Release.Sha256 == latestTower.Sha256,
+                "an old Tower Survivors claim suggests 1.95 rather than restoring 1.29"
+            );
+            towerPass.Refresh(first with { Files = [towerClaim, towerCopy] }, service);
+            check(towerPass.Missing.Count == 0, "an installed 1.95 under any name satisfies the old Tower claim");
             File.WriteAllText(target, "different bytes");
             var occupied = await service.ScanAsync(root, false, default);
             check(
@@ -156,6 +193,34 @@ internal static class MapFolderReviewTests
                 unrecognized.Files.Single() is { CanRecycle: false, Replacement: null },
                 "unknown maps receive no cleanup suggestion"
             );
+            foreach (
+                var (family, bad, wanted) in new[]
+                {
+                    ("Legion TD", "11.0a-HF2", "11.5"),
+                    ("Tower Survivors", "2.0", "1.95"),
+                }
+            )
+            {
+                var warning = ReviewedDefinitions.Bundled.Value.Entries.Single(m =>
+                    m.Family == family && m.Version == bad && m.Classification == "known_cheat"
+                );
+                var renamed = release with
+                {
+                    Path = Path.Combine(root, "renamed.w3x"),
+                    Sha256 = warning.Sha256,
+                    Sha1 = warning.Sha1,
+                };
+                var review = service.Classify(root, [new(renamed.Path, null, renamed)], default);
+                var guide = new MapReviewProgress();
+                guide.Refresh(review, service);
+                check(
+                    review.Files.Single() is { Finding: KnownCheat, Replacement.Release: { } suggested }
+                        && suggested.Family == family
+                        && suggested.Version == wanted
+                        && guide.Missing.Single().Release.Sha256 == suggested.Sha256,
+                    $"a renamed {family} warning uses the signed series to offer {wanted} in both cleanup views"
+                );
+            }
             string patchName = Path.Combine(root, "Direct Strike 6.5.14.w3x");
             var patch = service.Classify(
                 root,
@@ -253,7 +318,7 @@ internal static class MapFolderReviewTests
                 missing.Replacement is { LocalPath: "", Direct: true, Release.Version: "11.5" },
                 "the missing official version has its own link"
             );
-            sources.Configure(false, true, "");
+            sources.Configure(false, false, "");
             try
             {
                 await service.ApplyAsync(pending, missing, Recycle, default);
@@ -576,8 +641,11 @@ internal static class MapFolderReviewTests
             "a quarantine preview preserves subfolders and writes nothing"
         );
         check(
-            progress.Missing.Single().Release.Sha256 == hash && !onlyFake.Offers.Any(o => o.Release.Sha256 == hash),
-            "a lone fake offers its exact older release independently of the latest catalog version"
+            flagged.Mismatch?.Files.Any(f => f.Sha256 == hash) == true
+                && flagged.Replacement?.Release?.Version == "11.5"
+                && progress.Missing.Single().Release.Version == "11.5"
+                && !onlyFake.Offers.Any(o => o.Release.Sha256 == hash),
+            "the exact old claim stays in the evidence while both actions suggest the newest stable release"
         );
         var another = flagged with { Map = flagged.Map with { Path = Path.Combine(root, name) } };
         progress.Refresh(onlyFake with { Files = [flagged, another] }, service);
@@ -613,8 +681,8 @@ internal static class MapFolderReviewTests
                 && File.ReadAllText(saved) == "unofficial copy"
                 && progress.Quarantined == 1
                 && progress.Recycled == 0
-                && progress.Missing.Single().Release.Sha256 == hash,
-            "recursive checks ignore a disabled copy and keep its publisher download after quarantine"
+                && progress.Missing.Single().Release.Version == "11.5",
+            "recursive checks ignore a disabled copy and keep the current publisher download after quarantine"
         );
         progress.Skip(progress.Missing.Single());
         progress.Refresh(empty, service);
@@ -622,7 +690,7 @@ internal static class MapFolderReviewTests
             progress.SkippedDownloads == 1 && progress.Skipped == 0,
             "download skips survive a re-check without counting as flagged files"
         );
-        sources.Configure(false, true, "");
+        sources.Configure(false, false, "");
         progress.Refresh(empty, service);
         check(progress.Missing.Count == 0, "a disabled source cannot supply a retained download link");
         sources.Configure(true, true, "");

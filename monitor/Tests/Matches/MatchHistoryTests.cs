@@ -935,10 +935,27 @@ static class MatchHistoryTests
         var shortDraw = new MatchLedger([won with { ExplicitDraw = true, DurationMilliseconds = 54000 }], [], []);
         Check(
             MatchReviewView.From(shortDraw.Matches.Single(), shortDraw)
-                is { Result: "Ignored", Draw: false, Source: "Ignored replay" }
+                is {
+                    Result: "Ignored",
+                    Draw: false,
+                    Source: "Ignored replay",
+                    ShortRecording: true,
+                    DiscardedMap: false
+                }
                 && shortDraw.Matches.Single().IgnoredDraw
                 && !shortDraw.Matches.Single().Counted,
             "an excluded short replay keeps its draw evidence without presenting a counted draw in review"
+        );
+        var shortCheat = new MatchLedger(
+            [won with { DurationMilliseconds = 54000 }],
+            [],
+            [],
+            maps: new Dictionary<string, MapFacts> { [won.MapSha1] = new(MapKnowledge.Cheat, "Known cheat") }
+        );
+        Check(
+            MatchReviewView.From(shortCheat.Matches.Single(), shortCheat)
+                is { Source: "Cheat map", DiscardedMap: true, Counted: false, ShortRecording: false },
+            "a short replay cannot hide a map-based exclusion"
         );
 
         var leaverGame = won with
@@ -954,11 +971,13 @@ static class MatchHistoryTests
         var leavers = new MatchLedger([leaverGame], [], [], alpha.Display);
         var gamma = Tag("Gamma#1234");
         Check(
-            leavers.PlayerRecord(gamma, alpha) == new ReviewRecord(new(0, 1), new(0, 1), new(0, 0)) { GamesLeft = 1 }
-                && leavers.PlayerRecord(beta, alpha) == new ReviewRecord(new(0, 1), new(0, 0), new(0, 1))
+            leavers.PlayerRecord(gamma, alpha) == new ReviewRecord(new(0, 1), new(1, 0), new(0, 0)) { GamesLeft = 1 }
+                && leavers.PlayerRecord(beta, alpha) == new ReviewRecord(new(0, 1), new(0, 0), new(1, 0))
+                && leavers.PlayerRecord(alpha, beta).AgainstOwner == new WinLoss(0, 1)
+                && leavers.PlayerRecord(beta, gamma).AgainstOwner == new WinLoss(0, 1)
                 && leavers.PlayerRecord(alpha, alpha) == new ReviewRecord(new(1, 0), null, null)
                 && leavers.PlayerRecord(gamma, null) == new ReviewRecord(new(0, 1), null, null) { GamesLeft = 1 },
-            "Overall and teammate/opponent review records include the latest game from each player's perspective"
+            "Post-game overall is theirs, both shared records are mine, even when both opponents lost"
         );
         Check(
             leavers.Matches[0].Counted && leavers.Matches[0].WinnerTeam == 0 && leavers.Ratings.Count == 4,

@@ -85,10 +85,38 @@ internal static class SettingsStoreTests
                     .AppSchedule == CheckSchedule.Application,
                 "invalid persisted app cadence falls back to daily"
             );
+            edits.Presentation.HostWarnings = new()
+            {
+                Enabled = true,
+                MinimumSessions = 8,
+                OverallPercent = 70,
+                RecentFake = 4,
+            };
+            store.Save(edits);
+            var savedWarnings = store.Load().Value.DeepClone();
+            Check(
+                savedWarnings.Presentation.HostWarnings == edits.Presentation.HostWarnings
+                    && SettingsComparison.Differences(savedWarnings).Count(c => c.Section == "In game") == 4,
+                "Host overlay preferences survive saving, cloning and comparison"
+            );
+            Check(
+                new HostWarningSettings
+                {
+                    MinimumSessions = 0,
+                    OverallPercent = 120,
+                    RecentFake = -1,
+                }.Normalize()
+                    is { MinimumSessions: 1, OverallPercent: 100, RecentFake: 0 },
+                "Invalid host warning thresholds are bounded"
+            );
             // Settings JSON uses snake_case, including nested properties.
             File.WriteAllText(path, "{\"presentation\":{\"close_to_tray\":true}}");
             var legacy = store.Load();
             var legacyWindow = legacy.Value.Presentation;
+            Check(
+                legacyWindow.HostWarnings is { Enabled: false, MinimumSessions: 3, OverallPercent: 50, RecentFake: 3 },
+                "Older profiles retain personal host markers without automatic warnings"
+            );
             Check(
                 legacy.Value.Observation
                     is {

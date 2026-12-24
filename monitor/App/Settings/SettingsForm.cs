@@ -38,6 +38,30 @@ internal sealed partial class SettingsForm : Form
         DropDownStyle = ComboBoxStyle.DropDownList,
         Width = 400,
     };
+    readonly WardToggle hostWarnings = new()
+    {
+        Name = "AutomaticHostWarnings",
+        Text = "Show automatic host warnings for repeated fake maps (experimental)",
+        AutoSize = true,
+    };
+    readonly WardNumericUpDown hostMinimum = new()
+    {
+        Name = "HostMinimumSessions",
+        Minimum = 1,
+        Maximum = HostWarningSettings.MaxMinimumSessions,
+    };
+    readonly WardNumericUpDown hostPercent = new()
+    {
+        Name = "HostFakePercent",
+        Minimum = 0,
+        Maximum = 100,
+    };
+    readonly WardNumericUpDown hostRecent = new()
+    {
+        Name = "HostRecentFake",
+        Minimum = 0,
+        Maximum = HostRecord.RecentWindow,
+    };
     readonly WardToggle hudShortcut = new()
     {
         Name = "HudShortcutSetting",
@@ -446,11 +470,11 @@ internal sealed partial class SettingsForm : Form
         ControlHelp.Set(
             lobbyRows,
             "Lobby verdict icons",
-            "In Custom Games, enable listing hash reads for map verdicts and host warnings. A red person means the host advertised mostly fake maps overall or in their last five classified lobbies. A slash means Avoid. In Create Game, enable highlight following for local map verdicts. Off hides all row icons."
+            "In Custom Games, enable listing hash reads for map verdicts and host icons. In Create Game, enable highlight following for local map verdicts. Off hides all row icons."
         );
         AddText(
             content,
-            "An outline shows the lobby’s advertised map status. A filled icon means LobbyWatch checked a matching file on this PC."
+            "An outline shows the advertised map status. A filled icon means a matching file was checked on this PC. Hover over a host icon to see your rating and note. A slashed person means Avoid."
         );
         AddText(content, "Joined lobbies", true);
         roomAnnotations.Checked = draft.Presentation.JoinedLobbyAnnotations;
@@ -469,8 +493,40 @@ internal sealed partial class SettingsForm : Form
             content,
             "With the map card off, opening the HUD shows the desktop badge alongside it in every badge mode."
         );
+        AddText(content, "Advanced host warnings", true);
+        content.Controls.Add(hostWarnings);
+        ControlHelp.Set(
+            hostWarnings,
+            "Automatic host warnings (experimental)",
+            $"A red person warns about past fake listings. Rehosts within {HostRecord.SessionMinutes} minutes count together. This setting leaves your notes, ratings, Avoid flags and the map verdict alone."
+        );
+        AddText(
+            content,
+            "Once the host reaches the session minimum, either rule can trigger a red icon. Your notes, ratings and Avoid flags still show when warnings are off."
+        );
+        content.Controls.Add(Field("Minimum sessions", hostMinimum));
+        content.Controls.Add(Field("Overall fake rate above (%)", hostPercent));
+        content.Controls.Add(Field($"Fake in last {HostRecord.RecentWindow} (at least)", hostRecent));
+        AddText(
+            content,
+            $"Rehosts within {HostRecord.SessionMinutes} minutes count together. One fake listing makes the session count as fake. Set the percentage to 100 to disable the overall rule or the recent count to 0 to disable the recent rule."
+        );
+        hostWarnings.CheckedChanged += (_, _) => EnableHostThresholds();
+        LoadHostWarnings(draft.Presentation.HostWarnings);
         return page;
     }
+
+    void LoadHostWarnings(HostWarningSettings value)
+    {
+        hostWarnings.Checked = value.Enabled;
+        hostMinimum.Value = value.MinimumSessions;
+        hostPercent.Value = value.OverallPercent;
+        hostRecent.Value = value.RecentFake;
+        EnableHostThresholds();
+    }
+
+    void EnableHostThresholds() =>
+        hostMinimum.Enabled = hostPercent.Enabled = hostRecent.Enabled = hostWarnings.Checked;
 
     TabPage DisplayPage(Screen[] screens)
     {
@@ -705,6 +761,13 @@ internal sealed partial class SettingsForm : Form
         display.BattleTagStyle = (BattleTagStyle)playerStyle.ChosenIndex;
         display.BadgeMode = (BadgeMode)badgeMode.ChosenIndex;
         display.LobbyRows = (LobbyRowPlacement)lobbyRows.ChosenIndex;
+        display.HostWarnings = new()
+        {
+            Enabled = hostWarnings.Checked,
+            MinimumSessions = (int)hostMinimum.Value,
+            OverallPercent = (int)hostPercent.Value,
+            RecentFake = (int)hostRecent.Value,
+        };
         display.JoinedLobbyAnnotations = roomAnnotations.Checked;
         display.HudShortcut = hudShortcut.Checked;
         display.HudShowsCard = hudShowsCard.Checked;

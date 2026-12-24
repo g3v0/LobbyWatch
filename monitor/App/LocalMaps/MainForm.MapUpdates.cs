@@ -43,13 +43,14 @@ internal sealed partial class MainForm
             startupScan?.Cancel();
             return;
         }
+        // Each offer requires a recent check of its own publisher. A failed
+        // check for a different series must not suppress verified offers.
         if (
             checkedMapFolder == null
             && startupScan == null
             && notifications
             && !sourceRefreshing
             && !official.NeedsRefresh
-            && official.LastError.Length == 0
         )
             _ = CheckInstalledReleases(folder);
     }

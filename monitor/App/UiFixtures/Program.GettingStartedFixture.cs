@@ -104,9 +104,31 @@ internal static partial class Program
                     "Idle refreshes preserve focus and leave first-use controls untouched"
                 );
             }
-            check(host.TryBeginLibraryAnalysis() && !scan.Enabled, "An active scan disables the first-use scan action");
+            scan.PerformClick();
+            var page = (FolderCheckForm)host.DiagnosticWorkspace("FolderCheck")!;
+            var start = (Button)page.Controls.Find("FolderCheckStart", true).Single();
+            var path = (TextBox)page.Controls.Find("FolderCheckPath", true).Single();
+            check(
+                scan.Selected && page.Visible && path.Text == host.DiagnosticSettings.MapsFolder && start.CanSelect,
+                "Check folder opens a prefilled workspace without asking for a folder or starting a scan"
+            );
+            var original = path.Text;
+            path.Text = root;
+            var popOut = (Button)host.Controls.Find("WorkspaceWindow", true).Single();
+            popOut.PerformClick();
+            check(page.TopLevel && path.Text == root, "A detached folder check keeps its path");
+            popOut.PerformClick();
+            check(
+                !page.TopLevel && page.Visible && host.DiagnosticSettings.MapsFolder == original,
+                "Docking in Simple mode keeps the workspace without changing the monitored folder"
+            );
+            check(
+                host.TryBeginLibraryAnalysis() && scan.Enabled && !start.Enabled,
+                "A running scan blocks another check without blocking navigation"
+            );
             host.EndLibraryAnalysis();
-            check(scan.Enabled, "The first-use scan action returns when the scan finishes");
+            check(start.Enabled, "The scan action returns when the scan finishes");
+            ((Button)host.Controls.Find("MenuAction.Recent", true).Single()).PerformClick();
             search.Text = "No matching game";
             check(!guide.Visible, "Typing a history search keeps the search result in view");
             search.Clear();
@@ -140,6 +162,36 @@ internal static partial class Program
             host.DiagnosticExit();
         }
         CheckMapFolderPreference(root, check);
+        using var choosing = EmptyMonitorFixture(Path.Combine(root, "choosing"));
+        choosing.Show();
+        try
+        {
+            var guide = choosing.Controls.Find("GettingStarted", true).Single();
+            var history = (Button)choosing.Controls.Find("MenuAction.Recent", true).Single();
+            var scan = (Button)choosing.Controls.Find("CheckMapFolder", true).Single();
+            scan.PerformClick();
+            var page = (FolderCheckForm)choosing.DiagnosticWorkspace("FolderCheck")!;
+            var path = (TextBox)page.Controls.Find("FolderCheckPath", true).Single();
+            path.Text = root;
+            history.PerformClick();
+            check(guide.Visible, "An empty profile still offers setup before a folder is chosen");
+            choosing.SetMapsFolder(Directory.CreateDirectory(Path.Combine(root, "chosen-maps")).FullName);
+            choosing.DiagnosticIdleTick();
+            check(
+                !guide.Visible && path.Text == root,
+                "Saving a monitored folder dismisses setup and keeps a one-off path"
+            );
+            scan.PerformClick();
+            ((Button)page.Controls.Find("FolderCheckReset", true).Single()).PerformClick();
+            check(
+                path.Text == choosing.DiagnosticSettings.MapsFolder,
+                "Use download folder follows the new saved path"
+            );
+        }
+        finally
+        {
+            choosing.DiagnosticExit();
+        }
     }
 
     static void CheckMapFolderPreference(string root, Action<bool, string> check)

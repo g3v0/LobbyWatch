@@ -392,9 +392,13 @@ internal sealed partial class MatchHistoryForm
                     WardRosterPaint.Badge(
                         e,
                         Convert.ToString(e.Value) ?? "—",
-                        table.Rows[e.RowIndex].DataBoundItem is MatchRow { Held: true }
-                            ? AppTheme.Warning
-                            : MatchOverview.OutcomeColor(Convert.ToString(e.Value) ?? "")
+                        table.Rows[e.RowIndex].DataBoundItem switch
+                        {
+                            MatchRow { Standing: MapStanding.Cheat } => AppTheme.Danger,
+                            MatchRow { MapWarning: true } => AppTheme.FakeMap,
+                            MatchRow { Held: true } => AppTheme.Warning,
+                            _ => MatchOverview.OutcomeColor(Convert.ToString(e.Value) ?? ""),
+                        }
                     );
                 else if (property == "MapReview" && table.Rows[e.RowIndex].DataBoundItem is MatchRow map)
                     WardRosterPaint.Badge(
@@ -409,7 +413,13 @@ internal sealed partial class MatchHistoryForm
                         }
                     );
                 else if (property == "Evidence")
-                    WardRosterPaint.Badge(e, Convert.ToString(e.Value) ?? "", AppTheme.Muted);
+                    WardRosterPaint.Badge(
+                        e,
+                        Convert.ToString(e.Value) ?? "",
+                        table.Rows[e.RowIndex].DataBoundItem is MatchRow { Standing: MapStanding.Cheat }
+                            ? AppTheme.Danger
+                            : AppTheme.Muted
+                    );
                 // The lobby name and the map are two facts; draw them on two lines
                 // instead of relying on the grid to wrap an embedded line break.
                 else if (property == "LobbyAndMap" && table.Rows[e.RowIndex].DataBoundItem is MatchRow row)

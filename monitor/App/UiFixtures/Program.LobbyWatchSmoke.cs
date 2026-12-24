@@ -70,7 +70,7 @@ internal static partial class Program
                 );
                 Check(
                     form.Width <= 830
-                        && form.Height <= 660
+                        && form.Height == Math.Clamp(Screen.FromPoint(Cursor.Position).WorkingArea.Height, 580, 740)
                         && form.MinimumSize.Width <= 760
                         && form.Controls.Find("MenuAction.Recent", true).Length == 1
                         && form.Controls.Find("SimpleRoster", true).Length == 1,
@@ -78,6 +78,33 @@ internal static partial class Program
                 );
                 form.ShowInTaskbar = false;
                 form.Show();
+                var initialBounds = form.Bounds;
+                var workArea = Screen.FromControl(form).WorkingArea;
+                foreach (var requested in new[] { new Size(1260, 800), new Size(1110, 820), new Size(1320, 660) })
+                {
+                    form.Bounds = new(workArea.Location, requested);
+                    var before = form.Bounds;
+                    mode.Checked = true;
+                    var expected = new Size(
+                        Math.Clamp(
+                            before.Width,
+                            form.MinimumSize.Width,
+                            Math.Max(workArea.Width, form.MinimumSize.Width)
+                        ),
+                        Math.Clamp(
+                            before.Height,
+                            form.MinimumSize.Height,
+                            Math.Max(workArea.Height, form.MinimumSize.Height)
+                        )
+                    );
+                    Check(
+                        form.Bounds == new Rectangle(before.Location, expected),
+                        $"Advanced should keep resized Simple bounds {before} except for its minimum, got {form.Bounds}"
+                    );
+                    mode.Checked = false;
+                    Check(form.Bounds == before, $"Back to Simple should restore {before}, got {form.Bounds}");
+                }
+                form.Bounds = initialBounds;
                 foreach (bool advanced in new[] { false, true, false })
                 {
                     mode.Checked = advanced;

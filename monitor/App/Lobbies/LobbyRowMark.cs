@@ -66,9 +66,9 @@ internal sealed record LobbyRowMark(WardIcon Icon, string Label, Color Color, bo
         e.Handled = true;
     }
 
-    public void Paint(Graphics g, Rectangle icon)
+    public void Paint(Graphics g, Rectangle icon, HostIconStyle personal = default)
     {
-        HostIcon.Paint(g, HostBox(icon), Host);
+        HostIcon.Paint(g, HostBox(icon), Host, personal);
         int size = icon.Height;
         var state = g.Save();
         try

@@ -340,6 +340,36 @@ internal static partial class Program
                             }
                             AppTheme.ApplyPlayerStyle(initial.Presentation.BattleTagStyle);
                         }
+                        if (scale == 1 && !minimum && tabs.SelectedTab.Text == "In game")
+                        {
+                            var warnings = (WardToggle)content.Controls.Find("AutomaticHostWarnings", true).Single();
+                            var sessions = (NumericUpDown)content.Controls.Find("HostMinimumSessions", true).Single();
+                            var percent = (NumericUpDown)content.Controls.Find("HostFakePercent", true).Single();
+                            var recent = (NumericUpDown)content.Controls.Find("HostRecentFake", true).Single();
+                            Check(
+                                !warnings.Checked && !sessions.Enabled && !percent.Enabled && !recent.Enabled,
+                                "Automatic warnings and threshold editors start off"
+                            );
+                            warnings.Checked = true;
+                            sessions.Value = 9;
+                            percent.Value = 80;
+                            recent.Value = 4;
+                            Check(
+                                sessions.Enabled
+                                    && percent.Enabled
+                                    && recent.Enabled
+                                    && form.DiagnosticDraftSnapshot.Presentation.HostWarnings
+                                        is { Enabled: true, MinimumSessions: 9, OverallPercent: 80, RecentFake: 4 }
+                                    && !initial.Presentation.HostWarnings.Enabled,
+                                "Opting in edits only the draft thresholds"
+                            );
+                            warnings.Checked = false;
+                            Check(
+                                form.DiagnosticDraftSnapshot.Presentation.HostWarnings
+                                    is { Enabled: false, MinimumSessions: 9, OverallPercent: 80, RecentFake: 4 },
+                                "Turning off host warnings retains custom thresholds"
+                            );
+                        }
                         if (!advanced && scale == 1 && !minimum && tabs.SelectedTab.Text == "Displays")
                         {
                             var mode = (WardComboBox)content.Controls.Find("BadgeModeSetting", true).Single();

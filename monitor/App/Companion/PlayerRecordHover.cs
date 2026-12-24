@@ -3,8 +3,8 @@ using System.Runtime.InteropServices;
 using LobbyWatch;
 using Wc3.SimpleApi;
 
-// The room chips are click-through, so they don't receive mouse events. The
-// room's existing geometry check or a HUD cell entry starts a short dwell.
+// The lobby icons and room chips are click-through, so they don't receive mouse events.
+// The existing geometry check or a HUD cell entry starts a short dwell.
 // Only a pending or visible card needs to keep checking the pointer.
 internal sealed class PlayerRecordHover : Form
 {
@@ -16,7 +16,10 @@ internal sealed class PlayerRecordHover : Form
         PlayerMatchSummary? Stats,
         MatchLedger? Ledger,
         DateTimeOffset? Through = null
-    );
+    )
+    {
+        internal PlayerNote? PersonalNote { get; init; }
+    }
 
     internal static MatchReviewPlayer Unreported(BattleTag tag, bool self) =>
         new(tag.Display, tag, -1, "", "", "Not reported", "", self) { HasReportedElo = false };
@@ -100,7 +103,9 @@ internal sealed class PlayerRecordHover : Form
         )
             return;
         Reading = reading;
-        var size = LayoutCard(hit, Reading, null);
+        Size LayoutContent(Graphics? graphics) =>
+            hit.PersonalNote is { } note ? LayoutNote(hit, note, graphics) : LayoutCard(hit, reading, graphics);
+        var size = LayoutContent(null);
         var area = Screen.FromRectangle(hit.Anchor).WorkingArea;
         int gap = AppTheme.Body.Height / 2;
         int x = hit.Anchor.Left;
@@ -126,7 +131,7 @@ internal sealed class PlayerRecordHover : Form
         using (var g = Graphics.FromImage(surface))
         {
             g.Clear(AppTheme.Canvas);
-            LayoutCard(hit, Reading, g);
+            LayoutContent(g);
         }
         Frame?.Dispose();
         Frame = new(size.Width, size.Height, PixelFormat.Format32bppPArgb);
@@ -182,6 +187,60 @@ internal sealed class PlayerRecordHover : Form
             yield return ("Awaiting map review", stat.AwaitingMapReview);
     }
 
+    static Size LayoutNote(Hit hit, PlayerNote note, Graphics? g)
+    {
+        int pad = AppTheme.Body.Height * 3 / 4;
+        int line = AppTheme.Strong.Height + pad / 2;
+        var name = WardText.Player(hit.Player.Display);
+        var area = Screen.FromRectangle(hit.Anchor).WorkingArea;
+        string detail = note.PersonalRating is int rating ? $"{rating}★" : "";
+        if (note.Avoid)
+            detail = detail.Length == 0 ? "Avoid" : "Avoid  ·  " + detail;
+        const TextFormatFlags flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
+        int label = TextRenderer.MeasureText(detail, AppTheme.Strong, Size.Empty, flags).Width;
+        int header = WardText.Measure(name, true) + (label > 0 ? pad * 2 + label : 0);
+        string body = note.Note.Trim().ReplaceLineEndings("\n").Replace("\t", "    ");
+        int maxWidth = Math.Min(Math.Max(header, line * 18), Math.Max(1, area.Width - 2 * pad));
+        var lines = WardEvidence.WrapPlain(body, AppTheme.Body, maxWidth);
+        int width = Math.Min(maxWidth, Math.Max(header, lines.Max(s => WardText.LineWidth(s, AppTheme.Body))));
+        int visible = body.Length == 0 ? 0 : Math.Min(lines.Count, Math.Clamp(area.Height / (2 * line), 1, 18));
+        int y = pad + line;
+        var size = new Size(width + 2 * pad, y + pad + (visible > 0 ? pad + visible * line : 0));
+        if (g == null)
+            return size;
+        WardText.Draw(g, new(pad, pad, width - label, line), name, emphasizeName: true);
+        if (label > 0)
+            TextRenderer.DrawText(
+                g,
+                detail,
+                AppTheme.Strong,
+                new Rectangle(pad, pad, width, line),
+                note.Avoid ? AppTheme.Warning : AppTheme.PersonalRatingInk(note.PersonalRating),
+                flags | TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine
+            );
+        if (visible > 0)
+        {
+            using var rule = new Pen(AppTheme.Border);
+            g.DrawLine(rule, pad, y + pad / 2, width + pad, y + pad / 2);
+            y += pad;
+            for (int i = 0; i < visible; i++, y += line)
+            {
+                string value = i == visible - 1 && lines.Count > visible ? lines[i] + "…" : lines[i];
+                TextRenderer.DrawText(
+                    g,
+                    value,
+                    AppTheme.Body,
+                    new Rectangle(pad, y, width, line),
+                    AppTheme.Ink,
+                    flags | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis
+                );
+            }
+        }
+        using var edge = new Pen(AppTheme.Accent);
+        g.DrawRectangle(edge, 0, 0, size.Width - 1, size.Height - 1);
+        return size;
+    }
+
     static Size LayoutCard(Hit hit, MatchReviewPlayer reading, Graphics? g)
     {
         const TextFormatFlags text = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
@@ -209,8 +268,8 @@ internal sealed class PlayerRecordHover : Form
             Add(self ? "Your record" : "Their record", stat.Seen, stat.Wins, stat.Losses, stat.Draws);
             if (!self && hit.Owner.Identity != null)
             {
-                Add("You with them", stat.Together, stat.TogetherWins, stat.TogetherLosses, stat.TogetherDraws);
-                Add("You against them", stat.Opposed, stat.AgainstWins, stat.AgainstLosses, stat.AgainstDraws);
+                Add("Your record with them", stat.Together, stat.TogetherWins, stat.TogetherLosses, stat.TogetherDraws);
+                Add("Your record against them", stat.Opposed, stat.AgainstWins, stat.AgainstLosses, stat.AgainstDraws);
             }
         }
         string info =

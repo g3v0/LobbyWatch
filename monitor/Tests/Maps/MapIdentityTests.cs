@@ -235,6 +235,50 @@ internal static class MapIdentityTests
                     is { Flag: MapFlags.OlderUnsupported, Status.Version: "6.4", Files.Count: 0 },
                 "a recognizable earlier claim with no known upload is unsupported"
             );
+            foreach (
+                var (oldName, title, version) in new[]
+                {
+                    ("Legion_TD_10.4_Team_OZE.w3x", "Legion TD 10.4 TeamOZE", "10.4"),
+                    ("Legion_TD_10.5a_TeamOZE.w3x", "Legion TD |cffffcc0010.5a TeamOZE|r", "10.5a"),
+                    ("Legion_TD_10.5b_TeamOZE (1).w3x", "Legion TD 10.5b TeamOZE", "10.5b"),
+                    ("Legion_TD_10.6a_TeamOZE!.w3x", "Legion TD 10.6a TeamOZE", "10.6a"),
+                    ("Legion TD 1.8 Beta 51c.w3x", "Legion TD 1.8 Beta 51c", "1.8 Beta 51c"),
+                }
+            )
+            {
+                var older = MapIdentityReport.OfficialName(
+                    catalog,
+                    sources,
+                    now,
+                    oldName,
+                    "",
+                    [other256],
+                    "This file",
+                    title
+                );
+                Check(
+                    older.Flag == MapFlags.OlderUnsupported && older.Status?.Version == version,
+                    "old unlisted versions stay unverified for " + oldName
+                );
+            }
+            foreach (
+                string disguised in new[]
+                {
+                    "Lеgi\u200bon ТD 11.5-beta2 TeamOZЕ",
+                    "Ｌｅｇｉｏｎ\u2060ＴＤ １１.５-beta２",
+                    "Le\u0301g\u00a0ion |cff00ff00T D|r 11.5-be\u200dta2 TeamOZE",
+                }
+            )
+            {
+                Check(
+                    MapIdentityReport
+                        .OfficialName(catalog, sources, now, "other.w3x", "", [other256], "File", disguised)
+                        .Result == OfficialNameResult.DifferentHash
+                        && OfficialSources.Match(sources, disguised + ".w3x", other256, now).Kind
+                            == SourceKind.NameDifferentHash,
+                    "disguised known releases still require matching hashes for both title and filename"
+                );
+            }
             Check(
                 OfficialSources.Match(sources, "Legion_TD_11_2c-hf1_TeamOZE.w3x", other256, now).Status == "Fake map"
                     && OfficialSources.Match(sources, "Legion_TD_11_2c-hf1_TeamOZE.w3x", publisher256, now).Kind
@@ -270,6 +314,8 @@ internal static class MapIdentityTests
                     ("Legion TD.w3x", "|cffaa9955Legion TD Crazy|r 9.1"),
                     ("Legion TD v6.4 Mega.w3x", "Legion TD Mega"),
                     ("other.w3x", "Legion TD 12.0 Crazy"),
+                    ("Legion TD 1.7 07.22 - Kopie.w3x", "Legion TD War v1.70 07.22"),
+                    ("Legion-TD-Mega-4.7d_OZ3-x20Sx3-mirror.w3x", "Legion TD 4.7d OZLab Sx3M"),
                 }
             )
                 Check(

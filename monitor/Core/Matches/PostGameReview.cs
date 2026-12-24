@@ -557,6 +557,9 @@ public sealed record MatchReviewView(
     public string Source { get; init; } = "";
     public bool Counted { get; init; }
     public bool NeedsMapReview { get; init; }
+    public bool DiscardedMap { get; init; }
+    public string? MapMismatch { get; init; }
+    public bool ShortRecording { get; init; }
     public int? WinningSide { get; init; }
     public bool Draw { get; init; }
 
@@ -619,6 +622,7 @@ public sealed record MatchReviewView(
                 HostName = GameText.Plain(session.Host),
                 Date = session.EndedUtc,
                 Source = "Cheat map",
+                DiscardedMap = true,
             };
         var board = standing?.Standing is MapStanding.Official or MapStanding.Accepted or MapStanding.Unreviewed
             ? LegionScoreboard.RestoreColumns(session).Scoreboard
@@ -859,6 +863,8 @@ public sealed record MatchReviewView(
             Source = scoreOnly ? "Score screen" : game.Source,
             Counted = game.CountsAnyPersonal,
             NeedsMapReview = game.HeldForMapReview,
+            DiscardedMap = game.Map.Standing == MapStanding.Cheat,
+            ShortRecording = game.ShortRecording,
             WinningSide = winner,
         };
     }

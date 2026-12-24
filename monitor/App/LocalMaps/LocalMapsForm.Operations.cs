@@ -371,8 +371,8 @@ internal sealed partial class LocalMapsForm
     {
         if (sortColumn == TitleColumn)
         {
-            string a = inventory[left].SortTitle,
-                b = inventory[right].SortTitle;
+            string a = ignoreSpaces.Checked ? inventory[left].CompactTitle : inventory[left].SortTitle,
+                b = ignoreSpaces.Checked ? inventory[right].CompactTitle : inventory[right].SortTitle;
             // Keep unnamed files at the end in either direction.
             if ((a.Length == 0) != (b.Length == 0))
                 return a.Length == 0 ? 1 : -1;
@@ -380,8 +380,15 @@ internal sealed partial class LocalMapsForm
             if (title != 0)
                 return descending ? -title : title;
         }
-        int name = Path.GetFileName(left.AsSpan())
-            .CompareTo(Path.GetFileName(right.AsSpan()), StringComparison.OrdinalIgnoreCase);
+        int name = ignoreSpaces.Checked
+            ? StringComparer.OrdinalIgnoreCase.Compare(
+                inventory[left].CompactFileName,
+                inventory[right].CompactFileName
+            )
+            : 0;
+        if (name == 0)
+            name = Path.GetFileName(left.AsSpan())
+                .CompareTo(Path.GetFileName(right.AsSpan()), StringComparison.OrdinalIgnoreCase);
         if (name == 0)
             name = StringComparer.OrdinalIgnoreCase.Compare(left, right);
         return sortColumn == FileNameColumn && descending ? -name : name;
@@ -393,6 +400,11 @@ internal sealed partial class LocalMapsForm
         descending = sortColumn == column && !descending;
         sortColumn = column;
         grid.Columns[column].HeaderCell.SortGlyphDirection = descending ? SortOrder.Descending : SortOrder.Ascending;
+        ReorderMaps();
+    }
+
+    void ReorderMaps()
+    {
         listedOrderChanged = true;
         ChangeVisible(() => visiblePaths.Sort(listOrder), preserveTop: false);
         UpdateSelection();

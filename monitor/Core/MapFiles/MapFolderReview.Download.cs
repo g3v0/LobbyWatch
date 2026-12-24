@@ -25,9 +25,13 @@ public sealed class MissingPublisherHashException(string sha256)
 
 public sealed partial class MapFolderReview
 {
-    // The update list only covers recent versions. A removed fake may have been
-    // the sole claim to an older release. Retain its hash, never a stale URL.
-    internal IReadOnlyList<MapReleaseOffer> MissingCopies(MapReviewResult review, IEnumerable<string> removed)
+    // Keep the claimed hash for evidence, including after quarantine. Only the
+    // suggestion list may advance it. A confirmed download always stays exact.
+    internal IReadOnlyList<MapReleaseOffer> MissingCopies(
+        MapReviewResult review,
+        IEnumerable<string> removed,
+        bool suggestLatest = false
+    )
     {
         var wanted = removed.ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var item in review.Files)
@@ -41,11 +45,34 @@ public sealed partial class MapFolderReview
         if (wanted.Count == 0)
             return [];
 
+        var snapshot = sources.Snapshot;
+        if (suggestLatest)
+        {
+            // Never restore an obsolete version just because a flagged file
+            // borrowed its name. Do not guess between editions or reuploads.
+            var releases = snapshot.AllReleases.Where(r => !r.Superseded && Digests.IsSha256(r.Sha256)).ToArray();
+            foreach (string hash in wanted.ToArray())
+            {
+                wanted.Remove(hash);
+                var claimed = releases.FirstOrDefault(r => r.Sha256.Equals(hash, StringComparison.OrdinalIgnoreCase));
+                if (
+                    claimed != null
+                    && PublisherVersionClaim.LatestStable(snapshot, claimed.Family, claimed) is { } latest
+                )
+                    wanted.Add(latest.Sha256);
+            }
+            foreach (var item in review.Files)
+                if (item.Map.File is { } file)
+                    wanted.Remove(file.Sha256);
+        }
+        if (wanted.Count == 0)
+            return [];
+
         var lookup = new MapReputationLookup(catalog, ScanService.EngineVersion, rulesVersion, sources);
         var offers = new List<MapReleaseOffer>();
         foreach (
-            var release in sources
-                .Snapshot.AllReleases.Where(r => !r.Superseded && wanted.Contains(r.Sha256))
+            var release in snapshot
+                .AllReleases.Where(r => !r.Superseded && wanted.Contains(r.Sha256))
                 .OrderByDescending(r => ReviewedDefinitions.Https(r.AssetUrl))
                 .DistinctBy(r => r.Sha256, StringComparer.OrdinalIgnoreCase)
         )

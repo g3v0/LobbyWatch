@@ -390,8 +390,8 @@ internal sealed class PostGameReviewForm : PinnableForm
                         ("Player", "Name", 60),
                         ("Result", "Result", 0),
                         ("Overall W/L", "Overall", 0),
-                        ("With you", "WithYou", 0),
-                        ("Against you", "AgainstYou", 0),
+                        ("Your W/L with", "WithYou", 0),
+                        ("Your W/L vs.", "AgainstYou", 0),
                         ("ELO", "Elo", 0),
                         ("Rating", "Rating", 0),
                         ("Departure", "Departure", 0),
@@ -507,8 +507,8 @@ internal sealed class PostGameReviewForm : PinnableForm
                     {
                         "Departure" => row.Player.Departure,
                         "Overall" => "This player's wins and losses in your match history.",
-                        "WithYou" => "This player's wins and losses as your teammate.",
-                        "AgainstYou" => "This player's wins and losses as your opponent.",
+                        "WithYou" => "Your wins and losses when you played on the same team as this player.",
+                        "AgainstYou" => "Your wins and losses when you played against this player.",
                         "Elo" => row.Player.EloHelp,
                         "Name" => WardRosterPaint.WithColorName(row.Name, row.Player.ColorIndex)
                             + (row.Avoid ? " · on your Avoid list" : ""),

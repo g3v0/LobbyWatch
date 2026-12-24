@@ -10,6 +10,7 @@ internal sealed class MatchOverview : Label
         elo = "",
         personalLabel = "";
     (string, string, string, string)? shown;
+    string exclusion = "";
     bool showSkill;
 
     /// <summary>Local skill is an experimental setting; without it Game ELO takes the first place.</summary>
@@ -24,6 +25,7 @@ internal sealed class MatchOverview : Label
             if (showSkill == value)
                 return;
             showSkill = value;
+            FitHeight();
             Invalidate();
         }
     }
@@ -40,10 +42,32 @@ internal sealed class MatchOverview : Label
         };
     }
 
+    bool PairMetrics =>
+        !showSkill
+        && personalLabel.Length > 0
+        && (Width - 44) / 2 >= WardChip.Width(personal, WardIcon.Matches, DeviceDpi)
+        && (Width - 44) / 2
+            >= Math.Max(
+                TextRenderer.MeasureText(personalLabel, AppTheme.Strong).Width,
+                TextRenderer.MeasureText(elo, AppTheme.Strong).Width
+            );
+
     // The header takes as many lines as its facts need, so the height follows it.
     void FitHeight()
     {
-        int need = header.Bottom + 4 + (personalLabel.Length > 0 ? 64 : 0) + 48 + 12;
+        int body =
+            exclusion.Length > 0
+                ? TextRenderer
+                    .MeasureText(
+                        exclusion,
+                        AppTheme.Body,
+                        new Size(Math.Max(1, Width - 32), int.MaxValue),
+                        TextFormatFlags.WordBreak
+                    )
+                    .Height
+            : PairMetrics ? 60
+            : (personalLabel.Length > 0 ? 64 : 0) + 48;
+        int need = header.Bottom + 4 + body + 12;
         if (Dock == DockStyle.Top && Height != need)
             Height = need;
     }
@@ -57,10 +81,21 @@ internal sealed class MatchOverview : Label
     )
     {
         header.Render(view, duration);
+        string reason = view switch
+        {
+            { DiscardedMap: true } => "This map was flagged as a cheat. The game is excluded from player records.",
+            { MapMismatch: not null, ShortRecording: true } =>
+                "The file differs from the named release. The replay also ended before two minutes.",
+            { ShortRecording: true } => "This recording ended before two minutes and counts as an incomplete start.",
+            { MapMismatch: not null, Result: "Ignored" } =>
+                "The file differs from the named release. See Result evidence for the exclusion reason.",
+            _ => "",
+        };
         string label = personal.Length > 0 ? "PLAYER RESULT" : "";
         var next = (personal, skill, elo, label);
-        if (shown == next)
+        if (shown == next && reason == exclusion)
             return;
+        exclusion = reason;
         shown = next;
         (this.personal, this.skill, this.elo, personalLabel) = next;
         FitHeight();
@@ -80,9 +115,27 @@ internal sealed class MatchOverview : Label
         int w = Width - 32;
         int half = (w - 12) / 2;
         int y = header.Bottom + 4;
+        if (exclusion.Length > 0)
+        {
+            TextRenderer.DrawText(
+                g,
+                exclusion,
+                AppTheme.Body,
+                new Rectangle(16, y, w, Math.Max(1, Height - y)),
+                AppTheme.Muted,
+                TextFormatFlags.WordBreak
+            );
+            return;
+        }
         if (personalLabel.Length > 0)
         {
-            Result(g, new(16, y, half, 60), personalLabel, personal, OutcomeColor(personal));
+            bool paired = PairMetrics;
+            Result(g, new(16, y, paired ? half : w, 60), personalLabel, personal, OutcomeColor(personal));
+            if (paired)
+            {
+                Metric(g, new(28 + half, y, half, 48), "GAME ELO", elo);
+                return;
+            }
             y += 64;
         }
         if (showSkill)

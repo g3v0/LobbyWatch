@@ -123,6 +123,7 @@ PUBLIC_ROOT = ('decoder-host.txt', 'README.md', 'CHANGELOG.md', 'THIRD_PARTY_NOT
 # The screenshots used by the README and user guide.
 PUBLIC_IMAGES = (
     'monitor.png', 'getting-started.png', 'matches.png', 'players.png', 'player-colors.png',
+    'custom-games.png', 'joined-lobby.png',
 )
 REFRESH_DIRECTORIES = (
     'tools', 'licenses', 'docs', 'contracts',

@@ -1,8 +1,34 @@
 # Changelog
 
+## 1.13.4
+
+- Start a folder check directly below the folder path. Review grouped findings and follow guided cleanup one step at a time.
+- See your own host ratings and note icons in Custom Games. Hover to read a saved note.
+- Recognize Tower Survivors 2x variants without mistaking the multiplier for a newer release number.
+- See examples of lobby map warnings, player records and notes in the README.
+
+## 1.13.3
+
+- Automatic host warnings are off by default. A blue host icon marks a saved note or rating, and a slash marks Avoid.
+- Under Settings → In game → Advanced host warnings, opt in to experimental warnings and adjust the minimum sessions, overall percentage and recent count.
+
+## 1.13.2
+
+- Start folder checks and finish guided cleanup from the bottom action bar.
+- Keep an enlarged Simple window in place when switching to Advanced, growing only where needed to fit the controls.
+- Give map details more room by trimming the space around the History details panel.
+
+## 1.13.1
+
+- Check a folder from Simple or Advanced mode, follow scan progress and open grouped results or guided cleanup.
+- Find newer installed-map releases after a beta and avoid restoring outdated versions during cleanup. Older DBZ Tribute Reforged development builds no longer block release checks.
+- Distinguish earlier Legion versions and separate editions, and optionally ignore spaces when sorting Local maps.
+- See why a match was excluded. Post-game review shows your own record with and against each player alongside their overall record.
+- Preview missing Legion stats across multiple replays or saved history before confirming online recovery.
+
 ## 1.13.0
 
-First public release for Windows x64.
+Initial Windows x64 preview.
 
 - Compare a lobby's advertised map with local files and publisher records. Check a specific copy before hosting.
 - Review a map folder for known cheats, duplicate files, modified releases and missing maps.
