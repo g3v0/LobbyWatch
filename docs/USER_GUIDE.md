@@ -452,7 +452,7 @@ A matching replay can add evidence to the same game. A replay alone cannot recre
 
 When a match has a recorded map hash, hover over its **SHA-1** to read the full value. Choose **Find in Local maps** when available to search the configured folder for that exact file. A moved or deleted map may have no match. A filename alone cannot identify a file to review.
 
-![Matches screen showing recorded games, map standing badges, match overview, and result controls](images/matches.png)
+![Matches showing a game excluded for a fake map, the reason it was not counted and the replay controls below the list](images/matches.png)
 
 ### Replay options and map standing
 
