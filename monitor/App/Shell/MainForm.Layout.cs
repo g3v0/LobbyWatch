@@ -74,6 +74,8 @@ internal sealed partial class MainForm
             {
                 if (!advancedMode.Checked && e.KeyCode == Keys.D2)
                     recent.PerformClick();
+                else if (!advancedMode.Checked && e.KeyCode == Keys.D3)
+                    navigation[WorkspaceId.FolderCheck].PerformClick();
                 else if (advancedMode.Checked || e.KeyCode == Keys.D1)
                     navigation[(WorkspaceId)(e.KeyCode - Keys.D1)].PerformClick();
                 else
@@ -406,12 +408,65 @@ internal sealed partial class MainForm
         ApplyAdvancedLayout();
     }
 
+    readonly MonitoringBadge simpleMonitoringBadge = new();
+    bool? pausePrimary;
+
+    sealed class MonitoringBadge : Control
+    {
+        string caption = "";
+        WardIcon symbol = WardIcon.Clock;
+        Color accent = AppTheme.Info;
+
+        internal MonitoringBadge()
+        {
+            Name = "SimpleMonitoringBadge";
+            AccessibleRole = AccessibleRole.StatusBar;
+            Anchor = AnchorStyles.Right;
+            Margin = new(0, 0, 8, 0);
+            TabStop = false;
+            Visible = false;
+            SetStyle(
+                ControlStyles.UserPaint
+                    | ControlStyles.AllPaintingInWmPaint
+                    | ControlStyles.OptimizedDoubleBuffer
+                    | ControlStyles.ResizeRedraw,
+                true
+            );
+        }
+
+        internal void UpdateState(string text, WardIcon icon, Color color)
+        {
+            if (caption == text && symbol == icon && accent == color)
+                return;
+            caption = text;
+            symbol = icon;
+            accent = color;
+            AccessibleName = text;
+            Size = new(WardChip.Width(text, icon, DeviceDpi, compact: false), WardChip.Height(DeviceDpi));
+            Invalidate();
+        }
+
+        protected override void OnDpiChangedAfterParent(EventArgs e)
+        {
+            base.OnDpiChangedAfterParent(e);
+            if (caption.Length > 0)
+                Size = new(WardChip.Width(caption, symbol, DeviceDpi, compact: false), WardChip.Height(DeviceDpi));
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            e.Graphics.Clear(Parent?.BackColor ?? AppTheme.Canvas);
+            if (caption.Length > 0)
+                WardChip.Draw(e.Graphics, ClientRectangle, caption, symbol, accent, DeviceDpi);
+        }
+    }
+
     Control BuildHeader()
     {
         var header = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            ColumnCount = 4,
+            ColumnCount = 5,
             RowCount = 1,
             Margin = Padding.Empty,
         };
@@ -419,12 +474,15 @@ internal sealed partial class MainForm
         header.ColumnStyles.Add(new(SizeType.AutoSize));
         header.ColumnStyles.Add(new(SizeType.AutoSize));
         header.ColumnStyles.Add(new(SizeType.AutoSize));
+        header.ColumnStyles.Add(new(SizeType.AutoSize));
         header.Controls.Add(monitorHeading, 0, 0);
+        header.Controls.Add(simpleMonitoringBadge, 1, 0);
         pause.Text = MonitoringAction;
         pause.AutoSize = true;
         pause.Anchor = AnchorStyles.Right;
         pause.Height = 38;
-        AppTheme.Button(pause);
+        AppTheme.Button(pause, primary: !settings.MonitoringEnabled);
+        pausePrimary = !settings.MonitoringEnabled;
         pause.Click += (_, _) =>
         {
             try
@@ -445,8 +503,8 @@ internal sealed partial class MainForm
             "Map updates",
             "Review available releases. Open a publisher link only when you choose to."
         );
-        header.Controls.Add(mapUpdates, 1, 0);
-        header.Controls.Add(pause, 2, 0);
+        header.Controls.Add(mapUpdates, 2, 0);
+        header.Controls.Add(pause, 3, 0);
         return header;
     }
 

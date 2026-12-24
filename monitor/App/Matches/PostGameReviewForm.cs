@@ -283,7 +283,8 @@ internal sealed class PostGameReviewForm : PinnableForm
         AppTheme.Apply(this);
         // Reserve the toggle's unwrapped width before the rating takes the remaining space.
         avoid.Size = avoid.GetPreferredSize(Size.Empty);
-        done.BackColor = Color.FromArgb(21, 105, 67);
+        done.BackColor = AppTheme.SuccessSurface;
+        done.FlatAppearance.MouseOverBackColor = AppTheme.SuccessHover;
         done.ForeColor = Color.White;
         // Open with nothing selected rather than silently focusing a team list,
         // which would highlight a player the editor is not showing.

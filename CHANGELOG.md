@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.13.5
+
+- See whether monitoring is active in Simple mode's History view.
+- Start or cancel a folder check below the folder path. Canceling a re-check brings back your previous results and cleanup progress.
+- Find replay controls below the Matches list. The default columns adjust to keep the host visible as you resize the window.
+
 ## 1.13.4
 
 - Start a folder check directly below the folder path. Review grouped findings and follow guided cleanup one step at a time.

@@ -4,18 +4,33 @@ internal sealed partial class MatchHistoryForm
 {
     internal override Control ActiveSearch => player;
 
-    void AddHeaderAndPreferences(TableLayoutPanel layout)
+    Control BuildHeader()
     {
         var header = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            ColumnCount = 5,
+            AutoSize = true,
+            ColumnCount = 2,
             RowCount = 1,
+            Margin = new(0, 0, 0, 6),
         };
+        header.ColumnStyles.Add(new(SizeType.AutoSize));
         header.ColumnStyles.Add(new(SizeType.Percent, 100));
-        for (int i = 1; i < header.ColumnCount; i++)
-            header.ColumnStyles.Add(new(SizeType.AutoSize));
-        header.Controls.Add(AppTheme.Label("Matches", AppTheme.Heading), 0, 0);
+        header.RowStyles.Add(new(SizeType.AutoSize));
+        var heading = AppTheme.Label("Matches", AppTheme.Heading);
+        heading.AutoSize = true;
+        heading.Margin = new(0, 0, 20, 0);
+        counts.SetInk(2, AppTheme.Warning);
+        counts.AutoSize = true;
+        counts.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+        counts.SizeChanged += (_, _) => counts.Fit(counts.ClientSize.Width);
+        header.Controls.Add(heading, 0, 0);
+        header.Controls.Add(counts, 1, 0);
+        return header;
+    }
+
+    void AddPreferencesAndFooter(TableLayoutPanel layout, RowStyle preferencesRow)
+    {
         bool preferencesOpen = store.Preferences.Folder.Length == 0;
         var optionsButton = new WardButton
         {
@@ -28,54 +43,50 @@ internal sealed partial class MatchHistoryForm
         void ShowPreferences()
         {
             preferences.Visible = preferencesOpen;
-            layout.RowStyles[1].Height = preferencesOpen ? 86 : 0;
+            preferencesRow.Height = preferencesOpen ? 86 : 0;
         }
         optionsButton.Click += (_, _) =>
         {
             preferencesOpen = !preferencesOpen;
             ShowPreferences();
         };
-        header.Controls.Add(optionsButton, 1, 0);
-        header.Controls.Add(importFile, 2, 0);
-        header.Controls.Add(scan, 3, 0);
-        header.Controls.Add(cancel, 4, 0);
-        layout.Controls.Add(header, 0, 0);
         ShowPreferences();
-        layout.Controls.Add(preferences, 0, 1);
-    }
+        layout.Controls.Add(preferences, 0, 4);
+        layout.Controls.Add(AppTheme.Divider(new(0, 8, 0, 8)), 0, 5);
 
-    Control BuildImportStatusLine(TableLayoutPanel layout)
-    {
-        var importLine = new TableLayoutPanel
+        var footer = new TableLayoutPanel
         {
+            Name = "MatchesFooter",
             Dock = DockStyle.Fill,
-            ColumnCount = 3,
+            AutoSize = true,
+            ColumnCount = 6,
             RowCount = 1,
             Margin = Padding.Empty,
         };
-        importLine.ColumnStyles.Add(new(SizeType.Percent, 62));
-        importLine.ColumnStyles.Add(new(SizeType.Percent, 38));
-        importLine.ColumnStyles.Add(new(SizeType.AutoSize));
-        // One row the height of the line. Without it the row took the tallest child's default
-        // height and the link was centred in a row taller than the panel, out of sight.
-        importLine.RowStyles.Add(new(SizeType.Percent, 100));
+        footer.ColumnStyles.Add(new(SizeType.Percent, 100));
+        for (int i = 1; i < footer.ColumnCount; i++)
+            footer.ColumnStyles.Add(new(SizeType.AutoSize));
+        footer.RowStyles.Add(new(SizeType.AutoSize));
         status.Name = "ReplayImportStatus";
-        counts.SetInk(2, AppTheme.Warning);
-        layout.RowStyles[2].SizeType = SizeType.AutoSize;
-        // Measure both sides. A stock panel height reserves 100 pixels even
-        // when import status has one line and the counters have only two.
-        status.AutoSize = counts.AutoSize = importLine.AutoSize = true;
-        counts.SizeChanged += (_, _) => counts.Fit(counts.ClientSize.Width);
-        importLine.Controls.Add(counts, 0, 0);
-        importLine.Controls.Add(status, 1, 0);
-        importLine.Controls.Add(importIssues, 2, 0);
+        status.AutoSize = true;
+        status.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+        status.SizeChanged += (_, _) => status.Fit(status.ClientSize.Width);
+        footer.Controls.Add(status, 0, 0);
+        footer.Controls.Add(importIssues, 1, 0);
         importIssues.LinkClicked += (_, _) => ShowImportProblems();
         ControlHelp.Set(
             importIssues,
             "Replay import issues",
             "Show the exact filename and reason for each replay that could not be imported in the last scan. Files are kept and retried by the next scan."
         );
-        return importLine;
+        int col = 2;
+        foreach (var button in new Control[] { optionsButton, importFile, scan, cancel })
+        {
+            button.Anchor = AnchorStyles.Right;
+            button.Margin = new(6, 0, 0, 0);
+            footer.Controls.Add(button, col++, 0);
+        }
+        layout.Controls.Add(footer, 0, 6);
     }
 
     TableLayoutPanel BuildFilterRow()

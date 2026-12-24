@@ -74,7 +74,7 @@ internal sealed class MenuMessagesForm : WorkspaceForm
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 6,
+            RowCount = 7,
             Padding = new(20, 12, 20, 12),
         };
         layout.ColumnStyles.Add(new(SizeType.Percent, 100));
@@ -84,6 +84,7 @@ internal sealed class MenuMessagesForm : WorkspaceForm
         layout.RowStyles.Add(new(SizeType.AutoSize));
         layout.RowStyles.Add(new(SizeType.AutoSize));
         layout.RowStyles.Add(new(SizeType.Percent, 100));
+        layout.RowStyles.Add(new(SizeType.AutoSize));
         // Keep live text in its own measured rows, clear of the filter and actions.
         var facts = new TableLayoutPanel
         {
@@ -266,7 +267,7 @@ internal sealed class MenuMessagesForm : WorkspaceForm
         exitDetails.Name = "LastExitDetails";
         exitDetails.Enabled = false;
         lastExit.ShowValue(shutdown == null ? "No exit recorded yet" : "Reading local diagnostics…");
-        layout.Controls.Add(TitleRow("Game status", exitDetails, typeCounts, clear), 0, 0);
+        layout.Controls.Add(TitleRow("Game status"), 0, 0);
         var actions = CommandRow(AppTheme.ClearableSearchField(filter, "ClearMessageSearch"), pause, export);
         actions.Margin = new(0, 0, 0, 4);
         layout.Controls.Add(actions, 0, 4);
@@ -319,9 +320,11 @@ internal sealed class MenuMessagesForm : WorkspaceForm
         };
         split.SetPanes(gridCard, bodyCard);
         layout.Controls.Add(split, 0, 5);
+        layout.Controls.Add(ActionFooter("GameStatusFooter", [clear], [typeCounts, exitDetails]), 0, 6);
         Controls.Add(layout);
         AppTheme.Window(this);
         AppTheme.Apply(this);
+        AppTheme.Button(clear, danger: true);
         filter.TextChanged += (_, _) => RefreshMessages(true);
         timer.Tick += (_, _) =>
         {

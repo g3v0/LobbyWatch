@@ -114,9 +114,18 @@ internal class WardText : Label
                 return (font.Height, null);
             return fonts[font] = (font.Height, []);
         }
+        internal void Clear() => fonts.Clear();
     }
 
-    internal static int LineHeight(Font font) => WardSplit.CurrentMeasurements?.For(font).Height ?? font.Height;
+    // Bounded UI-thread cache avoids repeated GDI MeasureText calls during scrolling
+    // when no WardSplit drag measurement scope is active.
+    [ThreadStatic]
+    static Measurements? sharedMeasurements;
+
+    internal static void ClearCache() => sharedMeasurements?.Clear();
+
+    internal static int LineHeight(Font font) =>
+        (WardSplit.CurrentMeasurements ?? (sharedMeasurements ??= new())).For(font).Height;
 
     internal static bool Fits(WarcraftText.ColorRun[] colors, Font font, int width) =>
         colors.Length > 0 && colors.Sum(r => LineWidth(r.Text, font)) <= width;
@@ -193,12 +202,17 @@ internal class WardText : Label
 
     internal static int LineWidth(string text, Font font)
     {
-        var cache = WardSplit.CurrentMeasurements?.For(font).Widths;
+        var measurements = WardSplit.CurrentMeasurements ?? (sharedMeasurements ??= new());
+        var cache = measurements.For(font).Widths;
         if (cache != null && cache.TryGetValue(text, out int width))
             return width;
         width = TextRenderer.MeasureText(text, font, Size.Empty, Format).Width;
-        if (cache != null && cache.Count < 1024 && text.Length <= 512)
+        if (cache != null && text.Length <= 512)
+        {
+            if (cache.Count >= 2048)
+                cache.Clear();
             cache[text] = width;
+        }
         return width;
     }
 

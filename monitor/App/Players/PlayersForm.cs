@@ -99,7 +99,8 @@ internal sealed class PlayersForm : WorkspaceForm
         binding,
         searchChanged;
 
-    // The local skill column is an experimental setting, off by default.
+    Control? playersFooter;
+    WardButton? historyButton;
     bool localSkill,
         advancedMode;
     Row[] currentRows = [],
@@ -251,7 +252,7 @@ internal sealed class PlayersForm : WorkspaceForm
         BackColor = Color.FromArgb(245, 247, 250);
 
         var layout = CreatePlayerLayout();
-        var (actions, replayHelp) = AddToolbar(layout, replayService);
+        var (actions, replayHelp) = AddToolbar(layout);
         AddRosterTabs(columnWidths, saveWidth);
         if (hostHistory != null)
         {
@@ -265,12 +266,18 @@ internal sealed class PlayersForm : WorkspaceForm
 
         var workspace = CreatePlayerWorkspace();
         layout.Controls.Add(workspace, 0, 2);
+        if (matchHistory != null && replayService != null)
+            historyButton = CreateHistoryButton(matchHistory, replayService);
+        Control[] rightFooter = historyButton != null ? [historyButton] : [];
+        playersFooter = ActionFooter("PlayersFooter", [reload], rightFooter);
+        layout.Controls.Add(playersFooter, 0, 3);
         Controls.Add(layout);
         playerTabs.SelectedIndexChanged += (_, _) =>
         {
             bool legacy = playerTabs.SelectedTab == legacyRatings;
             actions.Visible = !legacy;
             replayHelp.Visible = legacy;
+            UpdateFooterVisibility();
             workspace.ShowFirstOnly(legacy);
             UpdateLegend();
             RefreshHosts();
@@ -289,9 +296,10 @@ internal sealed class PlayersForm : WorkspaceForm
         ConnectWindowEvents();
         AppTheme.Window(this);
         AppTheme.Apply(this);
-        delete.ForeColor = Color.FromArgb(255, 173, 165);
+        delete.ForeColor = AppTheme.DangerInk;
         delete.FlatAppearance.BorderSize = 0;
         addPlayer.MinimumSize = addPlayer.PreferredSize;
+        UpdateFooterVisibility();
         LoadEditor(null);
         RefreshRoster();
         if (roster().Players.Count == 0)
@@ -303,8 +311,8 @@ internal sealed class PlayersForm : WorkspaceForm
         var layout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            Padding = new(20, 12, 20, 16),
-            RowCount = 3,
+            Padding = new(20, 12, 20, 12),
+            RowCount = 4,
             ColumnCount = 1,
         };
         layout.ColumnStyles.Add(new(SizeType.Percent, 100));
@@ -312,6 +320,7 @@ internal sealed class PlayersForm : WorkspaceForm
         var toolbarRow = new RowStyle(SizeType.Absolute);
         layout.RowStyles.Add(toolbarRow);
         layout.RowStyles.Add(new(SizeType.Percent, 100));
+        layout.RowStyles.Add(new(SizeType.AutoSize));
         var header = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
@@ -330,7 +339,7 @@ internal sealed class PlayersForm : WorkspaceForm
         return layout;
     }
 
-    (Control Actions, Control ReplayHelp) AddToolbar(TableLayoutPanel layout, ReplayHistoryService? replayService)
+    (Control Actions, Control ReplayHelp) AddToolbar(TableLayoutPanel layout)
     {
         playerSearch.TextChanged += (_, _) =>
         {
@@ -342,7 +351,7 @@ internal sealed class PlayersForm : WorkspaceForm
         {
             Dock = DockStyle.Fill,
             RowCount = 1,
-            ColumnCount = 4,
+            ColumnCount = 2,
         };
         var replayHelp = AppTheme.Label(
             "Older imports stay here. Open Matches to import a replay or review game stats.",
@@ -352,8 +361,7 @@ internal sealed class PlayersForm : WorkspaceForm
         replayHelp.Visible = false;
         toolbar.Controls.AddRange([actions, replayHelp]);
         actions.ColumnStyles.Add(new(SizeType.Percent, 100));
-        for (int i = 0; i < 3; i++)
-            actions.ColumnStyles.Add(new(SizeType.AutoSize));
+        actions.ColumnStyles.Add(new(SizeType.AutoSize));
         // Reloading from disk only matters when another window edited the same
         // file, so it stays out of the everyday toolbar.
         reload.Visible = advancedMode;
@@ -376,9 +384,6 @@ internal sealed class PlayersForm : WorkspaceForm
             if (playerSearch.Text.Contains('#'))
                 AddPlayer();
         };
-        if (matchHistory != null && replayService != null)
-            actions.Controls.Add(CreateHistoryButton(matchHistory, replayService), 2, 0);
-        actions.Controls.Add(reload, 3, 0);
         return (actions, replayHelp);
     }
 
@@ -1420,10 +1425,17 @@ internal sealed class PlayersForm : WorkspaceForm
         ApplyLocalSkill();
     }
 
+    void UpdateFooterVisibility()
+    {
+        bool legacy = playerTabs.SelectedTab == legacyRatings;
+        playersFooter?.SetVisible(!legacy && (reload.Visible || historyButton != null));
+    }
+
     internal void SetAdvanced(bool advanced)
     {
         advancedMode = advanced;
         reload.Visible = advanced;
+        UpdateFooterVisibility();
         foreach (var table in new[] { current, saved })
         foreach (DataGridViewColumn column in table.Columns)
             if (column.DataPropertyName is "Encounters" or "LastSeen" or "Position" or "Games" or "Elo")

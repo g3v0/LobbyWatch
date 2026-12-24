@@ -132,7 +132,19 @@ internal sealed partial class MainForm
     ListingActivity? renderedActivity;
     PlayerOwner renderedHostOwner;
     PlayerOwner HostOwner => PlayerOwner.Resolve(menuObserver.Players.Players, matchHistory?.Preferences.OwnBattleTag);
+    readonly record struct LobbyCardKey(
+        LobbyVisit Visit,
+        VisitState State,
+        PlayerNote? Note,
+        bool Owner,
+        DateTime Day,
+        PlayedTimeDisplay Time,
+        string? Result,
+        HostRecord Host
+    );
+
     Dictionary<string, LobbyCard> lobbyCards = [];
+    Dictionary<string, (LobbyCardKey Key, LobbyCard Card)> lobbyCardCache = [];
     Dictionary<string, ResolvedMatch> cardGames = [];
     Dictionary<string, PostGameSession> cardSessions = [];
     (
@@ -300,27 +312,28 @@ internal sealed partial class MainForm
                 cardGames = matchHistory?.Snapshot.Matches.ToDictionary(g => g.Match.Id) ?? [];
                 cardSessions = matchHistory?.ObservedGames.ToDictionary(s => s.Id) ?? [];
             }
-            var next = new Dictionary<string, LobbyCard>();
+            var next = new Dictionary<string, LobbyCard>(visits.All.Count);
+            var nextCache = new Dictionary<string, (LobbyCardKey Key, LobbyCard Card)>(visits.All.Count);
             var configuredOwner = matchHistory?.Preferences.OwnBattleTag;
             foreach (var visit in visits.All)
             {
                 BattleTag.TryParse(GameText.Plain(visit.Host), out var host);
                 bool self = owner.IsOwner(host);
                 var result = LobbyCard.PersonalResult(visit, cardGames, cardSessions, configuredOwner);
-                var card = LobbyCard.From(
-                    visit,
-                    StateFor(visit),
-                    self || host == null ? null : playerNotes?.Find(host),
-                    self,
-                    day,
-                    playedTime,
-                    result,
-                    self || host == null ? default : hostHistory.For(host)
-                );
+                var state = StateFor(visit);
+                var note = self || host == null ? null : playerNotes?.Find(host);
+                var hostRecord = self || host == null ? default : hostHistory.For(host);
+                var cardKey = new LobbyCardKey(visit, state, note, self, day, playedTime, result, hostRecord);
+                var card =
+                    lobbyCardCache.TryGetValue(visit.Id, out var cached) && cached.Key == cardKey
+                        ? cached.Card
+                        : LobbyCard.From(visit, state, note, self, day, playedTime, result, hostRecord);
                 next.Add(visit.Id, card);
+                nextCache.Add(visit.Id, (cardKey, card));
             }
             var previous = lobbyCards;
             lobbyCards = next;
+            lobbyCardCache = nextCache;
             cardRevision = revision;
             foreach (DataGridViewRow row in lobbyGrid.Rows)
                 if (
@@ -396,16 +409,21 @@ internal sealed partial class MainForm
         string empty;
         if (!local)
             empty =
-                total == 0
-                    ? "No lobbies in this view yet."
-                    : "No matching lobbies.\n\nTry another search, or press Escape to clear it.";
+                total > 0
+                    ? "No matching lobbies.\n\nTry another search, or press Escape to clear it."
+                : !settings.MonitoringEnabled
+                    ? "Monitoring is paused.\n\nChoose Resume monitoring to follow Warcraft III lobbies, or open Check folder to verify downloaded maps."
+                : HistoryFilter != HistoryView.AllLobbies
+                    ? $"No {HistoryCaption(HistoryFilter).ToLowerInvariant()} lobbies recorded yet.\n\nSwitch the filter to All lobbies or join a game in Warcraft III."
+                : "No lobbies recorded yet.\n\nOpen Warcraft III to follow lobbies automatically, or open Check folder to verify downloaded maps.";
         else if (localFiles.Checking)
             empty = "Checking the selected map…";
         else if (maps.Count == 0)
             empty = "No map files yet.\n\nOpen Warcraft III and join a lobby to see its map file here.";
         else
             empty = "No matching files.\n\nTry another search, or press Escape to clear it.";
-        emptyHistory.Text = empty;
+        if (emptyHistory.Text != empty)
+            emptyHistory.Text = empty;
         viewVisitPlayers.SetVisible(!settings.Presentation.AdvancedMode && !local && !showingCreateGame);
         bool firstUse =
             HistoryFilter == HistoryView.AllLobbies

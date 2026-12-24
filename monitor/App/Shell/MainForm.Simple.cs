@@ -200,6 +200,7 @@ internal sealed partial class MainForm
         {
             bool reviewing = reviewedVisit != null;
             RenderMonitorHeading();
+            simpleMonitoringBadge.SetVisible(!advanced && !current);
             historyFilter.SetVisible(!current && !reviewing);
             playerHeader.SetVisible(reviewing);
             main.RowStyles[2].Height = current ? 0 : 56;

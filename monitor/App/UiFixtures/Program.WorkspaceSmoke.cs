@@ -1651,10 +1651,17 @@ internal static partial class Program
                 .Rows.Cast<DataGridViewRow>()
                 .Single(r => Equals(r.Cells["Label"].Value, "Legion TD"))
                 .Cells[0];
+            var legionVersions = catalogMaps.Rows.Cast<DataGridViewRow>()
+                .Select(r => r.Cells["Version"].Value?.ToString())
+                .ToArray();
+            int stable = Array.IndexOf(legionVersions, "11.5");
+            int beta = Array.IndexOf(legionVersions, "11.5-beta5");
             Check(
-                Equals(catalogMaps.Rows[0].Cells["Version"].Value, "11.5-beta5")
-                    && catalogMaps.Rows.Count < signedEntries,
-                "The series selector opens on the newest Legion version"
+                stable == 0
+                    && beta > stable
+                    && catalogMaps.Rows.Count < signedEntries
+                    && catalogMaps.CurrentCell?.RowIndex == 0,
+                "The Legion series opens on the first row and lists 11.5 final before its beta"
             );
             var filter = (WardComboBox)host.Controls.Find("CatalogVerdict", true).Single();
             filter.SelectedIndex = filter.Items.IndexOf("Known cheat");

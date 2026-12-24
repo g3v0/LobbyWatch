@@ -193,11 +193,27 @@ internal sealed class LegionRecoveryDialog : Form
         Paragraph(
             "Choose up to 64 replay files to import locally, or use saved history. Preview all missing stats together. Nothing is sent until you confirm."
         );
+        var pickerRow = new TableLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 2,
+            RowCount = 1,
+            Dock = DockStyle.Fill,
+            Margin = new(0, 0, 0, 10),
+        };
+        pickerRow.ColumnStyles.Add(new(SizeType.AutoSize));
+        pickerRow.ColumnStyles.Add(new(SizeType.Percent, 100));
+        var pickerLabel = AppTheme.Label("Participant", AppTheme.Strong);
+        pickerLabel.AutoSize = true;
+        pickerLabel.Anchor = AnchorStyles.Left;
+        pickerLabel.Margin = new(0, 0, 12, 0);
         var select = new WheelSafeComboBox
         {
             Name = "RecoveryPlayer",
             DropDownStyle = ComboBoxStyle.DropDownList,
             Width = 320,
+            Anchor = AnchorStyles.Left,
             AccessibleName = "Participant to recover",
         };
         if (match != null)
@@ -205,7 +221,9 @@ internal sealed class LegionRecoveryDialog : Form
                 select.Items.Add(p.BattleTag);
         if (select.Items.Count > 0)
             select.SelectedIndex = Math.Max(0, select.FindStringExact(participant ?? options.OwnBattleTag));
-        layout.Controls.Add(select);
+        pickerRow.Controls.Add(pickerLabel, 0, 0);
+        pickerRow.Controls.Add(select, 1, 0);
+        layout.Controls.Add(pickerRow);
         bool ready = options.Folder.Length > 0 && host.Length > 0;
         bool selected =
             (ready || located && host.Length > 0)
@@ -217,7 +235,35 @@ internal sealed class LegionRecoveryDialog : Form
             );
         if (options.Folder.Length == 0)
             Paragraph("Set a folder in Replay options for history recovery, or import one file to recover that game.");
-        Button Action(string name, string text, bool enabled, string? id, bool individual = false, bool files = false)
+        var scopeCard = new WardCard
+        {
+            Dock = DockStyle.Fill,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new(14, 12, 14, 8),
+            Margin = new(0, 0, 0, 4),
+        };
+        var scopeList = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 1,
+            Margin = Padding.Empty,
+            BackColor = AppTheme.Surface,
+        };
+        scopeList.ColumnStyles.Add(new(SizeType.Percent, 100));
+        scopeCard.Controls.Add(scopeList);
+        layout.Controls.Add(scopeCard);
+        Button Action(
+            Control hostPanel,
+            string name,
+            string text,
+            bool enabled,
+            string? id,
+            bool individual = false,
+            bool files = false
+        )
         {
             var b = new WardButton
             {
@@ -225,6 +271,8 @@ internal sealed class LegionRecoveryDialog : Form
                 Text = text,
                 AutoSize = true,
                 Enabled = enabled,
+                Dock = hostPanel == scopeList ? DockStyle.Fill : DockStyle.None,
+                Margin = hostPanel == scopeList ? new(0, 0, 0, 6) : Padding.Empty,
             };
             b.Click += (_, _) =>
             {
@@ -257,20 +305,31 @@ internal sealed class LegionRecoveryDialog : Form
                 Target = id;
                 DialogResult = id == null ? DialogResult.Cancel : DialogResult.OK;
             };
-            layout.Controls.Add(b);
+            hostPanel.Controls.Add(b);
             return b;
         }
         Action(
+            scopeList,
             "RecoverPlayer",
             "Preview this player in this game",
             selected && select.Items.Count > 0,
             match?.Id,
             true
         );
-        Action("RecoverSelected", "Preview this game", selected, match?.Id);
-        Action("RecoverFiles", "Choose multiple replays…", host.Length > 0, "", files: true);
-        Action("RecoverHistory", "Preview all missing stats in history", ready, "");
-        CancelButton = Action("CancelRecovery", "Cancel", true, null);
+        Action(scopeList, "RecoverSelected", "Preview this game", selected, match?.Id);
+        Action(scopeList, "RecoverFiles", "Choose multiple replays…", host.Length > 0, "", files: true);
+        Action(scopeList, "RecoverHistory", "Preview all missing stats in history", ready, "");
+        layout.Controls.Add(AppTheme.Divider(new(0, 10, 0, 10)));
+        var footer = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            AutoSize = true,
+            WrapContents = false,
+            FlowDirection = FlowDirection.RightToLeft,
+            Margin = Padding.Empty,
+        };
+        CancelButton = Action(footer, "CancelRecovery", "Cancel", true, null);
+        layout.Controls.Add(footer);
         AppTheme.Apply(this);
     }
 }

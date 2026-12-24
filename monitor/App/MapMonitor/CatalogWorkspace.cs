@@ -29,15 +29,17 @@ internal sealed class CatalogWorkspace : WorkspaceForm
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 2,
+            RowCount = 3,
             Padding = new(20, 12, 20, 12),
         };
         layout.ColumnStyles.Add(new(SizeType.Percent, 100));
         layout.RowStyles.Add(new(SizeType.AutoSize));
         layout.RowStyles.Add(new(SizeType.Percent, 100));
-        layout.Controls.Add(TitleRow(Text, actions), 0, 0);
+        layout.RowStyles.Add(new(SizeType.AutoSize));
+        layout.Controls.Add(TitleRow(Text), 0, 0);
         tabs.Margin = Padding.Empty;
         layout.Controls.Add(tabs, 0, 1);
+        layout.Controls.Add(ActionFooter("CatalogUpdatesFooter", [], [actions]), 0, 2);
         Controls.Add(layout);
         AppTheme.Window(this);
         AppTheme.Apply(this);
@@ -254,7 +256,7 @@ internal sealed class CatalogEditor : Form
         Padding = new(16),
         AutoSize = true,
     };
-    readonly Label error = AppTheme.Label("", color: Color.Firebrick);
+    readonly Label error = AppTheme.Label("", color: AppTheme.Danger);
 
     internal CatalogEditor(string title)
     {
@@ -305,7 +307,27 @@ internal sealed class CatalogEditor : Form
         error.ForeColor = AppTheme.Muted;
         error.MinimumSize = new Size(0, AppTheme.Body.Height * 3);
         Field("", error);
-        Field("", CatalogWorkspace.Actions(accept, cancel));
+        int dividerRow = fields.RowCount++;
+        fields.RowStyles.Add(new(SizeType.AutoSize));
+        var divider = AppTheme.Divider(new(0, 8, 0, 8));
+        fields.Controls.Add(divider, 0, dividerRow);
+        fields.SetColumnSpan(divider, 2);
+        int footerRow = fields.RowCount++;
+        fields.RowStyles.Add(new(SizeType.AutoSize));
+        var footer = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            AutoSize = true,
+            WrapContents = false,
+            FlowDirection = FlowDirection.RightToLeft,
+            Margin = Padding.Empty,
+        };
+        accept.Margin = new(8, 0, 0, 0);
+        cancel.Margin = Padding.Empty;
+        footer.Controls.Add(accept);
+        footer.Controls.Add(cancel);
+        fields.Controls.Add(footer, 0, footerRow);
+        fields.SetColumnSpan(footer, 2);
         accept.Click += (_, _) =>
         {
             try
@@ -315,7 +337,7 @@ internal sealed class CatalogEditor : Form
             }
             catch (Exception e)
             {
-                error.ForeColor = Color.Firebrick;
+                error.ForeColor = AppTheme.Danger;
                 error.Text = e.Message;
             }
         };

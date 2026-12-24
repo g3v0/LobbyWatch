@@ -19,21 +19,25 @@ internal sealed class FolderCheckForm : WorkspaceForm
     readonly WardButton start = Command("FolderCheckStart", "Start check");
     readonly WardButton cancel = Command("FolderCheckCancel", "Cancel");
     readonly WardButton cleanup = Command("FolderResultsAttention", "Guided cleanup");
-    readonly ProgressBar bar = new()
+    readonly WardProgressBar bar = new()
     {
         Name = "FolderCheckProgress",
         Dock = DockStyle.Fill,
-        Height = 14,
-        Margin = new(0, 4, 0, 12),
+        Height = 12,
+        Margin = new(0, 4, 0, 10),
     };
     readonly Label message = Line("", AppTheme.Strong);
     readonly Label counts = Line("", AppTheme.Strong);
     readonly Panel results = new() { Dock = DockStyle.Fill, Margin = Padding.Empty };
+    readonly RowStyle resultsRow = new(SizeType.Percent, 0);
+    readonly RowStyle spaceBelow = new(SizeType.Percent, 100);
+    readonly Control divider = AppTheme.Divider(new(0, 8, 0, 8));
     readonly TableLayoutPanel content = new()
     {
-        Dock = DockStyle.Top,
+        Dock = DockStyle.Fill,
         ColumnCount = 1,
-        RowCount = 3,
+        RowCount = 2,
+        Margin = Padding.Empty,
     };
     readonly WardButton inspect = Command("FolderResultsOpen", "Review selected…");
     readonly WardComboBox category = new() { Name = "FolderResultsView", AccessibleName = "Show findings" };
@@ -60,6 +64,7 @@ internal sealed class FolderCheckForm : WorkspaceForm
     readonly Action refresh;
     string defaultPath;
     bool busy;
+    bool hasCleanup;
     internal bool Checking { get; private set; }
     MapReviewProgress progress = new();
     MapReviewResult? result;
@@ -95,15 +100,18 @@ internal sealed class FolderCheckForm : WorkspaceForm
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 7,
+            RowCount = 10,
             Padding = new(16, 12, 16, 12),
             Margin = Padding.Empty,
         };
         layout.ColumnStyles.Add(new(SizeType.Percent, 100));
         for (int row = 0; row < 6; row++)
             layout.RowStyles.Add(new(SizeType.AutoSize));
-        layout.RowStyles.Add(new(SizeType.Percent, 100));
-        layout.Controls.Add(Line("Check folder", AppTheme.Brand), 0, 0);
+        layout.RowStyles.Add(resultsRow);
+        layout.RowStyles.Add(new(SizeType.AutoSize));
+        layout.RowStyles.Add(new(SizeType.AutoSize));
+        layout.RowStyles.Add(spaceBelow);
+        layout.Controls.Add(CommandRow(Line("Check folder", AppTheme.Brand), reset), 0, 0);
         defaultPath = path.Text = folder;
         var field = AppTheme.SearchField(path, WardIcon.Folder);
         field.MaximumSize = Size.Empty;
@@ -142,33 +150,26 @@ internal sealed class FolderCheckForm : WorkspaceForm
         scope.ForeColor = AppTheme.Muted;
         layout.Controls.Add(scope, 0, 2);
         message.Name = "FolderCheckStatus";
+        counts.Name = "FolderCheckSummary";
         layout.Controls.Add(message, 0, 3);
-        layout.Controls.Add(bar, 0, 4);
-        var commands = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            AutoSize = true,
-            Margin = Padding.Empty,
-            ColumnCount = 4,
-            RowCount = 1,
-        };
-        foreach (var button in new[] { start, cancel, reset })
-        {
-            commands.ColumnStyles.Add(new(SizeType.AutoSize));
-            commands.Controls.Add(button, commands.ColumnStyles.Count - 1, 0);
-        }
-        commands.ColumnStyles.Add(new(SizeType.Percent, 100));
-        counts.Dock = DockStyle.Fill;
-        counts.TextAlign = ContentAlignment.MiddleLeft;
-        counts.Margin = new(12, 3, 0, 3);
-        commands.Controls.Add(counts, 3, 0);
-        layout.Controls.Add(commands, 0, 5);
+        layout.Controls.Add(counts, 0, 4);
+        layout.Controls.Add(bar, 0, 5);
         layout.Controls.Add(results, 0, 6);
+        layout.Controls.Add(divider, 0, 7);
+        var footer = CommandRow(new Panel { Size = Size.Empty, Margin = Padding.Empty }, start, cancel, inspect, cleanup);
+        footer.Name = "FolderCheckFooter";
+        layout.Controls.Add(footer, 0, 8);
         BuildResults();
         Controls.Add(layout);
         AppTheme.Apply(this);
+        foreach (var button in new[] { reset, start, cancel, inspect, cleanup })
+        {
+            button.Padding = new(8, 3, 8, 3);
+            button.Margin = button == reset ? new(0, 0, 6, 0) : new(6, 0, 0, 0);
+        }
         AppTheme.Button(start, primary: true);
         AppTheme.Button(cleanup, primary: true);
+        start.Padding = cleanup.Padding = new(8, 3, 8, 3);
         cleanup.Click += (_, _) => ReviewResults(Category.Attention, true);
         ControlHelp.Set(
             cleanup,
@@ -255,6 +256,7 @@ internal sealed class FolderCheckForm : WorkspaceForm
         sortColumn = 0;
         descending = false;
         AppTheme.Button(start, primary: true);
+        start.Padding = new(8, 3, 8, 3);
         start.Text = "Start check";
         SetBusy(busy);
         ArrangeProgress();
@@ -273,6 +275,7 @@ internal sealed class FolderCheckForm : WorkspaceForm
     {
         busy = value;
         start.Enabled = !busy && !string.IsNullOrWhiteSpace(path.Text);
+        inspect.Enabled = !busy && rows.Count > 0;
         cleanup.Enabled = !busy;
         reset.Enabled = !busy;
         reset.SetVisible(!Checking && !path.Text.Equals(defaultPath, StringComparison.OrdinalIgnoreCase));
@@ -282,12 +285,20 @@ internal sealed class FolderCheckForm : WorkspaceForm
 
     void ArrangeProgress()
     {
+        bool hasResults = !Checking && category.Items.Count > 0;
+        // Only the results list needs to grow. Keep Start and Cancel next
+        // to the path or progress, even in a maximized workspace.
+        resultsRow.Height = hasResults ? 100 : 0;
+        spaceBelow.Height = hasResults ? 0 : 100;
+        divider.SetVisible(hasResults);
         bar.SetVisible(Checking);
         cancel.SetVisible(Checking);
         start.SetVisible(!Checking);
         scope.SetVisible(!Checking && result == null);
         reset.SetVisible(!Checking && !path.Text.Equals(defaultPath, StringComparison.OrdinalIgnoreCase));
-        results.SetVisible(!Checking && category.Items.Count > 0);
+        results.SetVisible(hasResults);
+        inspect.SetVisible(hasResults);
+        cleanup.SetVisible(hasResults && hasCleanup);
     }
 
     internal void BeginCheck()
@@ -357,23 +368,18 @@ internal sealed class FolderCheckForm : WorkspaceForm
         content.ColumnStyles.Add(new(SizeType.Percent, 100));
         content.RowStyles.Add(new(SizeType.AutoSize));
         content.RowStyles.Add(new(SizeType.Percent, 100));
-        content.RowStyles.Add(new(SizeType.AutoSize));
         results.Controls.Add(content);
         category.Width = Math.Max(category.LogicalToDeviceUnits(164), AppTheme.Body.Height * 10);
         category.Margin = new(0, 3, 0, 3);
         var query = AppTheme.ClearableSearchField(search, "FolderResultsClear");
         query.Margin = new(0, 3, 8, 3);
         var toolbar = CommandRow(query, category);
-        toolbar.Margin = new(0, 7, 0, 6);
+        toolbar.Margin = new(0, 4, 0, 6);
         content.Controls.Add(toolbar, 0, 0);
         var table = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
         table.Controls.Add(grid);
         table.Controls.Add(empty);
         content.Controls.Add(table, 0, 1);
-        var actions = CommandRow(inspect, cleanup);
-        inspect.Anchor = AnchorStyles.Left;
-        actions.Margin = new(0, 6, 0, 0);
-        content.Controls.Add(actions, 0, 2);
 
         MapReviewForm.ConfigureResults(grid, rows);
         grid.ShowSortHeaders();
@@ -420,15 +426,6 @@ internal sealed class FolderCheckForm : WorkspaceForm
     {
         if (!results.Visible)
             return;
-        // Short lists end at the last file. Long lists scroll above their actions.
-        int chrome = 0;
-        foreach (int row in new[] { 0, 2 })
-        {
-            var strip = content.GetControlFromPosition(0, row)!;
-            chrome += strip.PreferredSize.Height + strip.Margin.Vertical;
-        }
-        int height = grid.ColumnHeadersHeight + Math.Max(1, rows.Count) * grid.RowTemplate.Height;
-        content.Height = Math.Min(results.ClientSize.Height, height + chrome);
         grid.Columns[1].Visible = results.ClientSize.Width >= grid.LogicalToDeviceUnits(680);
     }
 
@@ -464,10 +461,10 @@ internal sealed class FolderCheckForm : WorkspaceForm
         int names = files.Count(f => f.Finding is Rename or NameTaken);
         int missing = progress.Missing.Count;
         int updates = completed.Offers.Count(o => o.ForInstalledMap);
-        bool hasCleanup = flagged + names + missing > 0;
-        cleanup.SetVisible(hasCleanup);
-        AppTheme.Button(inspect, primary: !hasCleanup);
-        AppTheme.Button(start);
+        hasCleanup = flagged + names + missing > 0;
+        AppTheme.Button(inspect, primary: !hasCleanup && files.Count > 0);
+        AppTheme.Button(start, primary: files.Count == 0);
+        inspect.Padding = start.Padding = new(8, 3, 8, 3);
         var summary = new List<string> { $"{files.Count - errors:N0} checked", $"{flagged:N0} flagged" };
         if (errors > 0)
             summary.Add($"{errors:N0} unreadable");

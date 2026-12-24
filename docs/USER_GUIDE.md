@@ -217,7 +217,7 @@ Turn on **Advanced** and open **Local maps** to browse folders, search the inven
 - Select **Map preview** or **Loading screen** below the list. By default, images load automatically only for verified publisher releases, including older releases. Choose **Load image** to view one image on demand. **Settings → Maps → Local map images** also offers **Never** and **All maps** for automatic loading. Descriptions and loading text remain available in every mode.
 - Open **Reader stats** to see how many titles used the cache and how many the isolated map reader opened. **Re-read titles** bypasses the title cache once for the selected folder and reuses unchanged hashes. Compare with a normal **Refresh**. The overhead estimate includes startup, scheduling and transferring results. A separate line measures the last selected map. No timing requires turning off isolation.
 - In **Filter** (**Ctrl+F**), every word must match somewhere in the same row. Words can appear in any order across the in-game title, relative path, hashes and verdicts. Try `"River Crossing" ~1` to require the phrase and a numbered filename. Turn off **Search for each word separately** under **Settings → Maps** to search for the entire line.
-- Press **Esc** or choose **Clear** to reset the search. The search only changes which files are visible.
+- Press **Esc** or click the **×** inside the filter box to reset the search. The search only changes which files are visible.
 - In **Advanced mode**, use the arrow beside **Official publisher** to browse the series. The arrow beside **Official release** opens the exact SHA-256 in **Map catalogs**. On a fake map the official source identifies the reference used for comparison.
 
 ### Review a folder

@@ -302,22 +302,28 @@ internal sealed partial class MatchHistoryForm : WorkspaceForm
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 6,
+            RowCount = 7,
             Padding = new(20, 12, 20, 12),
         };
         layout.ColumnStyles.Add(new(SizeType.Percent, 100));
-        foreach (int height in new[] { 58, 86, 28, 44, 120 })
-            layout.RowStyles.Add(new(SizeType.Absolute, height));
+        var preferencesRow = new RowStyle(SizeType.Absolute, 0);
+        layout.RowStyles.Add(new(SizeType.AutoSize));
+        layout.RowStyles.Add(new(SizeType.Absolute, 44));
+        layout.RowStyles.Add(new(SizeType.Absolute, 114));
         layout.RowStyles.Add(new(SizeType.Percent, 100));
-        AddHeaderAndPreferences(layout);
-        layout.Controls.Add(BuildImportStatusLine(layout), 0, 2);
+        layout.RowStyles.Add(preferencesRow);
+        layout.RowStyles.Add(new(SizeType.AutoSize));
+        layout.RowStyles.Add(new(SizeType.AutoSize));
+        layout.Controls.Add(BuildHeader(), 0, 0);
         var filters = BuildFilterRow();
-        layout.Controls.Add(filters, 0, 3);
-        layout.Controls.Add(summary, 0, 4);
+        layout.Controls.Add(filters, 0, 1);
+        layout.Controls.Add(summary, 0, 2);
         ConfigureTables(filters, savedColumns ?? []);
-        layout.Controls.Add(BuildWorkspaceSplit(openReview, reviewObserved), 0, 5);
+        layout.Controls.Add(BuildWorkspaceSplit(openReview, reviewObserved), 0, 3);
+        AddPreferencesAndFooter(layout, preferencesRow);
         Controls.Add(layout);
         AppTheme.Apply(this);
+        AppTheme.SetCueBanner(player, "All players");
         WireGridPainting();
         matches.CellToolTipTextNeeded += (_, e) =>
         {

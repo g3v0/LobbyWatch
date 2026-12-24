@@ -287,29 +287,25 @@ internal static partial class Program
         static void CheckFolderAction(Control page, string name)
         {
             var action = (WardButton)page.Controls.Find(name, true).Single();
-            var before = page
-                .Controls.Find(name == "FolderCheckCancel" ? "FolderCheckProgress" : "FolderCheckStatus", true)
-                .Single();
-            if (!before.Visible && name == "FolderCheckStart" && action.Text == "Re-check")
-                before = page.Controls.Find("FolderCheckBrowse", true).Single().Parent!;
-            var button = action.RectangleToScreen(action.ClientRectangle);
-            int gap = button.Top - before.RectangleToScreen(before.ClientRectangle).Bottom;
+            var preceding = page.Controls.Find(
+                name == "FolderCheckCancel" ? "FolderCheckProgress" : "FolderCheckStatus", true
+            ).Single();
+            var bounds = action.RectangleToScreen(action.ClientRectangle);
+            int gap = bounds.Top - preceding.RectangleToScreen(preceding.ClientRectangle).Bottom;
             if (
-                !before.Visible
-                || !action.Visible
-                || !page.RectangleToScreen(page.ClientRectangle).Contains(button)
+                !preceding.Visible
+                || !action.CanSelect
                 || !action.CanShowText(action.Text, action.Width)
+                || !page.RectangleToScreen(page.ClientRectangle).Contains(bounds)
                 || gap < 0
                 || gap > action.Height
             )
-                throw new InvalidOperationException(
-                    $"{name} is clipped or detached from the form at {button}, gap {gap}."
-                );
+                throw new InvalidOperationException($"{name} is clipped or detached from the form (gap {gap}).");
         }
 
         static WardGrid CheckResults(Control page)
         {
-            CheckFolderAction(page, "FolderCheckStart");
+            CheckFooter(page, "FolderCheckStart", "FolderResultsOpen", "FolderResultsAttention");
             var grid = (WardGrid)page.Controls.Find("FolderResultsGrid", true).Single();
             if (
                 grid.RowCount != 5
@@ -320,19 +316,11 @@ internal static partial class Program
                 throw new InvalidOperationException(
                     $"Inline results missing, out of order or clipped at {grid.Bounds}."
                 );
-            foreach (string name in new[] { "FolderResultsOpen", "FolderResultsAttention" })
+            foreach (string name in new[] { "FolderCheckStart", "FolderResultsOpen", "FolderResultsAttention" })
             {
                 var button = (WardButton)page.Controls.Find(name, true).Single();
-                var bounds = button.RectangleToScreen(button.ClientRectangle);
-                int gap = bounds.Top - grid.RectangleToScreen(grid.ClientRectangle).Bottom;
-                if (
-                    !button.CanSelect
-                    || !button.CanShowText(button.Text, button.Width)
-                    || !page.RectangleToScreen(page.ClientRectangle).Contains(bounds)
-                    || gap < 0
-                    || gap > button.Height
-                )
-                    throw new InvalidOperationException($"{name} is clipped or detached from its results at {bounds}.");
+                if (!button.CanSelect || !button.CanShowText(button.Text, button.Width))
+                    throw new InvalidOperationException($"{name} is clipped or unselectable at {button.Bounds}.");
             }
             return grid;
         }
@@ -472,17 +460,13 @@ internal static partial class Program
             Click(review, "ReviewGuide");
             await shot(review, "folder-cleanup-minimum");
             var commands = review.Controls.Find("ReviewGuide", true).Single().Parent!;
-            CheckFooter(commands, "ReviewRecheck", "ReviewSkip", "ReviewGuide");
+            CheckFooter(review, "ReviewRecheck", "ReviewSkip", "ReviewGuide");
             var evidence = review.Controls.Find("ReviewDetails", true).Single();
             var commandBounds = commands.RectangleToScreen(commands.ClientRectangle);
             int space = commandBounds.Top - evidence.RectangleToScreen(evidence.ClientRectangle).Bottom;
-            if (
-                !review.RectangleToScreen(review.ClientRectangle).Contains(commandBounds)
-                || space < 0
-                || space > commands.Height * 3
-            )
+            if (!review.RectangleToScreen(review.ClientRectangle).Contains(commandBounds) || space < 0)
                 throw new InvalidOperationException(
-                    $"Cleanup commands clipped or detached from the file, gap {space}."
+                    $"Cleanup commands clipped or overlapping the file details, gap {space}."
                 );
             review.Close();
         }
@@ -500,6 +484,8 @@ internal static partial class Program
             await shot(form, "advanced-progress-minimum");
             CheckProgress(page, "FolderCheckCancel");
         });
+        await shot(form, "advanced-cancelled-recheck");
+        CheckResults(page);
         await form.CheckMapFolder(folder);
         await shot(form, "advanced-results-minimum");
         CheckResults(page);
@@ -517,6 +503,11 @@ internal static partial class Program
         await shot(form, "matches-cheat-minimum");
         matches.SelectMatch(new string('7', 64));
         await shot(form, "matches-fake-minimum");
+        var recorded = (DataGridView)matches.Controls.Find("RecordedMatches", true).Single();
+        var host = recorded.Columns["HostColumn"]!;
+        var hostBounds = recorded.GetColumnDisplayRectangle(host.Index, true);
+        if (hostBounds.Width != host.Width)
+            throw new InvalidOperationException($"Host is clipped at minimum width ({hostBounds.Width}/{host.Width}).");
         matches.SelectMatch(new string('a', 64));
         await shot(form, "matches-win-minimum");
         matches.SelectMatch(new string('7', 64));

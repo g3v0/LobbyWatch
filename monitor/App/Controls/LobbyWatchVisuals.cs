@@ -344,9 +344,19 @@ internal sealed class WardButton : Button
         g.Clear(Parent?.BackColor ?? AppTheme.Canvas);
         bool contrast = SystemInformation.HighContrast;
         bool highlight = Selected || hover && Enabled;
+        Color hoverFill =
+            !FlatAppearance.MouseOverBackColor.IsEmpty ? FlatAppearance.MouseOverBackColor : AppTheme.RailHover;
+        Color disabledBg =
+            Navigation ? AppTheme.Rail
+            : BackColor == AppTheme.Accent ? Color.FromArgb(30, 52, 78)
+            : BackColor == AppTheme.DangerSurface ? Color.FromArgb(36, 26, 34)
+            : BackColor == AppTheme.Canvas ? AppTheme.Canvas
+            : AppTheme.Inset;
         Color bg =
             contrast ? (highlight ? SystemColors.Highlight : SystemColors.Control)
-            : highlight ? AppTheme.RailHover
+            : !Enabled ? disabledBg
+            : Selected ? AppTheme.RailHover
+            : hover ? hoverFill
             : BackColor;
         Color ink =
             contrast
@@ -356,22 +366,23 @@ internal sealed class WardButton : Button
                     : SystemColors.ControlText
                 )
             : Enabled ? ForeColor
-            : AppTheme.Muted;
+            : AppTheme.DisabledInk;
         using var path = WardPaint.Round(new Rectangle(0, 0, Width - 1, Height - 1), 7);
         using var fill = new SolidBrush(bg);
         g.FillPath(fill, path);
         if (contrast || !Navigation && FlatAppearance.BorderSize > 0)
         {
-            using var border = new Pen(
+            Color borderColor =
                 contrast ? ink
+                : !Enabled ? AppTheme.DisabledBorder
                 : FlatAppearance.BorderColor.IsEmpty ? AppTheme.Border
-                : FlatAppearance.BorderColor
-            );
+                : FlatAppearance.BorderColor;
+            using var border = new Pen(borderColor);
             g.DrawPath(border, path);
         }
         if (Selected)
         {
-            using var line = new Pen(contrast ? ink : Color.FromArgb(100, 185, 237), 3);
+            using var line = new Pen(contrast ? ink : AppTheme.SelectionAccent, 3);
             g.DrawLine(line, 1, 10, 1, Height - 10);
         }
         if (Symbol is { } symbol)
@@ -427,6 +438,154 @@ internal sealed class WardButton : Button
             Math.Max(MinimumSize.Width, text.Width + Padding.Horizontal + (Symbol != null ? 36 : 12)),
             Math.Max(MinimumSize.Height, Math.Max(34, text.Height + Padding.Vertical + 8))
         );
+    }
+}
+
+internal sealed class WardProgressBar : ProgressBar
+{
+    readonly System.Windows.Forms.Timer pulse = new() { Interval = 35 };
+    float phase;
+
+    public WardProgressBar()
+    {
+        SetStyle(
+            ControlStyles.UserPaint
+                | ControlStyles.AllPaintingInWmPaint
+                | ControlStyles.OptimizedDoubleBuffer
+                | ControlStyles.ResizeRedraw,
+            true
+        );
+        pulse.Tick += (_, _) =>
+        {
+            if (!Visible || Style != ProgressBarStyle.Marquee)
+            {
+                pulse.Stop();
+                return;
+            }
+            phase = (phase + 0.035f) % 1.4f;
+            Invalidate();
+        };
+    }
+
+    [System.ComponentModel.DesignerSerializationVisibility(
+        System.ComponentModel.DesignerSerializationVisibility.Hidden
+    )]
+    public new ProgressBarStyle Style
+    {
+        get => base.Style;
+        set
+        {
+            if (base.Style == value)
+                return;
+            base.Style = value;
+            SyncPulse();
+            Invalidate();
+        }
+    }
+
+    [System.ComponentModel.DesignerSerializationVisibility(
+        System.ComponentModel.DesignerSerializationVisibility.Hidden
+    )]
+    public new int Value
+    {
+        get => base.Value;
+        set
+        {
+            if (base.Value == value)
+                return;
+            base.Value = value;
+            Invalidate();
+        }
+    }
+
+    [System.ComponentModel.DesignerSerializationVisibility(
+        System.ComponentModel.DesignerSerializationVisibility.Hidden
+    )]
+    public new int Maximum
+    {
+        get => base.Maximum;
+        set
+        {
+            if (base.Maximum == value)
+                return;
+            base.Maximum = value;
+            Invalidate();
+        }
+    }
+
+    void SyncPulse()
+    {
+        bool run = Visible && IsHandleCreated && Style == ProgressBarStyle.Marquee;
+        if (run && !pulse.Enabled)
+            pulse.Start();
+        else if (!run && pulse.Enabled)
+            pulse.Stop();
+    }
+
+    protected override void OnVisibleChanged(EventArgs e)
+    {
+        base.OnVisibleChanged(e);
+        SyncPulse();
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        SyncPulse();
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.Clear(Parent?.BackColor ?? AppTheme.Canvas);
+        if (Width <= 2 || Height <= 2)
+            return;
+        bool contrast = SystemInformation.HighContrast;
+        var track = new Rectangle(0, 0, Width - 1, Height - 1);
+        float radius = Math.Min(Height / 2f, 5f);
+        using var path = WardPaint.Round(track, radius);
+        using var trackFill = new SolidBrush(contrast ? SystemColors.Control : AppTheme.Inset);
+        using var trackBorder = new Pen(contrast ? SystemColors.WindowText : AppTheme.Border);
+        g.FillPath(trackFill, path);
+
+        var inner = Rectangle.Inflate(track, -1, -1);
+        if (inner.Width > 0 && inner.Height > 0)
+        {
+            var saved = g.Save();
+            g.SetClip(path, CombineMode.Intersect);
+            using var barFill = new SolidBrush(contrast ? SystemColors.Highlight : AppTheme.Accent);
+            if (Style == ProgressBarStyle.Marquee)
+            {
+                int seg = Math.Max(inner.Height * 2, inner.Width * 28 / 100);
+                int x = (int)((phase - 0.35f) * (inner.Width + seg)) - seg / 2;
+                using var fillPath = WardPaint.Round(new RectangleF(inner.X + x, inner.Y, seg, inner.Height), radius);
+                g.FillPath(barFill, fillPath);
+            }
+            else
+            {
+                int range = Math.Max(1, Maximum - Minimum);
+                float fraction = Math.Clamp((Value - Minimum) / (float)range, 0f, 1f);
+                int fillWidth = (int)Math.Round(inner.Width * fraction);
+                if (fillWidth > 0)
+                {
+                    using var fillPath = WardPaint.Round(
+                        new RectangleF(inner.X, inner.Y, Math.Max(fillWidth, inner.Height), inner.Height),
+                        radius
+                    );
+                    g.FillPath(barFill, fillPath);
+                }
+            }
+            g.Restore(saved);
+        }
+        g.DrawPath(trackBorder, path);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            pulse.Dispose();
+        base.Dispose(disposing);
     }
 }
 

@@ -31,6 +31,18 @@ internal static class AppTheme
     /// <summary>The ground of a card set into a surface.</summary>
     public static readonly Color Inset = Color.FromArgb(22, 32, 49);
 
+    /// <summary>Semantic palette for destructive actions, accents, and disabled states.</summary>
+    public static readonly Color SelectionAccent = Color.FromArgb(100, 185, 237);
+    public static readonly Color SuccessSurface = Color.FromArgb(21, 105, 67);
+    public static readonly Color SuccessHover = Color.FromArgb(28, 128, 82);
+    public static readonly Color WarningInk = Color.FromArgb(255, 178, 163);
+    public static readonly Color DangerSurface = Color.FromArgb(56, 28, 34);
+    public static readonly Color DangerHover = Color.FromArgb(78, 36, 44);
+    public static readonly Color DangerBorder = Color.FromArgb(148, 66, 74);
+    public static readonly Color DangerInk = Color.FromArgb(254, 202, 202);
+    public static readonly Color DisabledInk = Color.FromArgb(110, 126, 148);
+    public static readonly Color DisabledBorder = Color.FromArgb(40, 52, 70);
+
     // Personal ratings share one palette on both the regular and selected backgrounds.
     internal static Color PersonalRatingInk(int? rating) =>
         rating switch
@@ -76,6 +88,7 @@ internal static class AppTheme
         if (playerStyle == style)
             return;
         playerStyle = style;
+        WardText.ClearCache();
         static void Remeasure(Control control)
         {
             if (control is CurrentMapCard card)
@@ -141,24 +154,34 @@ internal static class AppTheme
         form.ForeColor = Ink;
     }
 
-    public static void Button(Button button, bool primary = false, bool navigation = false)
+    public static void Button(
+        Button button,
+        bool primary = false,
+        bool navigation = false,
+        bool danger = false,
+        bool compact = false
+    )
     {
         button.Font = Strong;
         button.FlatStyle = FlatStyle.Flat;
         button.FlatAppearance.BorderSize = navigation || primary ? 0 : 1;
-        button.FlatAppearance.BorderColor = Border;
-        var (hover, background) = (navigation, primary) switch
+        button.FlatAppearance.BorderColor = danger ? DangerBorder : Border;
+        var (hover, background) = (navigation, primary, danger) switch
         {
-            (true, _) => (RailHover, Rail),
-            (_, true) => (Color.FromArgb(43, 116, 194), Accent),
+            (true, _, _) => (RailHover, Rail),
+            (_, true, _) => (Color.FromArgb(43, 116, 194), Accent),
+            (_, _, true) => (DangerHover, DangerSurface),
             _ => (Selection, Surface),
         };
         button.FlatAppearance.MouseOverBackColor = hover;
-        button.FlatAppearance.MouseDownBackColor = Selection;
+        button.FlatAppearance.MouseDownBackColor = danger ? Color.FromArgb(92, 42, 52) : Selection;
         button.BackColor = background;
-        button.ForeColor = navigation || primary ? Color.White : Ink;
+        button.ForeColor =
+            navigation || primary ? Color.White
+            : danger ? DangerInk
+            : Ink;
         button.UseVisualStyleBackColor = false;
-        button.Padding = new Padding(10, 3, 10, 3);
+        button.Padding = compact ? new Padding(8, 3, 8, 3) : new Padding(10, 3, 10, 3);
         button.MinimumSize = new Size(button.MinimumSize.Width, Math.Max(button.MinimumSize.Height, 34));
         button.Cursor = Cursors.Hand;
         if (!styledButtons.TryGetValue(button, out _))
@@ -166,10 +189,10 @@ internal static class AppTheme
             styledButtons.Add(button, new());
             button.Paint += (_, e) =>
             {
-                if (button.Enabled || button is WardButton && SystemInformation.HighContrast)
+                if (button.Enabled || button is WardButton)
                     return;
-                using var background = new SolidBrush(button.BackColor);
-                using var border = new Pen(Border);
+                using var background = new SolidBrush(Inset);
+                using var border = new Pen(DisabledBorder);
                 e.Graphics.FillRectangle(background, button.ClientRectangle);
                 e.Graphics.DrawRectangle(border, 0, 0, button.Width - 1, button.Height - 1);
                 TextRenderer.DrawText(
@@ -177,11 +200,36 @@ internal static class AppTheme
                     button.Text,
                     button.Font,
                     button.ClientRectangle,
-                    Muted,
+                    DisabledInk,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis
                 );
             };
         }
+    }
+
+    public static Panel Divider(Padding? margin = null) =>
+        new()
+        {
+            Height = 1,
+            Dock = DockStyle.Fill,
+            Anchor = AnchorStyles.Left | AnchorStyles.Right,
+            Margin = margin ?? Padding.Empty,
+            BackColor = SystemInformation.HighContrast ? SystemColors.WindowText : Border,
+        };
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern nint SendMessage(nint hWnd, int msg, nint wParam, string lParam);
+
+    public static void SetCueBanner(ComboBox combo, string placeholder)
+    {
+        const int CB_SETCUEBANNER = 0x1703;
+        void Apply()
+        {
+            if (combo.IsHandleCreated)
+                SendMessage(combo.Handle, CB_SETCUEBANNER, 0, placeholder);
+        }
+        combo.HandleCreated += (_, _) => Apply();
+        Apply();
     }
 
     public static void Grid(DataGridView grid)
@@ -323,9 +371,9 @@ internal static class AppTheme
             Margin = Padding.Empty,
         };
 
-    public static Control ClearableSearchField(TextBox box, string clearName)
+    public static Control ClearableSearchField(TextBox box, string clearName, WardIcon icon = WardIcon.Search)
     {
-        var field = SearchField(box);
+        var field = SearchField(box, icon);
         // Reserve space even while Clear is hidden so the text and caret never move.
         field.Padding = new(36, 9, 36, 7);
         var clear = new WardButton

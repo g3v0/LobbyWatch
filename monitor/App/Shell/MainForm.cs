@@ -116,10 +116,10 @@ internal sealed partial class MainForm : PinnableForm
                 Width = 720,
                 Height = 26,
             };
-    readonly ProgressBar activity = new()
+    readonly WardProgressBar activity = new()
     {
         Width = 180,
-        Height = 18,
+        Height = 14,
         Style = ProgressBarStyle.Marquee,
         Visible = false,
     };

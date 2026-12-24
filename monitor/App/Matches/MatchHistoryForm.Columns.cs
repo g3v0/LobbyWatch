@@ -19,14 +19,14 @@ internal sealed partial class MatchHistoryForm
     static (int Minimum, int Default) ColumnWidth(string key) =>
         key switch
         {
-            "LobbyAndMap" => (160, 225),
-            "Host" => (126, 156),
-            "Saved" => (116, 126),
-            "Evidence" => (128, 155),
-            "MapReview" => (132, 142),
+            "LobbyAndMap" => (150, 188),
+            "Host" => (126, 148),
+            "Saved" => (112, 118),
+            "Evidence" => (124, 145),
+            "MapReview" => (126, 136),
             "GameElo" => (110, 132),
             "Length" => (74, 80),
-            _ => (100, 112),
+            _ => (96, 102),
         };
 
     DataGridViewColumn[] GridColumns() => matches.Columns.Cast<DataGridViewColumn>().ToArray();
@@ -64,6 +64,52 @@ internal sealed partial class MatchHistoryForm
             columnLayout = columnLayout.Select(c => c.Key == key ? c with { Width = e.Column.Width } : c).ToArray();
             PersistColumns();
         };
+        matches.ClientSizeChanged += (_, _) => FitDefaultMatchColumns();
+    }
+
+    // Fit complete columns through Host first. The remaining columns can
+    // scroll into view. Never persist a transient split or window size.
+    void FitDefaultMatchColumns()
+    {
+        if (arrangingColumns || matches.ClientSize.Width == 0 || !columnLayout.SequenceEqual(DefaultColumns()))
+            return;
+        var visible = GridColumns().Where(c => c.Visible).OrderBy(c => c.DisplayIndex).ToArray();
+        int available = matches.ClientSize.Width - SystemInformation.VerticalScrollBarWidth;
+        int count = visible.Length;
+        int minimum = visible.Sum(c => c.MinimumWidth);
+        while (count > 4 && minimum > available)
+            minimum -= visible[--count].MinimumWidth;
+        // Give the BattleTag room for its numeric suffix before distributing
+        // spare space. Keep manual resize limits independent of this preference.
+        int spare = Math.Max(0, available - minimum);
+        int hostRoom = Math.Min(spare, 14);
+        int extra = spare - hostRoom;
+        int desired = visible.Take(count).Sum(c => ColumnWidth(c.DataPropertyName).Default - c.MinimumWidth);
+        desired -= hostRoom;
+        arrangingColumns = true;
+        try
+        {
+            for (int i = 0; i < visible.Length; i++)
+            {
+                var column = visible[i];
+                int width = ColumnWidth(column.DataPropertyName).Default;
+                if (i < count)
+                {
+                    int basis = column.MinimumWidth + (column.DataPropertyName == "Host" ? hostRoom : 0);
+                    int room = width - basis;
+                    int share = desired == 0 ? 0 : (int)Math.Round((double)extra * room / desired);
+                    width = basis + share;
+                    extra -= share;
+                    desired -= room;
+                }
+                if (column.Width != width)
+                    column.Width = width;
+            }
+        }
+        finally
+        {
+            arrangingColumns = false;
+        }
     }
 
     void ApplyMatchColumns()
@@ -93,6 +139,7 @@ internal sealed partial class MatchHistoryForm
         {
             arrangingColumns = false;
         }
+        FitDefaultMatchColumns();
     }
 
     void PersistColumns()

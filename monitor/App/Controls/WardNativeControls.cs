@@ -122,6 +122,54 @@ internal class WorkspaceForm : Form
         return row;
     }
 
+    // Standard bottom action bar: subtle top divider, secondary/left controls on the left,
+    // and primary/workflow controls anchored on the right.
+    protected static TableLayoutPanel ActionFooter(
+        string name,
+        IReadOnlyList<Control> left,
+        IReadOnlyList<Control> right,
+        bool divider = true
+    )
+    {
+        var bar = new TableLayoutPanel
+        {
+            Name = name,
+            Dock = DockStyle.Fill,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Margin = Padding.Empty,
+            ColumnCount = left.Count + 1 + right.Count,
+            RowCount = divider ? 2 : 1,
+        };
+        int row = 0;
+        if (divider)
+        {
+            bar.RowStyles.Add(new(SizeType.AutoSize));
+            var line = AppTheme.Divider(new(0, 8, 0, 8));
+            bar.Controls.Add(line, 0, 0);
+            bar.SetColumnSpan(line, bar.ColumnCount);
+            row = 1;
+        }
+        bar.RowStyles.Add(new(SizeType.AutoSize));
+        for (int i = 0; i < left.Count; i++)
+        {
+            bar.ColumnStyles.Add(new(SizeType.AutoSize));
+            left[i].Anchor = AnchorStyles.Left;
+            left[i].Margin = new(0, 0, 6, 0);
+            bar.Controls.Add(left[i], i, row);
+        }
+        bar.ColumnStyles.Add(new(SizeType.Percent, 100));
+        int offset = left.Count + 1;
+        for (int i = 0; i < right.Count; i++)
+        {
+            bar.ColumnStyles.Add(new(SizeType.AutoSize));
+            right[i].Anchor = AnchorStyles.Right;
+            right[i].Margin = new(6, 0, 0, 0);
+            bar.Controls.Add(right[i], offset + i, row);
+        }
+        return bar;
+    }
+
     internal virtual Control? ActiveSearch => null;
 
     internal bool FocusSearch()

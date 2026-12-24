@@ -60,8 +60,14 @@ internal sealed partial class MainForm
                 AppTheme.Body,
                 AppTheme.Muted
             ),
-            new(0, 3, 0, 0)
+            new(0, 3, 0, 8)
         );
+        var checkFolder = Button("Check folder", ShowFolderCheck);
+        checkFolder.Name = "GettingStartedCheckFolder";
+        checkFolder.Symbol = WardIcon.Review;
+        checkFolder.Anchor = AnchorStyles.Left;
+        AppTheme.Button(checkFolder, primary: true);
+        Add(checkFolder, Padding.Empty);
         gettingStarted.Controls.Add(steps);
         return gettingStarted;
     }

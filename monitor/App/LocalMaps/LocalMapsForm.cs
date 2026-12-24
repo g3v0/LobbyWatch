@@ -115,7 +115,7 @@ internal sealed partial class LocalMapsForm : WorkspaceForm
     CancellationTokenSource? previewRead;
     LocalMapMetadata? previewed;
     Wc3.Mpq.MpqMapInfo? mapInfo;
-    readonly ProgressBar progress = new()
+    readonly WardProgressBar progress = new()
     {
         Name = "LocalMapsProgress",
         Dock = DockStyle.Fill,
@@ -178,7 +178,6 @@ internal sealed partial class LocalMapsForm : WorkspaceForm
         Dock = DockStyle.Fill,
     };
     internal override Control ActiveSearch => filter;
-    readonly WardButton clearFilter = Command("LocalMapClearFilter", "Clear");
     string folder,
         displayedFolder = "";
     CancellationTokenSource? active;
@@ -276,7 +275,7 @@ internal sealed partial class LocalMapsForm : WorkspaceForm
             Margin = new(0, 0, 0, 6),
             FirstMinimum = grid.ColumnHeadersHeight + grid.RowTemplate.Height * 2,
             SecondMinimum = AppTheme.Body.Height * 7,
-            PreferredFirstSize = room => GridPaneHeight(grid, null, (int)(room * 0.48) + grid.RowTemplate.Height / 2),
+            PreferredFirstSize = room => GridPaneHeight(grid, null, (int)(room * 0.43) + grid.RowTemplate.Height / 2),
         };
         split.SetPanes(grid, SelectionPanel());
         layout.Controls.Add(split, 0, 4);
@@ -351,20 +350,18 @@ internal sealed partial class LocalMapsForm : WorkspaceForm
             Dock = DockStyle.Fill,
             AutoSize = true,
             Margin = new(0, 2, 0, 7),
-            ColumnCount = 5,
+            ColumnCount = 4,
             RowCount = 1,
         };
         filterLine.ColumnStyles.Add(new(SizeType.AutoSize));
         filterLine.ColumnStyles.Add(new(SizeType.Percent, 100));
         filterLine.ColumnStyles.Add(new(SizeType.AutoSize));
         filterLine.ColumnStyles.Add(new(SizeType.AutoSize));
-        filterLine.ColumnStyles.Add(new(SizeType.AutoSize));
         recursive.Margin = new(0, 0, 12, 0);
         filterLine.Controls.Add(recursive, 0, 0);
-        var filterFrame = AppTheme.SearchField(filter, WardIcon.Filter);
+        var filterFrame = AppTheme.ClearableSearchField(filter, "LocalMapClearFilter", WardIcon.Filter);
         filterFrame.MinimumSize = new(100, 38);
         filterLine.Controls.Add(filterFrame, 1, 0);
-        filterLine.Controls.Add(clearFilter, 2, 0);
         countLabel.Width = TextRenderer.MeasureText("999,999 of 999,999", countLabel.Font).Width;
         countLabel.Anchor = AnchorStyles.Right;
         countLabel.TextAlign = ContentAlignment.MiddleRight;
@@ -376,8 +373,8 @@ internal sealed partial class LocalMapsForm : WorkspaceForm
             "Sort without whitespace",
             "Ignore spaces, tabs and other whitespace in filenames and in-game names. Search and displayed names stay the same."
         );
-        filterLine.Controls.Add(ignoreSpaces, 3, 0);
-        filterLine.Controls.Add(countLabel, 4, 0);
+        filterLine.Controls.Add(ignoreSpaces, 2, 0);
+        filterLine.Controls.Add(countLabel, 3, 0);
         return filterLine;
     }
 
@@ -621,17 +618,7 @@ internal sealed partial class LocalMapsForm : WorkspaceForm
         };
         proceed.Click += (_, _) => confirmationReply?.TrySetResult(remember.Checked);
         cancel.Click += (_, _) => CancelWork();
-        clearFilter.Click += (_, _) =>
-        {
-            ClearFilters();
-            filter.Focus();
-        };
-        filter.TextChanged += (_, _) =>
-        {
-            UpdateFilter();
-            clearFilter.Enabled = filter.Text.Length > 0;
-        };
-        clearFilter.Enabled = false;
+        filter.TextChanged += (_, _) => UpdateFilter();
         filter.KeyDown += (_, e) =>
         {
             if (e.KeyCode == Keys.Escape)
@@ -684,7 +671,6 @@ internal sealed partial class LocalMapsForm : WorkspaceForm
             "Filter local maps",
             "Search titles, filenames, hashes and verdicts. By default every word must match. Put phrases in double quotes. Change this in Settings → Maps. Escape clears the filter."
         );
-        ControlHelp.Set(clearFilter, "Clear filter", "Show all listed maps.");
         ControlHelp.Set(
             grid,
             "Local map files",

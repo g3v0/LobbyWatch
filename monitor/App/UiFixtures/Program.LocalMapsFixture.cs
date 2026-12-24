@@ -1214,7 +1214,7 @@ internal sealed partial class LocalMapsForm
             grid.RowCount == listedPaths.Count
                 && grid.RowCount >= count
                 && FilterRowChecks == before
-                && !clearFilter.Enabled,
+                && !Controls.Find("LocalMapClearFilter", true).Single().Enabled,
             "clearing a multi-word filter restores the full folder without testing every row again"
         );
 

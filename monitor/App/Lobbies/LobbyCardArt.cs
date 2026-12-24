@@ -124,7 +124,7 @@ internal readonly record struct LobbyCardArt(HistoryPlate Plate, string Wordmark
         float width = Math.Min(image.Width, image.Height * aspect);
         float height = Math.Min(image.Height, image.Width / aspect * 1.16f);
         var source = new RectangleF((image.Width - width) * .64f, 0, width, height);
-        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        g.InterpolationMode = InterpolationMode.Bilinear;
         g.DrawImage(image, card, source, GraphicsUnit.Pixel);
 
         int pad = WardChip.Px(8, dpi);

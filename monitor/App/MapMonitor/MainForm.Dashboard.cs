@@ -64,7 +64,29 @@ internal sealed partial class MainForm
     readonly Label quickContext = AppTheme.Label("", AppTheme.Small, AppTheme.Muted);
     readonly WardCard quickEmptyCard = new() { Dock = DockStyle.Fill, BackColor = AppTheme.Inset };
     readonly Label quickEmpty = AppTheme.Label(NoRecordedPlayers, AppTheme.Strong, AppTheme.Ink);
-    string quickRevision = "";
+    WardButton quickEmptyAction = null!;
+    bool? quickEmptyActionPaused;
+    readonly record struct QuickRevisionKey(
+        bool Simple,
+        bool CurrentOnly,
+        bool MonitoringEnabled,
+        string? QuickVisit,
+        long RosterRevision,
+        MenuPhase Phase,
+        string? ActiveId,
+        string? RecentId,
+        int? RecentWinner,
+        long? MatchRevision,
+        long? NotesRevision,
+        string Query,
+        bool Historical,
+        string? SelectedId,
+        string? SelectedStage,
+        string? SelectedSessionId,
+        string? SelectedReplayId
+    );
+
+    QuickRevisionKey? quickRevision;
     bool quickNotesFailed;
     string? quickEditorVisit,
         quickVisit;
@@ -227,28 +249,48 @@ internal sealed partial class MainForm
         body.Controls.Add(quickRoster);
         WardScrollTrack.Attach(quickRoster);
         quickEmpty.TextAlign = ContentAlignment.MiddleCenter;
+        quickEmpty.AutoSize = true;
+        quickEmpty.Dock = DockStyle.Fill;
         quickEmpty.BackColor = AppTheme.Inset;
+        quickEmpty.Padding = new(16, quickEmpty.LogicalToDeviceUnits(42), 16, 8);
         quickEmpty.Paint += (_, e) =>
         {
             int size = quickEmpty.LogicalToDeviceUnits(28);
-            int textHeight = TextRenderer
-                .MeasureText(
-                    quickEmpty.Text,
-                    quickEmpty.Font,
-                    new(Math.Max(1, quickEmpty.Width), int.MaxValue),
-                    TextFormatFlags.WordBreak
-                )
-                .Height;
-            int top = (quickEmpty.Height - textHeight) / 2 - size - quickEmpty.LogicalToDeviceUnits(8);
-            if (top >= 0)
-                WardPaint.Icon(
-                    e.Graphics,
-                    WardIcon.Players,
-                    new((quickEmpty.Width - size) / 2, top, size, size),
-                    AppTheme.Info
-                );
+            int top = Math.Max(4, quickEmpty.LogicalToDeviceUnits(6));
+            WardPaint.Icon(
+                e.Graphics,
+                WardIcon.Players,
+                new((quickEmpty.Width - size) / 2, top, size, size),
+                AppTheme.Info
+            );
         };
-        quickEmptyCard.Controls.Add(quickEmpty);
+        quickEmptyAction = Button("Check downloaded maps…", () =>
+        {
+            if (!settings.MonitoringEnabled)
+                ToggleMonitoring();
+            else
+                ShowFolderCheck();
+        });
+        quickEmptyAction.Name = "QuickEmptyAction";
+        quickEmptyAction.Anchor = AnchorStyles.None;
+        quickEmptyAction.Margin = new(0, 6, 0, 0);
+        quickEmptyAction.Visible = false;
+        var emptyLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = AppTheme.Inset,
+            ColumnCount = 1,
+            RowCount = 4,
+            Margin = Padding.Empty,
+        };
+        emptyLayout.ColumnStyles.Add(new(SizeType.Percent, 100));
+        emptyLayout.RowStyles.Add(new(SizeType.Percent, 50));
+        emptyLayout.RowStyles.Add(new(SizeType.AutoSize));
+        emptyLayout.RowStyles.Add(new(SizeType.AutoSize));
+        emptyLayout.RowStyles.Add(new(SizeType.Percent, 50));
+        emptyLayout.Controls.Add(quickEmpty, 0, 1);
+        emptyLayout.Controls.Add(quickEmptyAction, 0, 2);
+        quickEmptyCard.Controls.Add(emptyLayout);
         body.Controls.Add(quickEmptyCard);
         layout.Controls.Add(body, 0, 1);
         layout.SetColumnSpan(body, 2);
@@ -342,7 +384,7 @@ internal sealed partial class MainForm
         if (quickEditing != null)
             quickDrafts.Remove(quickEditing.Key);
         quickEditing = null;
-        quickRevision = "";
+        quickRevision = null;
         quickEditor.SetVisible(false);
         quickList.SetVisible(true);
     }
@@ -488,8 +530,25 @@ internal sealed partial class MainForm
         }
         // Keep a lookup typed in Advanced, but never filter a Simple roster by it.
         string query = simple ? "" : quickSearch.Text.Trim();
-        string key =
-            $"{simple}:{currentOnly}:{settings.MonitoringEnabled}:{quickVisit}:{roster.Revision}:{phase}:{active?.Id}:{recent?.Id}:{recent?.ScoreWinner}:{matchHistory?.Revision}:{playerNotes?.Revision}:{query}:{historical}:{selected?.Id}:{selected?.Stage}:{selected?.SessionId}:{selected?.ReplayId}";
+        var key = new QuickRevisionKey(
+            simple,
+            currentOnly,
+            settings.MonitoringEnabled,
+            quickVisit,
+            roster.Revision,
+            phase,
+            active?.Id,
+            recent?.Id,
+            recent?.ScoreWinner,
+            matchHistory?.Revision,
+            playerNotes?.Revision,
+            query,
+            historical,
+            selected?.Id,
+            selected?.Stage,
+            selected?.SessionId,
+            selected?.ReplayId
+        );
         if (key == quickRevision)
             return;
         quickRevision = key;
@@ -691,6 +750,23 @@ internal sealed partial class MainForm
             : phase == MenuPhase.Unknown && observedGamePid == 0
                 ? "Launch Warcraft III and join a lobby to see players here."
             : "Join a lobby to see players here.";
+        bool showEmptyAction =
+            simple
+            && currentOnly
+            && emptyGame
+            && (!settings.MonitoringEnabled || (phase == MenuPhase.Unknown && observedGamePid == 0));
+        if (showEmptyAction)
+        {
+            bool paused = !settings.MonitoringEnabled;
+            if (quickEmptyActionPaused != paused)
+            {
+                quickEmptyActionPaused = paused;
+                quickEmptyAction.Text = paused ? "Resume monitoring" : "Check downloaded maps…";
+                quickEmptyAction.Symbol = paused ? WardIcon.Guard : WardIcon.Review;
+                AppTheme.Button(quickEmptyAction, primary: paused);
+            }
+        }
+        quickEmptyAction.SetVisible(showEmptyAction);
         quickEmptyCard.SetVisible(rows.Length == 0);
         if (rows.Length == 0)
             quickEmptyCard.BringToFront();

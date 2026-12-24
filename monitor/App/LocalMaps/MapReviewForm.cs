@@ -387,17 +387,27 @@ internal sealed partial class MapReviewForm : Form
         footer.RowStyles.Add(new(SizeType.Absolute, AppTheme.Body.Height + 5));
         footer.RowStyles.Add(new(SizeType.AutoSize));
         footer.RowStyles.Add(new(SizeType.AutoSize));
+        footer.RowStyles.Add(new(SizeType.AutoSize));
         footer.ColumnStyles.Add(new(SizeType.Percent, 100));
         footer.ColumnStyles.Add(new(SizeType.AutoSize));
         status.AutoSize = false;
         status.AutoEllipsis = true;
         status.Dock = DockStyle.Fill;
-        status.Margin = new(3, 0, 0, 3);
+        status.Margin = new(3, 4, 0, 3);
         footer.Controls.Add(status, 0, 0);
         footer.SetColumnSpan(status, 2);
-        technical.Anchor = AnchorStyles.Left;
-        footer.Controls.Add(technical, 0, 1);
-        // File locations and evidence are separate from actions that change files.
+        var inspectActions = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = false,
+            Margin = Padding.Empty,
+            Anchor = AnchorStyles.Left,
+        };
+        inspectActions.Controls.AddRange([technical, reveal, publisher, returnToFiles]);
+        footer.Controls.Add(inspectActions, 0, 1);
+        // Destructive and file-modifying actions stay in the selected-file strip,
+        // separated by a divider from workflow navigation (Skip, Finish review, Close).
         var actions = new TableLayoutPanel
         {
             AutoSize = true,
@@ -405,29 +415,32 @@ internal sealed partial class MapReviewForm : Form
             Anchor = AnchorStyles.Right,
             ColumnCount = 4,
         };
-        foreach (var button in new[] { returnToFiles, reveal, publisher, download })
+        foreach (var button in new[] { download, quarantine, action, moveAll })
         {
             actions.ColumnStyles.Add(new(SizeType.AutoSize));
             actions.Controls.Add(button, actions.ColumnStyles.Count - 1, 0);
         }
         footer.Controls.Add(actions, 1, 1);
+        var footerDivider = AppTheme.Divider(new(0, 6, 0, 4));
+        footer.Controls.Add(footerDivider, 0, 2);
+        footer.SetColumnSpan(footerDivider, 2);
         var navigation = ReviewFooter();
-        footer.Controls.Add(navigation, 0, 2);
+        footer.Controls.Add(navigation, 0, 3);
         footer.SetColumnSpan(navigation, 2);
         inspector.Controls.Add(footer);
-        // Keep commands with the evidence. Only the evidence scrolls when space runs out.
+        // Pin the action bars to the bottom so switching rows never moves controls vertically.
         void FitInspector()
         {
             if (inspector.Width == 0 || inspector.Height == 0 || inspector.IsDisposed)
                 return;
             int controls = footer.GetPreferredSize(new Size(inspector.Width, 0)).Height;
-            int height = Math.Clamp(details.Height + 8, 0, Math.Max(0, inspector.Height - controls));
+            int height = Math.Max(0, inspector.Height - controls);
             scroll.SetBounds(0, 0, inspector.Width, height);
             footer.SetBounds(0, height, inspector.Width, controls);
         }
         inspector.SizeChanged += (_, _) => FitInspector();
         details.SizeChanged += (_, _) => FitInspector();
-        foreach (Control command in actions.Controls.Cast<Control>().Append(technical))
+        foreach (Control command in actions.Controls.Cast<Control>().Concat(inspectActions.Controls.Cast<Control>()))
             command.VisibleChanged += (_, _) => FitInspector();
         Shown += (_, _) => FitInspector();
         Controls.Add(layout);
@@ -435,13 +448,15 @@ internal sealed partial class MapReviewForm : Form
         foreach (
             var button in actions
                 .Controls.OfType<WardButton>()
-                .Append(technical)
+                .Concat(inspectActions.Controls.OfType<WardButton>())
                 .Concat(navigation.Controls.OfType<WardButton>())
         )
         {
-            button.Padding = new(6, 3, 6, 3);
-            button.Margin = new(3, 3, 0, 3);
+            button.Padding = new(8, 3, 8, 3);
+            button.Margin = new(4, 2, 0, 2);
         }
+        technical.Margin = new(0, 2, 0, 2);
+        recheck.Margin = new(0, 2, 0, 2);
         foreach (var button in filters.Controls.OfType<WardButton>().Concat(steps.Controls.OfType<WardButton>()))
         {
             button.Font = AppTheme.ChipFont;
@@ -449,7 +464,7 @@ internal sealed partial class MapReviewForm : Form
             button.BackColor = AppTheme.Canvas;
             button.FlatAppearance.BorderSize = 0;
         }
-        foreach (var button in new[] { technical, reveal, publisher, download, recheck, previous, next })
+        foreach (var button in new[] { technical, reveal, publisher, recheck, previous, next })
         {
             button.BackColor = AppTheme.Canvas;
             button.FlatAppearance.BorderSize = 0;
@@ -1012,10 +1027,13 @@ internal sealed partial class MapReviewForm : Form
             expanded ? "Less detail"
             : simple ? "Details and paths"
             : "More detail";
-        guide.BackColor = !guiding && !finished ? AppTheme.Accent : AppTheme.Surface;
-        guide.ForeColor = !guiding && !finished ? Color.White : AppTheme.Ink;
-        close.BackColor = finished ? AppTheme.Accent : AppTheme.Surface;
-        action.ForeColor = item?.CanRecycle == true || batch && View == Category.Flagged ? WarningInk : AppTheme.Ink;
+        AppTheme.Button(guide, primary: !guiding && !finished);
+        guide.Padding = new(8, 3, 8, 3);
+        AppTheme.Button(close, primary: finished);
+        close.Padding = new(8, 3, 8, 3);
+        bool destructive = item?.CanRecycle == true || batch && View == Category.Flagged;
+        AppTheme.Button(action, danger: destructive);
+        action.Padding = new(8, 3, 8, 3);
         technical.SetVisible((!batch && item?.Map.File != null) || row?.Offer != null);
         action.Text = caption;
         action.SetVisible(caption.Length > 0);
@@ -1640,6 +1658,10 @@ internal sealed partial class MapReviewForm : Form
         layout.Controls.Add(actions, 0, 3);
         dialog.Controls.Add(layout);
         AppTheme.Apply(dialog);
+        bool destructiveConfirm =
+            verb.StartsWith("Recycle", StringComparison.OrdinalIgnoreCase)
+            || verb.Contains("Recycle Bin", StringComparison.OrdinalIgnoreCase);
+        AppTheme.Button(confirm, primary: !destructiveConfirm, danger: destructiveConfirm);
         ShowPage();
         dialog.Load += (_, _) =>
         {

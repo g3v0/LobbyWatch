@@ -379,6 +379,33 @@ internal sealed partial class MainForm
 
     void RenderMonitoringLine(MenuSnapshot menu, bool createGame = false)
     {
+        bool paused = !settings.MonitoringEnabled;
+        if (pausePrimary != paused)
+        {
+            pausePrimary = paused;
+            AppTheme.Button(pause, primary: paused);
+            pause.Height = 38;
+        }
+        var (badgeText, badgeIcon, badgeColor) =
+            paused ? ("Monitoring paused", WardIcon.Pause, AppTheme.Warning)
+            : monitoringError != null ? ("Monitoring unavailable", WardIcon.Warning, AppTheme.Danger)
+            : menu.Phase switch
+            {
+                MenuPhase.Menus => ("In menus", WardIcon.Check, AppTheme.Good),
+                MenuPhase.Browser => (createGame ? "Create Game" : "Custom Games", WardIcon.Check, AppTheme.Good),
+                MenuPhase.Lobby => (menu.LobbyPending ? "Lobby pending" : "In lobby", WardIcon.Check, AppTheme.Good),
+                MenuPhase.Loading => ("Loading game", WardIcon.Check, AppTheme.Good),
+                MenuPhase.Playing => ("In game", WardIcon.Check, AppTheme.Good),
+                MenuPhase.Results => ("Score screen", WardIcon.Check, AppTheme.Good),
+                _ => (
+                    observedGamePid != 0 || menu.LastReportedMapTitle.Length > 0
+                        ? "Waiting for game state"
+                        : "Waiting for Warcraft III",
+                    WardIcon.Clock,
+                    AppTheme.Info
+                ),
+            };
+        simpleMonitoringBadge.UpdateState(badgeText, badgeIcon, badgeColor);
         monitoringLine.SetRuns(
             MonitoringRuns(menu, settings.MonitoringEnabled, createGame, monitoringError != null, observedGamePid != 0)
         );

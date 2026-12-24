@@ -147,21 +147,21 @@ internal sealed partial class MapReviewForm
     bool Skipped(Entry entry) =>
         entry.Item is { } item ? progress.WasSkipped(item) : entry.Offer is { } offer && progress.WasSkipped(offer);
 
-    // File actions grow to the left. Finish review and Close stay in place.
+    // Keep workflow navigation predictable and separate from destructive file actions.
     Control ReviewFooter()
     {
         var row = new TableLayoutPanel
         {
-            ColumnCount = 7,
+            ColumnCount = 4,
             RowCount = 1,
             Dock = DockStyle.Fill,
             AutoSize = true,
-            Margin = new(0, 5, 0, 0),
+            Margin = Padding.Empty,
         };
         row.ColumnStyles.Add(new(SizeType.Percent, 100));
         recheck.Anchor = AnchorStyles.Left;
         row.Controls.Add(recheck, 0, 0);
-        foreach (var button in new[] { quarantine, action, moveAll, skip, guide, close })
+        foreach (var button in new[] { skip, guide, close })
         {
             row.ColumnStyles.Add(new(SizeType.AutoSize));
             button.Anchor = AnchorStyles.Right;
