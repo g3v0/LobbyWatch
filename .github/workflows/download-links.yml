@@ -1,0 +1,40 @@
+name: Download links
+
+on:
+  release:
+    types: [published]
+  # A later source export may contain documentation from an earlier release.
+  push:
+    branches: [main]
+    paths: [README.md, docs/USER_GUIDE.md]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: lobbywatch-download-links
+
+jobs:
+  update:
+    if: github.repository == 'g3v0/LobbyWatch' && (github.event_name != 'release' || !github.event.release.prerelease)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+
+      - name: Use the latest published Windows ZIP and checksum
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -H 'Cache-Control: no-cache' "repos/$GITHUB_REPOSITORY/releases/latest" | python3 tools/update_download_links.py
+          git diff --check
+          if git diff --quiet -- README.md docs/USER_GUIDE.md; then
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Point downloads at the latest stable Windows release" -- README.md docs/USER_GUIDE.md
+          git push origin HEAD:main
