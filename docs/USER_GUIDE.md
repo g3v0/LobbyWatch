@@ -23,8 +23,8 @@ Expand **Show…** beside a task to see the controls. The examples use sample fo
 
 ### Install and verify the download
 
-1. On Windows 10 or 11 x64, [download the latest stable LobbyWatch ZIP](https://github.com/g3v0/LobbyWatch/releases/download/v1.13.8/LobbyWatch-v1.13.8-win-x64.zip). The ZIP includes .NET and this guide.
-2. To verify the ZIP, open the [SHA-256 checksum](https://github.com/g3v0/LobbyWatch/releases/download/v1.13.8/LobbyWatch-v1.13.8-win-x64.zip.sha256). In PowerShell, run `Get-FileHash .\LobbyWatch-v1.13.8-win-x64.zip -Algorithm SHA256` from the download folder. Compare the hash with the first value in the checksum file. Discard the ZIP if they differ.
+1. On Windows 10 or 11 x64, [download the latest stable LobbyWatch ZIP](https://github.com/g3v0/LobbyWatch/releases/download/v1.13.13/LobbyWatch-v1.13.13-win-x64.zip). The ZIP includes .NET and this guide.
+2. To verify the ZIP, open the [SHA-256 checksum](https://github.com/g3v0/LobbyWatch/releases/download/v1.13.13/LobbyWatch-v1.13.13-win-x64.zip.sha256). In PowerShell, run `Get-FileHash .\LobbyWatch-v1.13.13-win-x64.zip -Algorithm SHA256` from the download folder. Compare the hash with the first value in the checksum file. Discard the ZIP if they differ.
 3. Choose **Extract All** in File Explorer. Use a new, writable folder and keep `runtime` beside `LobbyWatch.exe`. Open `LobbyWatch.exe`. Windows SmartScreen may warn you because the executable is unsigned.
 
 Already have LobbyWatch? See [upgrades and rollback](#app-and-definition-updates).
