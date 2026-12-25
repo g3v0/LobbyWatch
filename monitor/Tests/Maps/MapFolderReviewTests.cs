@@ -52,7 +52,16 @@ internal static class MapFolderReviewTests
                 DateTime.UtcNow,
                 [Upload("11.4", release.Sha256), Upload("11.5", newHash)]
             );
-            File.WriteAllText(Path.Combine(scratch, "official-sources.json"), Json.Write(snapshot));
+            // Keep the 11.5 beta-to-final snapshot below frozen. The folder
+            // service also sees the bundled catalog, so its simulated fresh
+            // publisher check must include the current stable asset.
+            var latest = ReviewedDefinitions
+                .Bundled.Value.Releases.Where(r =>
+                    r.Family == "Legion TD" && PublisherVersionClaim.Order(r.Version) is { Stage: >= 0 }
+                )
+                .MaxBy(r => PublisherVersionClaim.Order(r.Version))!;
+            var current = snapshot with { Releases = [.. snapshot.Releases, Upload(latest.Version, latest.Sha256)] };
+            File.WriteAllText(Path.Combine(scratch, "official-sources.json"), Json.Write(current));
             using var sources = new OfficialSources(scratch, null, null, ReviewedDefinitions.Bundled.Value, null);
             using var catalog = new Catalog(Path.Combine(scratch, "test.sqlite"));
             catalog.Import(new(1, [new(adverse.Sha256, "Test", "1", "fixture", "known_cheat")]));
@@ -77,8 +86,9 @@ internal static class MapFolderReviewTests
             );
             check(
                 first.Offers.Count(o => o.Update) == 1
-                    && first.Offers.Single(o => o.Update)
-                        is { Installed: "11.4", Release.Version: "11.5", Direct: true },
+                    && first.Offers.Single(o => o.Update) is { Installed: "11.4", Release: var update, Direct: true }
+                    && update.Version == latest.Version
+                    && update.Sha256 == latest.Sha256,
                 "an older exact publisher match offers its missing current release"
             );
             check(
@@ -196,7 +206,7 @@ internal static class MapFolderReviewTests
             foreach (
                 var (family, bad, wanted) in new[]
                 {
-                    ("Legion TD", "11.0a-HF2", "11.5"),
+                    ("Legion TD", "11.0a-HF2", latest.Version),
                     ("Tower Survivors", "2.0", "1.95"),
                 }
             )
@@ -309,14 +319,15 @@ internal static class MapFolderReviewTests
             );
             pass.Refresh(conflict, service);
             check(pass.Missing.Count == 0, "a version conflict never guesses which publisher file to download");
-            await GuidedCleanup(scratch, service, sources, name, path, release.Sha256, check);
+            await GuidedCleanup(scratch, service, sources, name, path, release.Sha256, latest, check);
             var late = Path.Combine(root, "Legion_TD_11.5_Team_OZE.w3x");
             File.WriteAllText(late, "not official");
             var pending = await service.ScanAsync(root, false, default);
             var missing = pending.Files.Single(f => f.Map.Path == late);
             check(
-                missing.Replacement is { LocalPath: "", Direct: true, Release.Version: "11.5" },
-                "the missing official version has its own link"
+                missing.Replacement is { LocalPath: "", Direct: true, Release: { } offered }
+                    && offered.Sha256 == latest.Sha256,
+                "a flagged 11.5 file offers the current stable asset by hash"
             );
             sources.Configure(false, false, "");
             try
@@ -621,6 +632,7 @@ internal static class MapFolderReviewTests
         string name,
         string verified,
         string hash,
+        OfficialRelease latest,
         Action<bool, string> check
     )
     {
@@ -642,8 +654,8 @@ internal static class MapFolderReviewTests
         );
         check(
             flagged.Mismatch?.Files.Any(f => f.Sha256 == hash) == true
-                && flagged.Replacement?.Release?.Version == "11.5"
-                && progress.Missing.Single().Release.Version == "11.5"
+                && flagged.Replacement?.Release?.Sha256 == latest.Sha256
+                && progress.Missing.Single().Release.Sha256 == latest.Sha256
                 && !onlyFake.Offers.Any(o => o.Release.Sha256 == hash),
             "the exact old claim stays in the evidence while both actions suggest the newest stable release"
         );
@@ -681,7 +693,7 @@ internal static class MapFolderReviewTests
                 && File.ReadAllText(saved) == "unofficial copy"
                 && progress.Quarantined == 1
                 && progress.Recycled == 0
-                && progress.Missing.Single().Release.Version == "11.5",
+                && progress.Missing.Single().Release.Sha256 == latest.Sha256,
             "recursive checks ignore a disabled copy and keep the current publisher download after quarantine"
         );
         progress.Skip(progress.Missing.Single());

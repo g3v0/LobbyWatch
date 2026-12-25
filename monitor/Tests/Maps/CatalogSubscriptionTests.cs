@@ -142,8 +142,11 @@ internal static class CatalogSubscriptionTests
             "a preview and stable release can both lead a series until the corresponding final release arrives"
         );
         check(
-            legion[0].Map.Version == "11.5"
-                && legion.Skip(1).Any(r => r.Map.Version == "11.5-beta5")
+            legion
+                .Select(r => r.Map.Version)
+                .Where(v => v is "11.5-hf1" or "11.5" or "11.5-beta5")
+                .Distinct()
+                .SequenceEqual(["11.5-hf1", "11.5", "11.5-beta5"])
                 && legion.Any(r => r.Sources.Contains("LobbyWatch") && r.Sources.Contains("Built-in"))
                 && legion.GroupBy(r => (r.Map.Sha256, r.Map.Decision)).All(g => g.Count() == 1)
                 && legion.Count(r => r.Map.Version == "11.5-beta3") >= 2,
