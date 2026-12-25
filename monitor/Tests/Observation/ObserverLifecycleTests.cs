@@ -32,6 +32,43 @@ internal static class ObserverLifecycleTests
             Console.WriteLine("PASS " + detail);
         }
 
+        var folder = Directory.CreateTempSubdirectory("overlay-timing-");
+        try
+        {
+            var path = Path.Combine(folder.FullName, "overlay-timings.log");
+            using (var full = File.Create(path))
+                full.SetLength(OverlayTimings.RotateAt);
+            var log = new OverlayTimings(folder.FullName);
+            log.Record(OverlayEvent.FocusBurst, changed: 12, duration: TimeSpan.FromMilliseconds(735));
+            log.Record(OverlayEvent.ListFrame, rows: 12, changed: 3, pending: 1, omitted: 2);
+            log.Record(OverlayEvent.RoomFirstPaint, duration: TimeSpan.FromMilliseconds(25.5));
+            await log.Complete();
+            var output = File.ReadAllText(path);
+            Check(
+                output.Contains("FocusBurst ms=735.00 rows=0 changed=12 pending=0 omitted=0"),
+                "one focus burst records its duration and suppressed changes without any window identity"
+            );
+            Check(
+                output.Contains("ListFrame ms=0.00 rows=12 changed=3 pending=1 omitted=2")
+                    && output.Contains("RoomFirstPaint ms=25.50")
+                    && !output.Contains(folder.Name),
+                "timing batches drain with fixed labels, invariant durations and counts"
+            );
+            Check(
+                new FileInfo(path + ".previous").Length == OverlayTimings.RotateAt,
+                "a full overlay timing log rotates before the next batch"
+            );
+            using var held = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None);
+            var busy = new OverlayTimings(folder.FullName);
+            busy.Record(OverlayEvent.JoinPending);
+            await busy.Complete();
+            Check(held.Length == output.Length, "a locked trace cannot interrupt observation");
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+
         var concurrency = new Concurrency();
         var first = new Session(concurrency, 100, 200, holdCleanup: true);
         var second = new Session(concurrency, 50, 60);

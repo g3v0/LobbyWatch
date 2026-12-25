@@ -79,6 +79,8 @@ public sealed record LobbyViewport(
 {
     public bool CreateGame { get; init; }
     public LobbyHostField? HostField { get; init; }
+    public int RecycledRows { get; init; }
+    public bool ScrollAdjusted { get; init; }
 }
 
 /// <summary>Serial, cancellable, read-only selection source. No handles survive Read.</summary>

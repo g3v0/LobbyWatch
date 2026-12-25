@@ -55,32 +55,52 @@ internal static partial class Program
         nint warcraft = 10,
             copilot = 20,
             editor = 30,
+            switcher = 40,
             foreground = warcraft;
         var applied = new List<nint>();
+        using (var mixed = new HudForegroundGuard(() => foreground, applied.Add))
+        {
+            // A single trip through the task switcher may include a moment
+            // without a foreground window. Don't delay the final game event.
+            foreach (nint step in new nint[] { warcraft, switcher, editor, 0, warcraft })
+            {
+                foreground = step;
+                if (mixed.Refresh() != step || mixed.Settling || mixed.Current != step)
+                    throw new InvalidOperationException("A short multi-window switch was mistaken for a focus loop");
+            }
+            foreground = copilot;
+            if (mixed.Refresh() != 0 || !mixed.Settling || applied[^1] != 0)
+                throw new InvalidOperationException("A continuing multi-window burst escaped the focus guard");
+        }
+        applied.Clear();
         using var guard = new HudForegroundGuard(() => foreground, applied.Add);
+        var bursts = new List<(TimeSpan Duration, int Changes)>();
+        guard.BurstEnded += (duration, changes) => bursts.Add((duration, changes));
         nint Focus(nint window)
         {
             foreground = window;
             return guard.Refresh();
         }
-        if (Focus(warcraft) != warcraft || Focus(editor) != editor || Focus(warcraft) != warcraft)
+        if (Focus(warcraft) != warcraft || Focus(copilot) != copilot || Focus(warcraft) != warcraft)
             throw new InvalidOperationException("An ordinary focus switch or quick return was delayed");
         for (int i = 0; i < 20; i++)
         {
-            if (Focus(i % 2 == 0 ? copilot : warcraft) != 0 || guard.Refresh() != 0)
+            if (Focus(i % 2 == 0 ? copilot : warcraft) != 0 || guard.Refresh() != 0 || guard.Current != 0)
                 throw new InvalidOperationException("Rapid Warcraft/Copilot switches escaped the foreground fail-safe");
             await Task.Delay(50);
         }
-        if (!applied.SequenceEqual([warcraft, editor, warcraft, (nint)0]))
+        if (!applied.SequenceEqual([warcraft, copilot, warcraft, (nint)0]))
             throw new InvalidOperationException("A focus burst repeatedly dispatched overlay or shortcut work");
         // The timer must sample the actual final window even if its notification is still queued.
         foreground = editor;
         await WaitFor(() => !guard.Settling, "The foreground fail-safe never recovered");
+        if (bursts.Count != 1 || bursts[0].Changes != 21 || bursts[0].Duration.TotalMilliseconds < 180)
+            throw new InvalidOperationException("Rapid focus changes did not produce one bounded burst measurement");
         if (applied.Count != 5 || applied[^1] != editor || Focus(warcraft) != warcraft)
             throw new InvalidOperationException(
                 "Focus recovery replayed a stale window or delayed the next ordinary switch"
             );
-        Focus(copilot);
+        Focus(editor);
         Focus(warcraft);
         if (!guard.Settling)
             throw new InvalidOperationException("A second foreground burst was missed");
@@ -112,6 +132,37 @@ internal static partial class Program
         await WaitFor(() => !reentrant.Settling, "A nested focus change never settled");
         if (!applied.SequenceEqual([copilot, (nint)0, warcraft]))
             throw new InvalidOperationException("A nested focus change left the wrong foreground target");
+    }
+
+    static LobbyRowMark[] CheckVerdictColors(bool filled)
+    {
+        var settings = new PresentationSettings();
+        LobbyRowMark Mark(MapFlags flags = MapFlags.None, MapReputationKind? kind = null) =>
+            LobbyRowMark.FromVerdict(settings, MapDisplayCategory.Unknown, flags, kind, "Unknown", filled);
+        var variant = Mark(kind: MapReputationKind.UnofficialVariant);
+        var older = Mark(MapFlags.OlderUnsupported);
+        var newer = Mark(MapFlags.NewerUnconfirmed);
+        var unknown = Mark();
+        if (
+            variant.Icon != WardIcon.Source
+            || variant.Color != AppTheme.Variant
+            || variant.Color == unknown.Color
+            || older.Icon != WardIcon.Clock
+            || newer.Icon != WardIcon.ArrowUp
+            || unknown.Icon != WardIcon.Question
+            || LobbyRowMark.Pending.Color != AppTheme.Unverified
+            || LobbyRowMark.Pending.Filled
+            || new[] { older, newer, unknown, Mark(MapFlags.AnnouncedVersion) }.Any(mark =>
+                mark.Color != AppTheme.Unverified || mark.Filled != filled
+            )
+            || variant.Filled != filled
+            || Mark(MapFlags.OfficialNameDifferentHash, MapReputationKind.UnofficialVariant).Color != AppTheme.FakeMap
+        )
+            throw new InvalidOperationException("Map verdict color, symbol, warning priority or local fill changed");
+        settings.Unknown.ColorRgb = "#C781DC";
+        if (Mark().Color.ToArgb() != Color.FromArgb(199, 129, 220).ToArgb())
+            throw new InvalidOperationException("The custom map color was ignored");
+        return [variant, older, newer, unknown];
     }
 
     static async Task ExerciseLobbyViewport(string state, Action<Bitmap, string>? save = null)
@@ -173,6 +224,7 @@ internal static partial class Program
         int selected = 101,
             reads = 0;
         const string gameName = "Evening lobby";
+        int scroll = 0;
         LobbyHostField? field = null;
         var paneWarning = HostWarning.Cheater;
         void PaintTable(Graphics graphics)
@@ -186,14 +238,15 @@ internal static partial class Program
             Label("Ping", 590, 15, Color.Silver);
             for (int i = 0; i < ids.Length; i++)
             {
+                int top = 45 + i * 50 - scroll;
                 bool active = ids[i] == selected;
                 var color = active ? Color.Gold : Color.White;
                 if (active)
-                    graphics.DrawRectangle(Pens.Gold, 4, 45 + i * 50, 732, 48);
-                Label(i + 2 + "/8", 12, 62 + i * 50, color);
-                Label(gameName, 133, 62 + i * 50, color);
-                Label("Sample map", 357, 62 + i * 50, color);
-                Label("32 ms", 590, 62 + i * 50, color);
+                    graphics.DrawRectangle(Pens.Gold, 4, top, 732, 48);
+                Label(i + 2 + "/8", 12, top + 17, color);
+                Label(gameName, 133, top + 17, color);
+                Label("Sample map", 357, top + 17, color);
+                Label("32 ms", 590, top + 17, color);
             }
             if (field != null)
             {
@@ -228,6 +281,8 @@ internal static partial class Program
         bool activeContext = true,
             leaveDuringRead = false,
             missOnce = false,
+            missingComponent = false,
+            lastReadMissing = false,
             unavailable = false;
         int delay = 0;
         async Task<LobbyViewportSnapshot?> SlowRead()
@@ -238,7 +293,9 @@ internal static partial class Program
         TaskCompletionSource<LobbyViewportSnapshot?>? suspended = null;
         LobbyViewportSnapshot Snapshot()
         {
-            var rows = ids.Select((id, i) => new LobbyViewportRow(id, gameName, "Sample map", 119, 724, 70 + i * 50))
+            var rows = ids.Select(
+                    (id, i) => new LobbyViewportRow(id, gameName, "Sample map", 119, 724, 70 + i * 50 - scroll)
+                )
                 .ToArray();
             return new(
                 new(table.ClientSize.Width, table.ClientSize.Height, 50, selected, rows) { HostField = field },
@@ -259,7 +316,8 @@ internal static partial class Program
                 return suspended.Task;
             if (delay != 0)
                 return SlowRead();
-            var result = missOnce || unavailable ? null : Snapshot();
+            lastReadMissing = missingComponent;
+            var result = missOnce || unavailable || lastReadMissing ? null : Snapshot();
             missOnce = false;
             return Task.FromResult(result);
         }
@@ -271,7 +329,7 @@ internal static partial class Program
         Point hostPointer = new(-20000, -20000);
         using var overlay = new LobbyVerdictOverlay(
             Read,
-            (_, _, _) => activeContext,
+            (_, _, _) => activeContext && !lastReadMissing,
             (item, _) => marks[item.Listing.Id],
             game =>
             {
@@ -281,7 +339,8 @@ internal static partial class Program
                 return LobbyRowSurface.Locate(game, 0, otherForeground) with { Paused = settling };
             },
             hostWarning: name => name == IdentityFixture.Host ? paneWarning : HostWarning.None,
-            hostNote: name => personalNotes.GetValueOrDefault(name)
+            hostNote: name => personalNotes.GetValueOrDefault(name),
+            possibleRedraw: (_, _, _) => activeContext && lastReadMissing
         );
         overlay.HostHover.Pointer = () => hostPointer;
         Bitmap MarkedTable()
@@ -358,12 +417,25 @@ internal static partial class Program
                 records[101],
                 client => boundsFor = client,
                 () => reads,
+                () => Capture("warcraft-list-refocused"),
                 CaptureTogether
             );
         boundsFor = _ => table.Bounds;
         if (overlay.Drawn[0].Mark != trusted || overlay.Drawn[0].Box.Right + 1 >= table.Left + 133)
             throw new InvalidOperationException("Lobby mark covered the game name");
         Capture("warcraft-row-verdicts-before-name");
+        var normalMarks = marks;
+        foreach (bool local in new[] { true, false })
+        {
+            var palette = CheckVerdictColors(local);
+            marks = ids.Zip(palette).ToDictionary(pair => pair.First, pair => pair.Second);
+            await WaitFor(
+                () => overlay.Drawn.Select(row => row.Mark).SequenceEqual(palette),
+                "The list did not paint the reviewed variant and unverified maps"
+            );
+            Capture(local ? "warcraft-list-colors-local" : "warcraft-list-colors-advertised");
+        }
+        marks = normalMarks;
         table.Width = 1160;
         var observed = new SelectionObservation(
             selected,
@@ -788,13 +860,82 @@ internal static partial class Program
         await WaitFor(() => reads >= initial + 4, "Viewport polling stopped");
         if (frame != overlay.DisplayedFrame || !overlay.Visible)
             throw new InvalidOperationException("Unchanged marks repainted or disappeared");
+        var stripBounds = overlay.Bounds;
+        scroll = 9;
+        await WaitFor(() => overlay.Top == stripBounds.Top - scroll, "Scrolling did not move the strip");
+        if (overlay.DisplayedFrame != frame || !overlay.Visible || overlay.Drawn.Count != ids.Length)
+            throw new InvalidOperationException("Moving the same icons repainted or hid the strip");
+        Capture("warcraft-list-scroll");
+        ids = [101, 102, 103];
+        await WaitFor(() => overlay.Drawn.Count == 3, "A smaller scroll window did not update");
+        if (
+            overlay.Height >= stripBounds.Height
+            || overlay.Drawn[0].Mark != marks[101]
+            || overlay.Bounds != LobbyVerdictOverlay.ClientBounds(overlay.Handle)
+        )
+            throw new InvalidOperationException(
+                $"Expected a shorter strip than {stripBounds} starting with {marks[101]}. Saw {overlay.Bounds}, native {LobbyVerdictOverlay.ClientBounds(overlay.Handle)}, first {overlay.Drawn[0].Mark}"
+            );
+        Capture("warcraft-list-scroll-shorter");
+        scroll = 0;
+        ids = [100, 101, 102, 103];
+        await WaitFor(() => overlay.Drawn.Count == 4 && overlay.Bounds == stripBounds, "Scrolling back lost the strip");
+        frame = overlay.DisplayedFrame;
+        // A table redraw can span two samples. An identical recovery must
+        // never hide, dispose or recreate the last confirmed strip.
+        int hidden = 0;
+        void Visibility(object? sender, EventArgs e)
+        {
+            if (!overlay.Visible)
+                hidden++;
+        }
+        overlay.VisibleChanged += Visibility;
+        Capture("warcraft-list-before-redraw");
         initial = reads;
         unavailable = true;
         await WaitFor(() => reads >= initial + 2, "No consecutive renderer misses");
-        if (overlay.Visible || overlay.DisplayedFrame != null)
-            throw new InvalidOperationException("Two lost layouts left a stale strip during retry backoff");
+        if (!overlay.Visible || overlay.DisplayedFrame != frame)
+            throw new InvalidOperationException("A brief list redraw discarded the whole icon column");
+        Capture("warcraft-list-during-redraw");
         unavailable = false;
-        await WaitFor(() => overlay.Visible, "List did not return after two misses");
+        await WaitFor(() => reads >= initial + 3, "No recovery read after the redraw");
+        if (hidden != 0 || !overlay.Visible || overlay.DisplayedFrame != frame)
+            throw new InvalidOperationException("Recovering the same list replaced the icon column");
+        Capture("warcraft-list-after-redraw");
+        // Reproduce the 1.13.10 trace after releasing the scrollbar. Both
+        // renderer walks miss the component on two successive polls, while
+        // the same menu session and client stay active.
+        scroll = 7;
+        await WaitFor(() => overlay.Top == stripBounds.Top - scroll, "No settled frame after scrolling");
+        Capture("warcraft-list-scroll-settled");
+        initial = reads;
+        missingComponent = true;
+        await WaitFor(() => reads >= initial + 2, "No consecutive component gaps");
+        if (hidden != 0 || !overlay.Visible || overlay.DisplayedFrame != frame || overlay.HostPane.Visible)
+            throw new InvalidOperationException("The last measured strip blinked during a component gap");
+        Capture("warcraft-list-scroll-gap");
+        missingComponent = false;
+        await WaitFor(() => !lastReadMissing, "No successful measurement after a component gap");
+        overlay.VisibleChanged -= Visibility;
+        if (hidden != 0 || overlay.DisplayedFrame != frame || overlay.Top != stripBounds.Top - scroll)
+            throw new InvalidOperationException("The recovered component caused a blink or moved the strip");
+        Capture("warcraft-list-scroll-recovered");
+        scroll = 0;
+        await WaitFor(() => overlay.Bounds == stripBounds, "No return to the original list position");
+        initial = reads;
+        missingComponent = true;
+        await WaitFor(() => reads >= initial + 3, "No sustained component absence");
+        if (overlay.Visible || overlay.DisplayedFrame != null)
+            throw new InvalidOperationException("Missing component left a ghost strip after the third poll");
+        missingComponent = false;
+        await WaitFor(() => overlay.Visible, "List did not return after a sustained component absence");
+        initial = reads;
+        unavailable = true;
+        await WaitFor(() => reads >= initial + 3, "No sustained renderer misses");
+        if (overlay.Visible || overlay.DisplayedFrame != null)
+            throw new InvalidOperationException("A failed recovery left a stale strip during retry backoff");
+        unavailable = false;
+        await WaitFor(() => overlay.Visible, "List did not return after sustained misses");
         frame = overlay.DisplayedFrame;
         marks[100] = trusted with { Label = "Updated classification text" };
         await WaitFor(() => overlay.Drawn[0].Mark == marks[100], "Row metadata did not update");
@@ -807,12 +948,7 @@ internal static partial class Program
         overlay.Track(table.Handle, 1, LobbyRowPlacement.BeforeGameName);
         await WaitFor(() => overlay.Visible, "Slow coherent viewport never restored the row marks after refocus");
         frame = overlay.DisplayedFrame;
-        int hidden = 0;
-        void Visibility(object? sender, EventArgs e)
-        {
-            if (!overlay.Visible)
-                hidden++;
-        }
+        hidden = 0;
         overlay.VisibleChanged += Visibility;
         initial = reads;
         for (int i = 0; i < 85; i++)
@@ -893,10 +1029,16 @@ internal static partial class Program
         overlay.ClearIfRetired();
         if (!overlay.Visible)
             throw new InvalidOperationException("A delayed exit event cleared the newly opened list");
+        initial = reads;
+        missingComponent = true;
+        await WaitFor(() => reads >= initial + 2, "No redraw before the menu transition");
+        if (!overlay.Visible)
+            throw new InvalidOperationException("The icon column disappeared before leaving the list");
         activeContext = false;
         overlay.ClearIfRetired();
         if (overlay.Visible || overlay.Drawn.Count != 0)
             throw new InvalidOperationException("Marks survived the end of browsing");
+        missingComponent = false;
         activeContext = true;
         await WaitFor(() => overlay.Visible, "List did not recover after a menu transition");
         activeContext = false;
@@ -1012,6 +1154,12 @@ internal static partial class Program
             minimum.Value = 3;
             await owner.DiagnosticApplySettings(options.DiagnosticDraftSnapshot);
         }
+        // The screenshots and settings workflow can outlast the two-second
+        // highlight. Simulate the next poll of the same listing on returning.
+        selection = selection with
+        {
+            Highlight = selection.Highlight with { Selection = new(legit.Listing, DateTimeOffset.UtcNow) },
+        };
         var shown = owner.DiagnosticMonitoringView(selection);
         if (
             !shown.Card.Contains("1 legit · 2 fake")
@@ -1273,6 +1421,7 @@ internal static partial class Program
         int reads = 0;
         GameListing? departed = null;
         bool removed = false;
+        bool away = false;
         float center = 70;
         Task<LobbyViewportSnapshot?> Read(int pid, CancellationToken token)
         {
@@ -1282,10 +1431,10 @@ internal static partial class Program
                 game.Height,
                 50,
                 row.Id,
-                removed ? [] : [new(row.Id, row.Name, row.MapName, 119, 724, center)]
+                removed ? [] : [new(away ? row.Id + 1 : row.Id, row.Name, row.MapName, 119, 724, center)]
             );
             var live = new Dictionary<int, ListingAssociation>();
-            if (departed == null && !removed)
+            if (departed == null && !removed && !away)
                 live.Add(row.Id, item);
             return Task.FromResult<LobbyViewportSnapshot?>(
                 new(view, live, 1, 1)
@@ -1294,7 +1443,11 @@ internal static partial class Program
                 }
             );
         }
-        using var strip = new LobbyVerdictOverlay(Read, (_, _, _) => true, owner.LobbyMark, _ => new(game.Bounds));
+        var trace = new OverlayTimings(state);
+        using var strip = new LobbyVerdictOverlay(Read, (_, _, _) => true, owner.LobbyMark, _ => new(game.Bounds))
+        {
+            Timings = trace,
+        };
         strip.Track(game.Handle, Environment.ProcessId, LobbyRowPlacement.BeforeGameName);
         async Task Expect(WardIcon icon)
         {
@@ -1323,6 +1476,27 @@ internal static partial class Program
         await Expect(WardIcon.Cross);
         if (strip.DisplayedFrame != red)
             throw new InvalidOperationException("Leaving the highlight repainted the known-cheat row");
+        away = true;
+        await Expect(WardIcon.Question);
+        away = false;
+        await Expect(WardIcon.Cross);
+        away = true;
+        await Expect(WardIcon.Question);
+        away = false;
+        item = gap with { Listing = row with { Generation = row.Generation + 1 } };
+        await Expect(WardIcon.Question);
+        item = gap;
+        await Expect(WardIcon.Question);
+        item = fixture.Highlighted(IdentityFixture.OtherSha1).Highlight.Association!;
+        await Expect(WardIcon.Cross);
+        away = true;
+        await Expect(WardIcon.Question);
+        await Task.Delay(1100);
+        away = false;
+        item = gap;
+        await Expect(WardIcon.Question);
+        item = fixture.Highlighted(IdentityFixture.OtherSha1).Highlight.Association!;
+        await Expect(WardIcon.Cross);
         item = gap with { Status = AssociationStatus.Ambiguous };
         await Expect(WardIcon.Warning);
         item = gap;
@@ -1364,6 +1538,10 @@ internal static partial class Program
         await Expect(WardIcon.Question);
         if (strip.Drawn.Single().Mark.Host != HostWarning.None)
             throw new InvalidOperationException("A replaced host inherited the Avoid mark");
+        await trace.Complete();
+        var log = File.ReadAllText(Path.Combine(state, "overlay-timings.log"));
+        if (!log.Contains("ListMove") || !log.Contains("ListFrame") || log.Contains(IdentityFixture.Host))
+            throw new InvalidOperationException("Expected anonymous scroll and verdict timings");
     }
 
     static async Task ExerciseCreateGameViewport(string state, Action<Bitmap, string>? save)
@@ -1540,6 +1718,7 @@ internal sealed partial class MainForm
         ListingAssociation item,
         Action<Func<nint, Rectangle>> useClient,
         Func<int> reads,
+        Action captureRefocus,
         Action<Form, Form> capture
     )
     {
@@ -1638,6 +1817,49 @@ internal sealed partial class MainForm
                 problems.Add("HUD over another application");
             hud = null;
             foreground = game.Handle;
+            // Drive the actual foreground handler with a synthetic source and
+            // no dashboard tick. A queued resume must resample both focus and phase.
+            _ = Handle;
+            using var guard = hudFocus = new HudForegroundGuard(() => foreground, OnHudForeground);
+            previewMenuView = view;
+            int beforeReturn = reads();
+            guard.Refresh();
+            if (!overlayResumePosted || reads() != beforeReturn)
+                problems.Add("refocus must post the read outside the foreground handler");
+            foreground = 0;
+            await InvokeAsync(() => { });
+            if (rows.Visible || reads() != beforeReturn || overlayResumePosted)
+                problems.Add("queued refocus after switching away");
+            guard.Refresh();
+            foreground = game.Handle;
+            guard.Refresh();
+            previewMenuView = view with { Menu = new(MenuPhase.Loading) };
+            await InvokeAsync(() => { });
+            if (rows.Visible || reads() != beforeReturn)
+                problems.Add("queued refocus after leaving the list");
+            previewMenuView = view;
+            // Three quick transitions must defer work until the guard settles.
+            foreground = 0;
+            guard.Refresh();
+            foreground = game.Handle;
+            guard.Refresh();
+            if (!guard.Settling || overlayResumePosted)
+                problems.Add("overlay resumed during rapid focus changes");
+            for (int i = 0; i < 100 && !rows.Visible; i++)
+                await Task.Delay(20);
+            if (!rows.Visible || reads() <= beforeReturn)
+                problems.Add("no overlay after focus settled without a dashboard tick");
+            foreground = 0;
+            guard.Refresh();
+            beforeReturn = reads();
+            foreground = game.Handle;
+            guard.Refresh();
+            guard.Refresh();
+            await InvokeAsync(() => { });
+            if (!rows.Visible || reads() != beforeReturn + 1)
+                problems.Add("ordinary return did not restart once before the next dashboard tick");
+            else
+                captureRefocus();
             settings.Presentation.BadgeMode = BadgeMode.WhileBrowsing;
             RefreshLobbyDisplays(view, card, "fixture", game.Handle);
             if (!rows.Visible || !window.Visible)
@@ -1647,6 +1869,8 @@ internal sealed partial class MainForm
         }
         finally
         {
+            hudFocus = null;
+            previewMenuView = null;
             hud = null;
             lobbyOverlay = null;
             badge = null;

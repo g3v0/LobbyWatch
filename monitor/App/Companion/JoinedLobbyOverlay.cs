@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Drawing.Imaging;
 using LobbyWatch;
 using Wc3.SimpleApi;
@@ -171,12 +172,12 @@ internal sealed class JoinedLobbyOverlay(
             g.DrawImage(bitmap, area);
         }
 
-        internal void Present(Mark mark, Rectangle box, RoomPlayerField? field, long at, LobbyRowSurface surface)
+        internal bool Present(Mark mark, Rectangle box, RoomPlayerField? field, long at, LobbyRowSurface surface)
         {
             Field = field;
             CheckedAt = at;
             if (Content == mark && Bounds == box && Visible)
-                return;
+                return false;
             tip?.Hide(this);
             if (Content != mark || Frame?.Size != box.Size)
             {
@@ -199,6 +200,7 @@ internal sealed class JoinedLobbyOverlay(
                 throw new System.ComponentModel.Win32Exception(error);
             if (!Visible)
                 surface.Show(this);
+            return true;
         }
 
         protected override void Dispose(bool disposing)
@@ -213,6 +215,8 @@ internal sealed class JoinedLobbyOverlay(
     }
 
     readonly ViewportPolling polling = new(240);
+    internal OverlayTimings? Timings { get; init; }
+    bool waitingForPlayers;
     readonly Dictionary<string, Chip> chips = [];
     internal IReadOnlyDictionary<string, Chip> Chips => chips;
     const string Header = "verdict";
@@ -292,6 +296,8 @@ internal sealed class JoinedLobbyOverlay(
         room = key;
         if (window == 0)
             return;
+        waitingForPlayers = true;
+        Timings?.Record(OverlayEvent.RoomStart, rows: roster.Count);
         polling.Start(Sample);
     }
 
@@ -465,6 +471,8 @@ internal sealed class JoinedLobbyOverlay(
 
     HashSet<string> Publish(RoomViewport view, LobbyRowSurface surface, long at)
     {
+        long started = Stopwatch.GetTimestamp();
+        int changed = 0;
         const int minimumRecordHeight = 14;
         var bounds = surface.Bounds;
         float sx = bounds.Width / view.Size.Width,
@@ -511,7 +519,8 @@ internal sealed class JoinedLobbyOverlay(
                     chip.Picked += Pick;
             }
             bool showing = !chip.Visible;
-            chip.Present(mark, box, field, at, surface);
+            if (chip.Present(mark, box, field, at, surface))
+                changed++;
             if (!chip.Visible)
             {
                 visible.Remove(id);
@@ -626,6 +635,19 @@ internal sealed class JoinedLobbyOverlay(
         }
         lastLayout = layout;
         TrackPointer();
+        if (Timings != null)
+        {
+            bool first = waitingForPlayers && chips.Values.Any(c => c.Visible && c.Content?.Player != null);
+            if (first)
+                waitingForPlayers = false;
+            if (first || changed > 0 || Stopwatch.GetElapsedTime(started).TotalMilliseconds >= 16)
+                Timings.Record(
+                    first ? OverlayEvent.RoomFirstPaint : OverlayEvent.RoomPaint,
+                    started,
+                    chips.Count,
+                    changed
+                );
+        }
         return visible;
     }
 

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using LobbyWatch;
@@ -13,8 +14,9 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
         internal string? PersonalHost { get; init; }
         internal HostIconStyle Style { get; init; }
 
-        internal bool SamePixels(Glyph other) =>
-            Box == other.Box
+        internal bool SamePixels(Glyph other, Size offset) =>
+            Box.Location + offset == other.Box.Location
+            && Box.Size == other.Box.Size
             && Mark.Icon == other.Mark.Icon
             && Mark.Color == other.Mark.Color
             && Mark.Filled == other.Mark.Filled
@@ -24,6 +26,7 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
 
     readonly Func<int, CancellationToken, Task<LobbyViewportSnapshot?>> observe;
     readonly Func<int, long, long, bool> current;
+    readonly Func<int, long, long, bool>? possibleRedraw;
     readonly Func<ListingAssociation, ListingProofForDisplay, LobbyRowMark> verdict;
     readonly Func<nint, LobbyRowSurface> surface;
     readonly Func<IReadOnlyList<LobbyViewportRow>, IReadOnlyDictionary<int, LobbyRowMark>>? localMarks;
@@ -44,8 +47,11 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
             )
         );
 
-    readonly Dictionary<ListingDisplayKey, ListingProofForDisplay> proofs = [];
-    static readonly LobbyRowMark Pending = new(WardIcon.Question, "Pending", AppTheme.Muted, false);
+    [System.ComponentModel.DesignerSerializationVisibility(
+        System.ComponentModel.DesignerSerializationVisibility.Hidden
+    )]
+    internal OverlayTimings? Timings { get; init; }
+    readonly Dictionary<ListingDisplayKey, (ListingProofForDisplay Proof, long Measured)> proofs = [];
     nint target;
     int pid;
     LobbyRowPlacement placement;
@@ -53,6 +59,7 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
         activation;
     Rectangle lastClient;
     Glyph[] drawn = [];
+    bool browserRows;
     Bitmap? frame;
     internal Bitmap? DisplayedFrame => frame;
     internal IReadOnlyList<Glyph> Drawn => drawn;
@@ -64,11 +71,13 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
         Func<nint, LobbyRowSurface> surface,
         Func<IReadOnlyList<LobbyViewportRow>, IReadOnlyDictionary<int, LobbyRowMark>>? localMarks = null,
         Func<string, HostWarning>? hostWarning = null,
-        Func<string, PlayerNote?>? hostNote = null
+        Func<string, PlayerNote?>? hostNote = null,
+        Func<int, long, long, bool>? possibleRedraw = null
     )
     {
         this.observe = observe;
         this.current = current;
+        this.possibleRedraw = possibleRedraw;
         this.verdict = verdict;
         this.surface = surface;
         this.localMarks = localMarks;
@@ -112,10 +121,12 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
         target = window;
         pid = process;
         placement = where;
-        proofs.Clear();
         ClearMarks();
         if (target != 0)
+        {
+            Timings?.Record(OverlayEvent.ListStart);
             polling.Start(Sample);
+        }
     }
 
     public void ForegroundChanged(nint window)
@@ -166,11 +177,18 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
 
     internal void ClearIfRetired()
     {
-        if ((drawn.Length > 0 || HostPane.Visible) && !current(pid, connection, activation))
+        if (drawn.Length == 0 && !HostPane.Visible || current(pid, connection, activation))
+            return;
+        // After a scrollbar drag the list can disappear for one or two polls
+        // despite an unchanged browser session. Let FrameExpired bound those
+        // misses until the renderer can positively identify a screen change.
+        if (browserRows && possibleRedraw?.Invoke(pid, connection, activation) == true)
         {
-            proofs.Clear();
-            ClearMarks();
+            HostPane.Hide();
+            HostHover.Dismiss();
+            return;
         }
+        ClearMarks(OverlayEvent.ListRetired);
     }
 
     async void Sample()
@@ -181,8 +199,8 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
             return;
         var bounds = initial.Bounds;
         ClearIfRetired();
-        if ((drawn.Length > 0 || HostPane.Visible) && (lastClient != bounds || polling.Expired))
-            ClearMarks();
+        if ((drawn.Length > 0 || HostPane.Visible) && (lastClient != bounds || polling.FrameExpired(browserRows)))
+            ClearMarks(lastClient != bounds ? OverlayEvent.ListHidden : OverlayEvent.ListExpired);
         using var attempt = polling.Begin();
         if (attempt == null)
             return;
@@ -194,13 +212,21 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
                 return;
             if (snapshot == null)
             {
+                Timings?.Record(OverlayEvent.ListRejected);
                 HostPane.Hide();
                 HostHover.Dismiss();
                 return;
             }
             long at = snapshot.GeometryCheckedAt;
+            long queued = Environment.TickCount64 - at;
+            if (queued >= 16)
+                Timings?.Record(OverlayEvent.ListQueue, duration: TimeSpan.FromMilliseconds(queued));
             if (!ViewportPolling.Fresh(at))
+            {
+                Timings?.Record(OverlayEvent.ListStale);
                 return;
+            }
+            long composing = Stopwatch.GetTimestamp();
             if (
                 !current(pid, snapshot.Connection, snapshot.Activation)
                 || !Readable(out var measured)
@@ -221,19 +247,20 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
             int normalSize = Math.Clamp((int)Math.Round(view.RowHeight * sy * .39f), 6, 64);
             var files = view.CreateGame ? localMarks?.Invoke(view.Rows) : null;
             var next = new List<Glyph>(view.Rows.Count);
-            var visible = new HashSet<ListingDisplayKey>();
+            var visible = new HashSet<int>();
             foreach (var row in view.Rows)
             {
+                visible.Add(row.Id);
                 ListingDisplayKey? key = null;
                 GameListing? paintedFor = null;
                 string? personalHost = null;
-                var mark = Pending;
+                var mark = LobbyRowMark.Pending;
                 int size = normalSize;
                 if (view.CreateGame)
                 {
                     if (row.LocalFile == null)
                         continue;
-                    mark = files?.GetValueOrDefault(row.Id) ?? Pending;
+                    mark = files?.GetValueOrDefault(row.Id) ?? LobbyRowMark.Pending;
                     if (placement == LobbyRowPlacement.BeforeGameName)
                         size = Math.Min(size, (int)Math.Floor(row.IconSpace * sx));
                     if (size < 5)
@@ -242,9 +269,13 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
                 else if (snapshot.Listings.TryGetValue(row.Id, out var item))
                 {
                     key = ListingDisplayRow.KeyFor(item.Listing);
-                    visible.Add(key);
-                    if (!proofs.TryGetValue(key, out var proof))
-                        proofs[key] = proof = new();
+                    // A brief scroll away may overlap a native hash refresh. Only reuse
+                    // evidence after a new row binding, never a position or a cached mark.
+                    var proof =
+                        proofs.TryGetValue(key, out var prior) && ViewportPolling.Fresh(prior.Measured)
+                            ? prior.Proof
+                            : new ListingProofForDisplay();
+                    proofs[key] = (proof, at);
                     mark = verdict(item, proof);
                     if ((mark.Host & (HostWarning.Saved | HostWarning.Avoid)) != 0)
                         personalHost = item.Listing.Host;
@@ -292,8 +323,18 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
                     }
                 );
             }
-            foreach (var old in proofs.Keys.Where(k => !visible.Contains(k)).ToArray())
-                proofs.Remove(old);
+            // Unbound or replaced IDs (including departed rows) immediately lose
+            // their proof. Keep at most one second of offscreen evidence.
+            bool trim = proofs.Count > 128 || view.RecycledRows > 0;
+            foreach (var (key, entry) in proofs)
+                if (
+                    visible.Contains(key.Id)
+                        ? !snapshot.Listings.TryGetValue(key.Id, out var live)
+                            || live.Listing.Generation != key.Generation
+                            || live.Listing.ConnectionId != key.ConnectionId
+                        : trim || !ViewportPolling.Fresh(entry.Measured)
+                )
+                    proofs.Remove(key);
             var warning = HostWarning.None;
             var hostBox = Rectangle.Empty;
             if (
@@ -310,19 +351,35 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
                 return;
             if (measured.Bounds != bounds || !current(pid, snapshot.Connection, snapshot.Activation))
             {
-                ClearMarks();
+                ClearMarks(OverlayEvent.ListRetired);
                 return;
             }
             if (!ViewportPolling.Fresh(at))
             {
-                ClearMarks();
+                ClearMarks(OverlayEvent.ListStale);
                 return;
             }
             connection = snapshot.Connection;
             activation = snapshot.Activation;
             polling.Confirm(at);
             lastClient = bounds;
+            if (!view.CreateGame && Timings != null)
+            {
+                int changed = Math.Abs(next.Count - drawn.Length);
+                for (int i = 0; i < Math.Min(next.Count, drawn.Length); i++)
+                    if (next[i].Key != drawn[i].Key || !drawn[i].SamePixels(next[i], Size.Empty))
+                        changed++;
+                Timings.Record(
+                    OverlayEvent.ListFrame,
+                    composing,
+                    next.Count,
+                    changed,
+                    next.Count(g => g.Mark.Label == LobbyRowMark.Pending.Label),
+                    view.Rows.Count - snapshot.Listings.Count
+                );
+            }
             Publish(next.ToArray(), measured);
+            browserRows = !view.CreateGame && drawn.Length > 0;
             paneHost = (warning & (HostWarning.Saved | HostWarning.Avoid)) != 0 ? view.HostField?.Selection.Host : null;
             HostPane.Display(hostBox, warning, measured, PersonalStyle(warning, paneHost));
             if (measured.CanHover && hostNote != null)
@@ -334,14 +391,15 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
             when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) { }
         finally
         {
-            polling.End(attempt, success);
-            // A join or Back can invalidate the view during the read. Don't
-            // wait for another poll. Allow one uncertain layout during a redraw.
+            polling.End(attempt, success, browserRows);
             if (!success && !attempt.IsCancellationRequested && !IsDisposed)
             {
+                // A join or Back invalidates the frame even during a redraw.
                 ClearIfRetired();
-                if ((drawn.Length > 0 || HostPane.Visible) && (polling.RepeatedMiss || polling.Expired))
-                    ClearMarks();
+                if ((drawn.Length > 0 || HostPane.Visible) && polling.FrameExpired(browserRows))
+                    ClearMarks(OverlayEvent.ListExpired);
+                else if (browserRows && Visible)
+                    Timings?.Record(OverlayEvent.ListHeld, rows: drawn.Length);
             }
         }
     }
@@ -380,16 +438,20 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
         }
     }
 
-    void ClearMarks()
+    void ClearMarks(OverlayEvent reason = OverlayEvent.ListHidden)
     {
         HostHover.Dismiss();
         paneHost = null;
         HostPane.Hide();
-        ClearRows();
+        ClearRows(reason);
     }
 
-    void ClearRows()
+    void ClearRows(OverlayEvent reason)
     {
+        if (drawn.Length != 0)
+            Timings?.Record(reason, rows: drawn.Length);
+        proofs.Clear();
+        browserRows = false;
         localMarks?.Invoke([]);
         if (Visible)
             Hide();
@@ -404,41 +466,63 @@ internal sealed class LobbyVerdictOverlay : LobbyIconWindow
     {
         if (next.Length == 0)
         {
-            ClearRows();
+            ClearRows(OverlayEvent.ListEmpty);
             return;
         }
-        if (drawn.Length != next.Length || !drawn.Zip(next, (old, item) => old.SamePixels(item)).All(same => same))
+        long started = Stopwatch.GetTimestamp();
+        if (drawn.Length == next.Length)
         {
-            var strip = Rectangle.Inflate(next.Select(g => g.Mark.Bounds(g.Box)).Aggregate(Rectangle.Union), 2, 2);
-            var bitmap = new Bitmap(strip.Width, strip.Height, PixelFormat.Format32bppPArgb);
-            try
+            var offset = new Size(next[0].Box.X - drawn[0].Box.X, next[0].Box.Y - drawn[0].Box.Y);
+            if (drawn.Zip(next, (old, item) => old.SamePixels(item, offset)).All(same => same))
             {
-                using (var graphics = Graphics.FromImage(bitmap))
+                // Scrolling a whole strip needs one move and no bitmap upload.
+                if (!offset.IsEmpty)
                 {
-                    graphics.TranslateTransform(-strip.X, -strip.Y);
-                    foreach (var glyph in next)
-                        glyph.Mark.Paint(graphics, glyph.Box, glyph.Style);
+                    Location += offset;
+                    Timings?.Record(OverlayEvent.ListMove, started, next.Length);
                 }
-                if (Bounds != strip)
-                    Bounds = strip;
-                if (!LayeredWindow.Present(Handle, strip, bitmap, 1, out _))
-                {
-                    bitmap.Dispose();
-                    ClearMarks();
-                    return;
-                }
+                drawn = next;
+                if (!Visible)
+                    view.Show(this);
+                return;
             }
-            catch
+        }
+        var strip = Rectangle.Inflate(next.Select(g => g.Mark.Bounds(g.Box)).Aggregate(Rectangle.Union), 2, 2);
+        var bitmap = new Bitmap(strip.Width, strip.Height, PixelFormat.Format32bppPArgb);
+        try
+        {
+            using (var graphics = Graphics.FromImage(bitmap))
+            {
+                graphics.TranslateTransform(-strip.X, -strip.Y);
+                foreach (var glyph in next)
+                    glyph.Mark.Paint(graphics, glyph.Box, glyph.Style);
+            }
+            // UpdateLayeredWindow moves, sizes and paints together. Moving a visible
+            // window beforehand briefly puts the previous pixels over different rows.
+            if (!Visible && Bounds != strip)
+                Bounds = strip;
+            if (!LayeredWindow.Present(Handle, strip, bitmap, 1, out _))
             {
                 bitmap.Dispose();
-                throw;
+                ClearMarks(OverlayEvent.ListUploadFailed);
+                return;
             }
-            frame?.Dispose();
-            frame = bitmap;
+            // A layered upload can change the native rectangle without a
+            // WinForms layout notification. Refresh the cache before the next move.
+            if (Bounds != strip)
+                UpdateBounds();
         }
+        catch
+        {
+            bitmap.Dispose();
+            throw;
+        }
+        frame?.Dispose();
+        frame = bitmap;
         drawn = next;
         if (!Visible)
             view.Show(this);
+        Timings?.Record(OverlayEvent.ListPaint, started, next.Length);
     }
 
     protected override void Dispose(bool disposing)

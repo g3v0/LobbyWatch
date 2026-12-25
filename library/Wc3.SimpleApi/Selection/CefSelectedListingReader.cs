@@ -26,9 +26,11 @@ public sealed class CefSelectedListingReader(GameProcess game) : ISelectedListin
     public long AttemptedBytes { get; private set; }
     public long Samples { get; private set; }
     public long RejectedSamples { get; private set; }
+    public TimeSpan LastDiscoveryTime { get; private set; }
 
     public SelectionReadResult Read(SelectionReadRequest request, CancellationToken token)
     {
+        LastDiscoveryTime = TimeSpan.Zero;
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Listings);
         ObjectDisposedException.ThrowIf(disposed, this);
@@ -50,6 +52,7 @@ public sealed class CefSelectedListingReader(GameProcess game) : ISelectedListin
             if (Environment.TickCount64 >= enumerateAt)
             {
                 enumerateAt = Environment.TickCount64 + 5000;
+                long started = Stopwatch.GetTimestamp();
                 try
                 {
                     renderers = Discover(token);
@@ -58,6 +61,10 @@ public sealed class CefSelectedListingReader(GameProcess game) : ISelectedListin
                 {
                     renderers = [];
                     throw;
+                }
+                finally
+                {
+                    LastDiscoveryTime = Stopwatch.GetElapsedTime(started);
                 }
             }
             long before = AttemptedBytes;
@@ -134,7 +141,10 @@ public sealed class CefSelectedListingReader(GameProcess game) : ISelectedListin
                     {
                         token.ThrowIfCancellationRequested();
                         RejectedSamples++;
-                        return new(null, "The list is no longer on screen.") { ListScreenMissing = true };
+                        return new(null, "The list component was unavailable on both reads.")
+                        {
+                            ListScreenMissing = true,
+                        };
                     }
                     finally
                     {

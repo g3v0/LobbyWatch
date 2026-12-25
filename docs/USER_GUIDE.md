@@ -493,7 +493,19 @@ On very short screens the shortcut guide starts collapsed to make room for playe
 
 #### Lobby icons and host warnings
 
-In **Settings → In game → Custom Games**, choose **Before lobby name** (the default), **After ping**, or **Off**. This controls row icons in Warcraft and in LobbyWatch’s **Advanced mode → Debug → Custom games** table. In Warcraft, keep listing hash reads enabled. A check marks a trusted release, a warning calls for review, and a cross marks a known cheat. A question mark means evidence is pending or the map is unclassified. An outlined verdict uses the host’s advertised hash. A filled verdict uses a matching file checked on your PC. Right-click an icon or host in LobbyWatch’s table to see its details.
+In **Settings → In game → Custom Games**, choose **Before lobby name** (the default), **After ping**, or **Off**. This controls row icons in Warcraft and in LobbyWatch’s **Advanced mode → Debug → Custom games** table. In Warcraft, keep listing hash reads enabled. Right-click an icon or host in LobbyWatch’s table to see its details.
+
+An **outlined** icon uses the host’s advertised hash. A **filled** icon means LobbyWatch also verified a matching file on your PC. The default map colors and symbols have the same meaning in both cases.
+
+| Map icon | Meaning |
+| --- | --- |
+| Green check or clock | Trusted release, with a clock for an older release |
+| Red warning or cross | Fake map or known cheat, respectively |
+| Orange warning | Needs review or has conflicting evidence |
+| Blue globe | The hash matches a reviewed unofficial variant |
+| Gray clock | Older or announced version with no publisher hash available |
+| Gray up arrow | Newer version that the publisher has yet to confirm |
+| Gray question mark | Pending evidence, an unknown map or no recognized claim |
 
 <details>
 <summary>Show Settings → In game and the icons in Warcraft</summary>
@@ -542,6 +554,17 @@ On **Create Game**, enable highlight following in **Settings → Monitoring**. W
 When you switch apps, **Custom Games**, **Create Game** and joined-lobby icons keep updating wherever Warcraft is visible. Dragging a window across the game hides only the parts it covers. Fully covering or minimizing Warcraft pauses these checks until the game is visible again. Return to Warcraft or its player HUD to use note buttons and record hovers.
 
 If the list icons are missing, right-click **Monitoring** in **Advanced mode → Debug → Custom games**. Its detail keeps the last Custom Games row check for the current LobbyWatch session, including the time and the number of rows measured or the reason the reader could not supply them. You can check it after joining a lobby or starting the match.
+
+#### Overlay timings
+
+If icons flicker or joining feels slow, note the time and keep a copy of `%LOCALAPPDATA%\LobbyWatch\overlay-timings.log`. LobbyWatch writes batches about every two seconds and keeps one previous file (`.previous`) when the current file reaches 512 KiB. Recording starts automatically. The files stay on your PC and contain UTC times, event labels, milliseconds and counts. They omit names, paths, hashes and message contents.
+
+- **FocusAway** and **FocusGame** mark when LobbyWatch releases and regains focus on Warcraft. **FocusHandler** measures the work inside the callback. **FocusQueue** measures how long the icon update waited on the UI thread. **FocusBurst** records a pause for rapid focus changes when it ends. Its `ms` includes the wait for stable focus and `changed` counts the switches suppressed during the pause. Other apps are never named.
+- **ListRead**, **ListScroll** and **ListMiss** show row reads, corrections for scrolling during a read and unsuccessful reads. **ListFrame** counts changed positions or icons, pending verdicts and rows without a current listing. **ListMove** repositions existing pixels. **ListPaint** draws a new image.
+- **ListAbsent** means the menu reader temporarily lost sight of the list. **ListHeld** means the last measured icons stayed in place during a missed read. They clear on the third consecutive miss, after one second without a fresh measurement or as soon as Warcraft reports a screen change. Hover details need a new measurement.
+- **JoinPending** and **JoinRoster** mark the initial lobby update and the first usable roster. **LobbyQueue** measures how long an update waited for LobbyWatch's window. **RoomFirstPaint** marks the first visible player annotation. **FileProbe**, **FileReused** and **FileHash** show work to identify and check local maps.
+
+These times measure LobbyWatch's work. They cannot establish when Warcraft displayed a frame or why it paused.
 
 #### Badge placement and notifications
 

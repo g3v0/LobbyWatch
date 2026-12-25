@@ -554,9 +554,12 @@ internal sealed partial class MainForm
                         { /* The optional elevated helper can identify the process. */
                         }
                         handleSnapshots++;
+                        long probeStarted = Stopwatch.GetTimestamp();
                         var snapshot = await probe.Capture(
                             new(game.Id, started, settings.MapsFolder, settings.GameExecutable, name)
                         );
+                        if (activity.Kind == MapActivityKind.Lobby)
+                            menuObserver.Timings?.Record(OverlayEvent.FileProbe, probeStarted, snapshot.Maps.Count);
                         if (closing.IsCancellationRequested || !AutomaticAllowed || CurrentActivity.Key != activity.Key)
                         {
                             RefreshRows();

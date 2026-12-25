@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using LobbyWatch;
 
 internal sealed partial class MainForm
@@ -76,6 +77,10 @@ internal sealed partial class MainForm
                 throw new OperationCanceledException();
         }
 
+        var timings = lobby == null ? null : menuObserver.Timings;
+        long started = Stopwatch.GetTimestamp();
+        var outcome = OverlayEvent.FileCancelled;
+        timings?.Record(OverlayEvent.FileCheck);
         try
         {
             CheckObservation();
@@ -112,6 +117,7 @@ internal sealed partial class MainForm
             if (reused)
                 hashReuses++;
             StoreVerifiedMap(path, row, fingerprint, candidate, activity, lobby);
+            outcome = reused ? OverlayEvent.FileReused : OverlayEvent.FileHash;
         }
         catch (OperationCanceledException)
         {
@@ -125,6 +131,7 @@ internal sealed partial class MainForm
         }
         catch (Exception error)
         {
+            outcome = OverlayEvent.FileFailed;
             bool current = IsCurrentObservation();
             hashScheduler.Complete(
                 work,
@@ -136,6 +143,7 @@ internal sealed partial class MainForm
         }
         finally
         {
+            timings?.Record(outcome, started);
             hashCancellation = null;
             hashingPath = null;
         }

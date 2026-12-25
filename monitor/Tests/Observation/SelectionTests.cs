@@ -203,7 +203,31 @@ internal static partial class SelectionTests
         );
         var recycled = new Fixture(browserRows: true);
         recycled.ChangeHoveredRow(11);
-        Check(recycled.ReadRows() is { Rows.Count: 0 }, "a recycled row ID during hover produces no drawable verdict");
+        Check(
+            recycled.ReadRows() is { Rows.Count: 0, RecycledRows: 1 },
+            "a recycled row ID during hover produces no drawable verdict"
+        );
+        LobbyViewport? ScrollDuringRead(float pixels)
+        {
+            var scrolling = new Fixture(browserRows: true, browserRowCount: 8);
+            scrolling.AfterRead = (at, size) =>
+            {
+                if (at != scrolling.ScrollAddress || size != 4)
+                    return;
+                scrolling.AfterRead = null;
+                scrolling.Put32(at, BitConverter.SingleToUInt32Bits(pixels));
+            };
+            return scrolling.ReadRows();
+        }
+        Check(
+            ScrollDuringRead(8) is { ScrollAdjusted: true, Rows.Count: 8 } moved && moved.Rows[0].CenterY == 104,
+            "a fractional scroll uses the final position with both identity checks intact"
+        );
+        Check(
+            ScrollDuringRead(44) is { Rows.Count: 7 } shiftedRows && shiftedRows.Rows[0] is { Id: 8, CenterY: 112 },
+            "one row of scrolling clips the old leading icon and aligns the remaining rows"
+        );
+        Reject(() => ScrollDuringRead(88), "a larger scroll requires a fresh layout", Check);
         var duplicate = new Fixture(browserRows: true, browserRowCount: 2);
         duplicate.ChangeHoveredRow(8);
         Reject(() => duplicate.ReadRows(), "recycling into another visible listing ID is ambiguous", Check);

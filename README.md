@@ -8,19 +8,38 @@ LobbyWatch runs on **Windows 10/11 (x64)**. Live monitoring supports **Warcraft 
 
 1. **[Download the latest LobbyWatch for Windows x64 (ZIP)](https://github.com/g3v0/LobbyWatch/releases/download/v1.13.8/LobbyWatch-v1.13.8-win-x64.zip)**. You can [verify the download](docs/USER_GUIDE.md#install-and-verify-the-download) before extracting it.
 2. Extract the ZIP to a new folder and run **LobbyWatch.exe**. Keep the `runtime` folder beside it. The ZIP includes .NET. Windows SmartScreen may show a warning because the executable is unsigned.
-3. Follow the [three setup screens](docs/USER_GUIDE.md#first-launch).
-   - Keep **Monitor Warcraft III** enabled for live lobbies or turn it off for folder checks only.
-   - Confirm your map download folder, usually `Documents\Warcraft III\Maps\Download`.
-   - Choose your overlay, HUD, and post-game review preferences.
+3. Follow the [three setup screens](docs/USER_GUIDE.md#first-launch) for first launch.
+   - Step 1, keep monitoring enabled (for overlay icons).
+   - Step 2, confirm your map download folder, usually `Documents\Warcraft III\Maps\Download`.
+   - Step 3, choose your preferences.
 4. Open **Custom Games** in Warcraft III to see lobby verdicts right beside the game list.
 
 ![Warcraft III Custom Games showing six Legion TD lobbies. LobbyWatch marks the second with a green check and the other five with warnings.](docs/images/custom-games.png)
 
 *Yes, it really does get this bad sometimes.*
 
-The green check in row 2 marks a trusted release. Red icons warn of a fake map or known cheat. See [Custom Games List Icons](#custom-games-list-icons) for the full legend.
+| Map icons | Color | Meaning |
+| :---: | --- | --- |
+| ![Check](docs/images/map-trusted-disk.svg) ![Clock](docs/images/map-older-disk.svg) | **Green** | Trusted release · Older trusted release |
+| ![Warning](docs/images/map-fake-disk.svg) ![Cross](docs/images/map-cheat-disk.svg) | **Red** | Fake map · Known cheat |
+| ![Review](docs/images/map-review-disk.svg) ![Conflict](docs/images/map-conflict.svg) | **Orange** | Needs review · Conflicting evidence |
+| ![Globe](docs/images/map-variant-disk.svg) | **Blue** | Reviewed unofficial variant |
+| ![Clock](docs/images/map-unverified-disk.svg) ![Up arrow](docs/images/map-newer-disk.svg) ![Question mark](docs/images/map-unknown-advertised.svg) | **Gray** | Unverified version · Newer, unconfirmed · Pending or unknown |
+
+See the [full icon legend](#custom-games-list-icons) to compare filled and outlined icons.
+
+## Notes
+
+- This tool doesn't provide extra functionality to hosts like auto-balancing, etc. You can use tools like [LegionLadder](https://legionladder.com) for that. There shouldn't be any issues running this with any other WC3 utility.
+- The app is open-source and the release binaries are built by GitHub Actions directly from the source. You can point your favorite AI at this repo/URL and have it explain any questions or concerns you may have.
+- Most of the above was written by a human. A lot of the rest of the docs are written by AI with some human oversight so quality will vary greatly.
+- If you run into problems, have a suggestion, or would like another map series supported, please open an issue: [Issues](https://github.com/g3v0/LobbyWatch/issues)
+
+---
 
 [Releases](https://github.com/g3v0/LobbyWatch/releases) · [Supported maps](docs/SUPPORTED_MAPS.md) · [User guide](docs/USER_GUIDE.md) · [What LobbyWatch reads](docs/WHAT_LOBBYWATCH_READS.md)
+
+---
 
 ## Try it
 
@@ -36,9 +55,9 @@ A **filled** icon means LobbyWatch found a file on your PC matching the advertis
 | On disk | No local match | Verdict | What it means |
 | :---: | :---: | --- | --- |
 | ![Verified release on disk](docs/images/map-trusted-disk.svg) | ![Trusted release, advertised only](docs/images/map-trusted-advertised.svg) | **Trusted release** | The hash matches an official or otherwise trusted map. |
+| ![Older release on disk](docs/images/map-older-disk.svg) | ![Older release, advertised only](docs/images/map-older-advertised.svg) | **Older release** | The hash matches a trusted release. A newer version is available. |
 | ![Fake map on disk](docs/images/map-fake-disk.svg) | ![Fake map, advertised only](docs/images/map-fake-advertised.svg) | **Fake map** | The hash or version conflicts with the map’s claim to be an official release. |
 | ![Known cheat on disk](docs/images/map-cheat-disk.svg) | ![Known cheat, advertised only](docs/images/map-cheat-advertised.svg) | **Known cheat** | The hash matches a file identified as a cheat map. |
-| ![Older release on disk](docs/images/map-older-disk.svg) | ![Older release, advertised only](docs/images/map-older-advertised.svg) | **Older release** | The hash matches a trusted release. A newer version is available. |
 | ![Needs review on disk](docs/images/map-review-disk.svg) | ![Needs review, advertised only](docs/images/map-review-advertised.svg) | **Needs review** | The evidence is inconclusive. Open **Details** before joining. |
 | — | ![Conflicting listing evidence](docs/images/map-conflict.svg) | **Conflict** | LobbyWatch can’t tell which map hash belongs to this lobby. |
 | ![Unofficial variant on disk](docs/images/map-variant-disk.svg) | ![Unofficial variant, advertised only](docs/images/map-variant-advertised.svg) | **Unofficial variant** | The hash matches a reviewed modification of the original map. |

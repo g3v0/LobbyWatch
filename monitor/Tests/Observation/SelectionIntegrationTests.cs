@@ -379,28 +379,60 @@ internal static class SelectionIntegrationTests
                 && observer.IsViewportCurrent(1, shown.Connection, shown.Activation),
             "a transient failure does not retire the list"
         );
-        reader.Block = (_, _) => new(null, "list closed") { ListScreenMissing = true };
+        SelectionReadResult Absent(SelectionReadRequest _, CancellationToken token) =>
+            new(null, "list unavailable") { ListScreenMissing = true };
+        reader.Block = Absent;
+        for (int i = 0; i < 2; ++i)
+            check(
+                await observer.ReadLobbyViewportAsync(1, default) == null
+                    && !observer.IsViewportCurrent(1, shown.Connection, shown.Activation)
+                    && observer.IsBrowserRedrawPossible(1, shown.Connection, shown.Activation),
+                "a missing component permits only existing pixels during a browser refresh"
+            );
+        check(
+            !observer.IsBrowserRedrawPossible(2, shown.Connection, shown.Activation)
+                && !observer.IsBrowserRedrawPossible(1, shown.Connection + 1, shown.Activation)
+                && !observer.IsBrowserRedrawPossible(1, shown.Connection, shown.Activation + 1),
+            "a renderer gap cannot bridge process, connection or activation changes"
+        );
+        reader.Block = (_, _) =>
+            new(null, "another screen") { Viewport = new(800, 600, 50, -1, []) { CreateGame = true } };
         check(
             await observer.ReadLobbyViewportAsync(1, default) == null
-                && !observer.IsViewportCurrent(1, shown.Connection, shown.Activation),
-            "the renderer can retire list icons before the menu changes phase"
+                && !observer.IsViewportCurrent(1, shown.Connection, shown.Activation)
+                && !observer.IsBrowserRedrawPossible(1, shown.Connection, shown.Activation),
+            "a different measured screen immediately retires the browser strip"
         );
-        reader.Block = Sample;
+        reader.Block = Absent;
+        check(
+            await observer.ReadLobbyViewportAsync(1, default) == null
+                && !observer.IsBrowserRedrawPossible(1, shown.Connection, shown.Activation),
+            "a subsequent missing component cannot undo an observed screen change"
+        );
         foreach (string screen in new[] { "MAIN_MENU", "GAME_LOBBY" })
         {
+            reader.Block = Sample;
             var reopened = await observer.ReadLobbyViewportAsync(1, default);
             check(
                 reopened != null && observer.IsViewportCurrent(1, reopened.Connection, reopened.Activation),
                 "the list can return after its component disappeared"
             );
+            reader.Block = Absent;
+            check(
+                await observer.ReadLobbyViewportAsync(1, default) == null
+                    && observer.IsBrowserRedrawPossible(1, reopened!.Connection, reopened.Activation),
+                "the browser can redraw before a screen transition"
+            );
             transport.Event("SetGlueScreen", new { screen });
             check(
-                !observer.IsViewportCurrent(1, reopened!.Connection, reopened.Activation),
+                !observer.IsViewportCurrent(1, reopened!.Connection, reopened.Activation)
+                    && !observer.IsBrowserRedrawPossible(1, reopened.Connection, reopened.Activation),
                 $"switching to {screen} immediately retires list geometry"
             );
             transport.Event("SetGlueScreen", new { screen = "CUSTOM_LOBBIES" });
             transport.List();
         }
+        reader.Block = Sample;
         bool requested = false,
             changeHost = false,
             scrollAway = false;
@@ -701,6 +733,7 @@ internal static class SelectionIntegrationTests
     static async Task CheckCreateViewport(Action<bool, string> check)
     {
         var transport = new Transport();
+        bool componentMissing = false;
         var file = new SelectedLocalMap("D:/Fixture/Maps/", "Crossing~1.w3x", 4, 8);
         var entered = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var release = new ManualResetEventSlim();
@@ -708,6 +741,8 @@ internal static class SelectionIntegrationTests
         {
             if (!request.ReadViewport)
                 return Reader.Result(request);
+            if (componentMissing)
+                return new(null, "picker unavailable") { ListScreenMissing = true };
             entered.TrySetResult(token);
             if (!release.Wait(4000))
                 throw new TimeoutException("Picker viewport did not finish");
@@ -754,6 +789,14 @@ internal static class SelectionIntegrationTests
                 && sample.Viewport.Rows.Single().LocalFile == file,
             "Create Game supplies exact visible files with listing hashes disabled"
         );
+        componentMissing = true;
+        check(
+            await observer.ReadLobbyViewportAsync(1, default) == null
+                && !observer.IsViewportCurrent(1, sample!.Connection, sample.Activation)
+                && !observer.IsBrowserRedrawPossible(1, sample.Connection, sample.Activation),
+            "a missing Create Game component still clears the picker immediately"
+        );
+        componentMissing = false;
         transport.Event("GameListClear", new { });
         check(
             !observer.IsViewportCurrent(1, sample!.Connection, sample.Activation)

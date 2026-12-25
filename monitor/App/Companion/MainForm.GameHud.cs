@@ -118,10 +118,18 @@ internal sealed partial class MainForm
 
     int hudForegroundPid;
     HudForegroundGuard? hudFocus;
+    bool overlayResumePosted;
 
     void OnHudForeground(nint window)
     {
+        long started = Stopwatch.GetTimestamp();
         var gameWindow = LobbyGameWindow(window);
+        bool returning = gameWindow != 0 && gameWindow == window;
+        var timings =
+            observedGamePid != 0 && settings.MonitoringEnabled && (returning || hudForegroundPid == observedGamePid)
+                ? menuObserver.Timings
+                : null;
+        timings?.Record(returning ? OverlayEvent.FocusGame : OverlayEvent.FocusAway);
         if (gameWindow == 0 && hud == null)
             badge?.SetBadgeTarget(BadgeTarget.Hidden);
         var icons = LobbyOverlayWindow(window, gameWindow);
@@ -129,6 +137,32 @@ internal sealed partial class MainForm
         roomOverlay?.ForegroundChanged(icons);
         hudForegroundPid = ForegroundGamePid(window);
         UpdateHudShortcuts(window, hudForegroundPid != 0);
+        if (returning && (lobbyOverlay != null || roomOverlay != null))
+            QueueOverlayResume();
+        timings?.Record(OverlayEvent.FocusHandler, started);
+    }
+
+    void QueueOverlayResume()
+    {
+        // Leave the native callback before starting a viewport read. Coalesce
+        // switches and validate the final foreground again on the UI thread.
+        if (overlayResumePosted || hudFocus is not { } guard || !IsHandleCreated)
+            return;
+        overlayResumePosted = true;
+        long queued = Stopwatch.GetTimestamp();
+        BeginInvoke(() =>
+        {
+            if (hudFocus != guard)
+                return;
+            overlayResumePosted = false;
+            if (closing.IsCancellationRequested || switchingProviders || !settings.MonitoringEnabled)
+                return;
+            nint game = guard.Current;
+            if (game == 0 || observedGamePid == 0 || WindowPid(game) != observedGamePid)
+                return;
+            menuObserver.Timings?.Record(OverlayEvent.FocusQueue, queued);
+            RefreshInlineOverlays(previewMenuView ?? menuObserver.GetActivityView(), game, game, null);
+        });
     }
 
     void WatchHudForeground()
@@ -136,6 +170,11 @@ internal sealed partial class MainForm
         if (preview || !notifications)
             return;
         var guard = hudFocus = new HudForegroundGuard(GetForegroundWindow, OnHudForeground);
+        guard.BurstEnded += (duration, changes) =>
+        {
+            if (observedGamePid != 0 && settings.MonitoringEnabled)
+                menuObserver.Timings?.Record(OverlayEvent.FocusBurst, changed: changes, duration: duration);
+        };
         foregroundCallback = (hook, _, _, _, _, _, _) =>
         {
             if (hook == 0 || hook != foregroundHook || !IsHandleCreated || IsDisposed)
@@ -303,6 +342,7 @@ internal sealed partial class MainForm
         foregroundCallback = null;
         hudFocus?.Dispose();
         hudFocus = null;
+        overlayResumePosted = false;
         hudForegroundPid = 0;
         SetHudEscape(false);
         if (hudRegistered)

@@ -255,12 +255,16 @@ internal sealed partial class MainForm
     {
         if (closing.IsCancellationRequested || !IsHandleCreated)
             return;
+        long queued = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
             BeginInvoke(() =>
             {
                 if (closing.IsCancellationRequested || !settings.MonitoringEnabled)
                     return;
+                long started = System.Diagnostics.Stopwatch.GetTimestamp();
+                if (view.Menu.Phase == MenuPhase.Lobby)
+                    menuObserver.Timings?.Record(OverlayEvent.LobbyQueue, queued);
                 // Drop the list before doing any history or file work. A
                 // queued event must not clear a newer, already validated list.
                 if (view.Menu.Phase != MenuPhase.Browser)
@@ -270,6 +274,8 @@ internal sealed partial class MainForm
                 // Keep every visit in order. Only the current observer view can drive
                 // the live card, badge and file checks when the UI dequeues this update.
                 RefreshStatusDisplays(previewMenuView ?? menuObserver.GetActivityView(true), recordLobby: false);
+                if (view.Menu.Phase == MenuPhase.Lobby)
+                    menuObserver.Timings?.Record(OverlayEvent.LobbyUpdate, started);
             });
         }
         catch (InvalidOperationException) when (closing.IsCancellationRequested || !IsHandleCreated) { }

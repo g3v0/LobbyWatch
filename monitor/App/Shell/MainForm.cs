@@ -182,7 +182,7 @@ internal sealed partial class MainForm : PinnableForm
         AppTheme.ApplyPlayerStyle(settings.Presentation.BattleTagStyle);
         string? settingsError = loadedSettings.Error;
         shutdown = new(state, enabled: !preview && notifications);
-        menuObserver = new(CurrentTransport());
+        menuObserver = new(CurrentTransport()) { Timings = !preview && notifications ? new(state) : null };
         ApplyObservationIntervals();
         menuObserver.ConfigureNativeDiscovery(settings.Observation.RequireMenuConfirmation);
         menuObserver.FollowSelectionEnabled = settings.Observation.FollowHighlightedLobby;
@@ -460,6 +460,7 @@ internal sealed partial class MainForm : PinnableForm
         probe?.Dispose();
         postGameWindow?.Dispose();
         CloseStatusDisplays();
+        _ = menuObserver?.Timings?.Complete();
         tray.ContextMenuStrip?.Dispose();
         tray.Dispose();
         official?.Dispose();

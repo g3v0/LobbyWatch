@@ -247,7 +247,32 @@ internal sealed partial class CefLobbyViewport(CefV8 v, ulong module)
         // Hover/selection may replace props while the displayed identities and
         // boxes stay the same. Report the latest selection independently.
         int selected = CefV8.Smi(Property(Property(owner.Component, "state"), "selectedGameId"));
-        Require(current == list && R.U64(list + dom.FirstChild) == first && ReadSurface(list) == surface);
+        Require(current == list && R.U64(list + dom.FirstChild) == first);
+        var final = ReadSurface(list);
+        int recycled = checkedRows.Count - rows.Count;
+        if (final != surface)
+        {
+            // A wheel tick between walks need not discard the entire sample.
+            // The node, columns, row frame and identity still have to match twice.
+            // Only translate measured rows and leave newly exposed rows for the next read.
+            float delta = final.Scroll - surface.Scroll;
+            Require(
+                final.Bounds == surface.Bounds
+                    && final.View == surface.View
+                    && final.Area == surface.Area
+                    && Math.Abs(delta) <= rowHeight
+            );
+            for (int i = rows.Count - 1; i >= 0; i--)
+            {
+                var row = rows[i];
+                float center = row.CenterY - delta;
+                if (center < final.Bounds.Top + rowHeight / 4 || center > final.Bounds.Bottom - rowHeight / 4)
+                    rows.RemoveAt(i);
+                else
+                    rows[i] = row with { CenterY = center };
+            }
+            Require(rows.Count > 0);
+        }
         // Leave headroom for the final root checks. Rows take priority over the optional pane.
         var field =
             readHostField && selected >= 0 && R.HasRoomFor(40 * 1024, 20)
@@ -256,6 +281,8 @@ internal sealed partial class CefLobbyViewport(CefV8 v, ulong module)
         return new(surface.View.Width, surface.View.Height, rowHeight, selected, rows.AsReadOnly())
         {
             HostField = field,
+            RecycledRows = recycled,
+            ScrollAdjusted = final.Scroll != surface.Scroll,
         };
     }
 }

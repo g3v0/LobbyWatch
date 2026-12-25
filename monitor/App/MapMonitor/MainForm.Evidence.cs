@@ -823,8 +823,8 @@ internal sealed partial class MainForm
             MapDisplayCategory.KnownCheat => (WardIcon.Warning, AppTheme.Danger),
             _ when compact.Suspicious => (WardIcon.Warning, AppTheme.FakeMap),
             MapDisplayCategory.ReviewRequired => (WardIcon.Review, AppTheme.Suspicious),
-            _ when result.ReputationKind == MapReputationKind.UnofficialVariant => (WardIcon.Source, AppTheme.Info),
-            _ => (WardIcon.Question, AppTheme.Muted),
+            _ when result.ReputationKind == MapReputationKind.UnofficialVariant => (WardIcon.Source, AppTheme.Variant),
+            _ => (WardIcon.Question, AppTheme.Unverified),
         };
         if (visitStates.Count >= 2000)
             visitStates.Clear();

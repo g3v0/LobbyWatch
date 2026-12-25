@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Wc3.SimpleApi;
 
 namespace LobbyWatch;
@@ -18,6 +19,48 @@ public sealed record LobbyViewportSnapshot(
 
 public sealed partial class MenuObserver
 {
+    public OverlayTimings? Timings { get; init; }
+
+    SelectionReadResult MeasureRead(
+        ISelectedListingReader reader,
+        SelectionReadRequest request,
+        CancellationToken token
+    )
+    {
+        if (Timings == null)
+            return reader.Read(request, token);
+        long started = Stopwatch.GetTimestamp();
+        try
+        {
+            var result = reader.Read(request, token);
+            if (request.JoinedRoom)
+                Timings.Record(
+                    result.Room == null ? OverlayEvent.RoomMiss : OverlayEvent.RoomRead,
+                    started,
+                    result.Room?.Players.Count ?? 0
+                );
+            else if (request.ReadViewport && !request.CreateGame)
+            {
+                var view = result.Viewport;
+                var kind =
+                    result.ListScreenMissing ? OverlayEvent.ListAbsent
+                    : view == null ? OverlayEvent.ListMiss
+                    : view.ScrollAdjusted ? OverlayEvent.ListScroll
+                    : OverlayEvent.ListRead;
+                Timings.Record(kind, started, view?.Rows.Count ?? 0, omitted: view?.RecycledRows ?? 0);
+            }
+            return result;
+        }
+        finally
+        {
+            if (reader is CefSelectedListingReader cef && cef.LastDiscoveryTime > TimeSpan.Zero)
+                Timings.Record(
+                    request.ReadViewport ? OverlayEvent.Discovery : OverlayEvent.HighlightDiscovery,
+                    duration: cef.LastDiscoveryTime
+                );
+        }
+    }
+
     public readonly record struct RoomKey(int Pid, long Connection, long Stay, long RosterRevision)
     {
         public bool SameStay(RoomKey? other) =>
@@ -53,8 +96,13 @@ public sealed partial class MenuObserver
         PlayerRosterSnapshot before;
         lock (gate)
         {
-            if (token.IsCancellationRequested || CurrentRoom(key.Pid, out before) != key || viewportRead != null)
+            if (token.IsCancellationRequested || CurrentRoom(key.Pid, out before) != key)
                 return null;
+            if (viewportRead != null)
+            {
+                Timings?.Record(OverlayEvent.RoomBusy);
+                return null;
+            }
             reader = TakeViewportReader(observedGame!.Value.Game);
             readingRoom = key;
             attempt = viewportRead = new(identityActivationGeneration, lifetime!.Token);
@@ -65,7 +113,7 @@ public sealed partial class MenuObserver
         try
         {
             var result = await Task.Run(
-                    () => reader.Read(new(false, []) { ReadViewport = true, JoinedRoom = true }, cancel.Token),
+                    () => MeasureRead(reader, new(false, []) { ReadViewport = true, JoinedRoom = true }, cancel.Token),
                     cancel.Token
                 )
                 .ConfigureAwait(false);
@@ -125,9 +173,14 @@ public sealed partial class MenuObserver
         }
     }
 
-    // The renderer can leave the list before the socket changes phase. Retire
-    // old pixels without stopping the reads that detect the list's return.
-    bool listScreenMissing;
+    enum ViewportPresence
+    {
+        Measured,
+        Missing,
+        OtherScreen,
+    }
+
+    ViewportPresence presence;
 
     bool ViewportScopeCurrentLocked(int pid, long connection, long activation) =>
         observedGame?.Game.Pid == pid
@@ -138,7 +191,18 @@ public sealed partial class MenuObserver
     public bool IsViewportCurrent(int pid, long connection, long activation)
     {
         lock (gate)
-            return !listScreenMissing && ViewportScopeCurrentLocked(pid, connection, activation);
+            return presence == ViewportPresence.Measured && ViewportScopeCurrentLocked(pid, connection, activation);
+    }
+
+    // Two walks 15 ms apart can both miss the list during a long-list refresh.
+    // Only the already painted browser strip can use this result. It confers
+    // no new row binding, hover target or extension of the last measurement.
+    public bool IsBrowserRedrawPossible(int pid, long connection, long activation)
+    {
+        lock (gate)
+            return presence == ViewportPresence.Missing
+                && !createGameOpen
+                && ViewportScopeCurrentLocked(pid, connection, activation);
     }
 
     public async Task<LobbyViewportSnapshot?> ReadLobbyViewportAsync(int pid, CancellationToken token)
@@ -188,7 +252,8 @@ public sealed partial class MenuObserver
             var (result, at) = await Task.Run(
                     () =>
                     {
-                        var sample = reader.Read(
+                        var sample = MeasureRead(
+                            reader,
                             new(true, before)
                             {
                                 ReadViewport = true,
@@ -212,8 +277,10 @@ public sealed partial class MenuObserver
                     return null;
                 if (result.Viewport is not { } view || view.CreateGame != create)
                 {
-                    if (result.ListScreenMissing || result.Viewport != null)
-                        listScreenMissing = true;
+                    if (result.Viewport != null || result.Room != null)
+                        presence = ViewportPresence.OtherScreen;
+                    else if (result.ListScreenMissing && presence != ViewportPresence.OtherScreen)
+                        presence = ViewportPresence.Missing;
                     if (!create)
                         lastBrowserViewport = (
                             DateTimeOffset.UtcNow,
@@ -222,7 +289,7 @@ public sealed partial class MenuObserver
                         );
                     return null;
                 }
-                listScreenMissing = false;
+                presence = ViewportPresence.Measured;
                 if (create)
                     return new(
                         view with

@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.13.13
+
+- Let short Alt+Tab transitions through several windows finish without pausing the lobby icons. Repeated focus switching still triggers the safety delay.
+- Show reviewed unofficial variants in blue. Gray marks unknown, pending and unverified maps. A gray up arrow marks a newer, unconfirmed version.
+
+## 1.13.12
+
+- Restart Custom Games and lobby icons when you Alt+Tab back to Warcraft, without waiting for the next dashboard refresh. Local overlay timings now show focus changes and pauses caused by rapid switching.
+
+## 1.13.11
+
+- Keep the Custom Games icon column visible when Warcraft briefly rebuilds a long list after scrolling or during a refresh. Joining a lobby or leaving the list still clears the icons when Warcraft reports the screen change.
+
+## 1.13.10
+
+- Move Custom Games icons together during small scrolls and avoid redrawing unchanged icons. Quickly scrolling back to the same listing can reuse its still-current map evidence.
+- Record local timings for list refreshes, lobby joins, player icons and map checks to help diagnose flicker and slow joins.
+
+## 1.13.9
+
+- Keep the Custom Games icon column visible through brief list redraws. The icons still clear as soon as LobbyWatch detects that you joined a lobby or left the list.
+
 ## 1.13.8
 
 - Hide the Custom Games icons and host tooltip promptly when you join a lobby or go back. Keep icons steady during a brief list refresh.

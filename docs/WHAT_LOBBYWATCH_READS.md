@@ -20,6 +20,7 @@ Menu overlays can keep tracking visible rows while you work in another window. L
 
 - **Maps.** LobbyWatch reads names, metadata, SHA-1 and SHA-256 hashes. A restricted helper reads embedded text and artwork. Folder checks keep names and hashes local. Guided cleanup asks before changing files.
 - **History.** Settings, map records, notes, ratings, lobby visits and matches live in `%LOCALAPPDATA%\LobbyWatch`. The [user guide](USER_GUIDE.md#where-your-data-lives) explains backups. Review diagnostic exports before sharing them.
+- **[Overlay timings](USER_GUIDE.md#overlay-timings).** LobbyWatch records local timestamps, event types, durations and counts while handling focus changes, list updates and lobby updates. These measurements use existing observations. They contain no window titles, process IDs, app names, player names, map names or messages and stay on this PC.
 - **Hive downloads.** The built-in Hive Workshop browser saves downloads in `%LOCALAPPDATA%\LobbyWatch\HiveDownloads`. It keeps a separate WebView2 profile in `%LOCALAPPDATA%\LobbyWatch\HiveBrowser`.
 - **Replays.** Ordinary imports run locally. Folder polling has its own switch under **Matches → Replay options**. Scanning older replays is manual.
 

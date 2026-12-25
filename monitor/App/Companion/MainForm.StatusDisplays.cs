@@ -9,6 +9,7 @@ internal sealed partial class MainForm
     nint foregroundBeforeHud,
         lastLobbyGame;
     (SelectedListing Selection, SelectedLobbyDisplay Card, ListingAssociation? Proof)? selectedRow;
+    (MenuObserver.RoomKey Key, SelectedLobbyDisplay Display)? roomDisplay;
     bool trackingIcons;
     readonly BadgeVisibility badgeVisibility = new();
 
@@ -43,11 +44,15 @@ internal sealed partial class MainForm
                 window => RowSurface(window, GetForegroundWindow()),
                 EditRoomNote,
                 box => hud?.KeepAboveRoomChip(box)
-            );
+            )
+            {
+                Timings = menuObserver.Timings,
+            };
         else
         {
             roomOverlay?.Dispose();
             roomOverlay = null;
+            roomDisplay = null;
         }
         if (presentation.LobbyRows == LobbyRowPlacement.Off)
         {
@@ -63,8 +68,12 @@ internal sealed partial class MainForm
                 game => RowSurface(game, GetForegroundWindow()),
                 CreateGameMarks,
                 OverlayHostMark,
-                HostNote
-            );
+                HostNote,
+                menuObserver.IsBrowserRedrawPossible
+            )
+            {
+                Timings = menuObserver.Timings,
+            };
             lobbyOverlay.SetPollInterval(settings.Observation.ListIconPollMilliseconds);
         }
     }
@@ -113,6 +122,13 @@ internal sealed partial class MainForm
             presentation.HudShowsCard
         );
         badge?.SetBadgeTarget(target);
+        RefreshInlineOverlays(view, foreground, gameWindow, display);
+    }
+
+    // A return from Alt+Tab can restart a stopped overlay between dashboard
+    // ticks. Use the same eligibility checks, without rerendering the dashboard.
+    void RefreshInlineOverlays(MenuActivityView view, nint foreground, nint gameWindow, SelectedLobbyDisplay? display)
+    {
         bool monitoring = settings.MonitoringEnabled && !switchingProviders && view.Connected;
         bool inList =
             monitoring
@@ -130,19 +146,23 @@ internal sealed partial class MainForm
             && settings.MenuDetectionEnabled
             && view.Menu is { Phase: MenuPhase.Lobby, LobbyPending: false };
         var icons = inList || inRoom ? LobbyOverlayWindow(foreground, gameWindow) : 0;
-        lobbyOverlay?.Track(icons, inList ? observedGamePid : 0, presentation.LobbyRows);
+        lobbyOverlay?.Track(icons, inList ? observedGamePid : 0, settings.Presentation.LobbyRows);
         if (roomOverlay != null)
         {
             var key = menuObserver.CurrentRoom(observedGamePid, out var roster);
-            if (
-                !inRoom
-                || icons == 0
-                || key?.Stay != view.Menu.LobbyStay
-                || key?.Connection != view.ConnectionGeneration
-            )
+            if (!inRoom || key?.Stay != view.Menu.LobbyStay || key?.Connection != view.ConnectionGeneration)
+                key = null;
+            // Only the dashboard resolves map evidence. On refocus never reuse
+            // a verdict across a connection, lobby stay or roster change.
+            if (key == null || roomDisplay?.Key != key)
+                roomDisplay = null;
+            if (key is { } current && display != null)
+                roomDisplay = (current, display);
+            display = roomDisplay?.Display;
+            if (icons == 0)
                 key = null;
             var header =
-                key == null ? null
+                key == null || display == null ? null
                 : display.WrongFile
                     ? new JoinedLobbyOverlay.Mark(
                         MapFlagText.Headline(MapFlags.NotTheAdvertisedFile),
@@ -231,6 +251,7 @@ internal sealed partial class MainForm
         lobbyOverlay?.Dispose();
         roomOverlay?.Dispose();
         roomOverlay = null;
+        roomDisplay = null;
         lobbyOverlay = null;
         lastLobbyGame = 0;
         badge = null;
@@ -272,7 +293,7 @@ internal sealed partial class MainForm
                 return CardMark(selected.Card, null);
         }
         if (bound?.Sha1 == null)
-            return new(WardIcon.Question, "Pending", AppTheme.Muted, false);
+            return LobbyRowMark.Pending;
         RefreshVisitStates();
         var file = StateFor(item.Listing.MapFile, bound.Sha1, item.Listing.MapName);
         return LobbyRowMark.FromVerdict(
@@ -290,7 +311,7 @@ internal sealed partial class MainForm
         if (proof == null && card.Category == MapDisplayCategory.ReviewRequired)
             return new(WardIcon.Warning, "Conflict", AppTheme.Suspicious, false);
         if (proof == null && !card.Suspicious)
-            return new(WardIcon.Question, "Pending", AppTheme.Muted, false);
+            return LobbyRowMark.Pending;
         return LobbyRowMark.FromVerdict(
             settings.Presentation,
             card.Category,

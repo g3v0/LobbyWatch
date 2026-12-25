@@ -35,6 +35,7 @@ internal enum WardIcon
     Add,
     Edit,
     Logo,
+    ArrowUp,
 }
 
 internal static class WardPaint
@@ -184,6 +185,10 @@ internal static class WardPaint
             case WardIcon.Arrow:
                 g.DrawLine(p, 4, 12, 20, 12);
                 Lines(new(14, 6), new(20, 12), new(14, 18));
+                break;
+            case WardIcon.ArrowUp:
+                g.DrawLine(p, 12, 4, 12, 20);
+                Lines(new(5, 11), new(12, 4), new(19, 11));
                 break;
             case WardIcon.ChevronRight:
                 Lines(new(9, 6), new(15, 12), new(9, 18));
@@ -671,15 +676,10 @@ internal static class WardChip
             MapDisplayCategory.Trusted when strong => ReleaseColor(AppTheme.Good, flags),
             MapDisplayCategory.KnownCheat => AppTheme.Danger,
             MapDisplayCategory.ReviewRequired => AppTheme.Suspicious,
-            MapDisplayCategory.Unknown
-                when (flags & MapFlagText.VersionInfo) != 0 && kind is (null or MapReputationKind.KnownLocalFile) =>
-                AppTheme.Info,
-            MapDisplayCategory.Unknown
-                when kind is MapReputationKind.UnofficialVariant or MapReputationKind.NoKnownSignatureMatch =>
-                AppTheme.Info,
+            MapDisplayCategory.Unknown when kind == MapReputationKind.UnofficialVariant => AppTheme.Variant,
             MapDisplayCategory.Unknown
                 when kind is MapReputationKind.PartlyScanned or MapReputationKind.ScanIncomplete => AppTheme.Warning,
-            MapDisplayCategory.Unknown => AppTheme.Muted,
+            MapDisplayCategory.Unknown => AppTheme.Unverified,
             _ => swatch,
         };
     }
@@ -879,7 +879,7 @@ internal static class WardFlagIcons
             MapFlags.OfficialNameDifferentHash or MapFlags.UnpublishedVersion => WardIcon.Warning,
             MapFlags.SameNameDifferentFile => WardIcon.File,
             MapFlags.OlderRelease or MapFlags.OlderUnsupported or MapFlags.AnnouncedVersion => WardIcon.Clock,
-            MapFlags.NewerUnconfirmed => WardIcon.Question,
+            MapFlags.NewerUnconfirmed => WardIcon.ArrowUp,
             _ => WardIcon.Warning,
         };
 
@@ -891,6 +891,8 @@ internal static class WardFlagIcons
     {
         if (MapFlagText.Serious(flag))
             return AppTheme.Danger;
+        if (flag is MapFlags.OlderUnsupported or MapFlags.AnnouncedVersion or MapFlags.NewerUnconfirmed)
+            return AppTheme.Unverified;
         return MapFlagText.Suspicious(flag) ? AppTheme.Suspicious : AppTheme.Info;
     }
 }

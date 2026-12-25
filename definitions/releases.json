@@ -1,6 +1,6 @@
 {
   "schema_version": 4,
-  "revision": 19,
+  "revision": 21,
   "series": [
     {
       "series_id": "battle-tanks",
@@ -2357,6 +2357,30 @@
       "sha1": "c5d23fb6075166b6686cc392e2c18049e1665cdd",
       "sha256": "e0165bbb26831dcd529ee99791b608b6befc45ed0a9f08a6f5180043c5b92633",
       "classification": "known_cheat"
+    },
+    {
+      "family": "Legion TD",
+      "publisher": "Team OZE",
+      "name": "Legion_TD_11.5-hf1_Team_OZE.w3x",
+      "version": "11.5-hf1",
+      "source": "https://github.com/team-oze/Legion-TD/releases/tag/v11.5-hf1",
+      "download_url": "https://github.com/team-oze/Legion-TD/releases/download/v11.5-hf1/Legion_TD_11.5-hf1_Team_OZE.w3x",
+      "sha256": "9ab3d8ad7a57f421e093460dccf428a028018f5194891afddd224a707a984dd3",
+      "classification": "trusted_release",
+      "released_on": "2026-12-24",
+      "edition": "Battle.net",
+      "sha1": "5845bb325c5111bf9938ea48cfb822022bd1991e",
+      "series_id": "legion-td"
+    },
+    {
+      "series_id": "legion-td",
+      "family": "Legion TD",
+      "publisher": "LobbyWatch review",
+      "name": "Legion_TD_11.0a-HF2_TeamOZE.w3x",
+      "version": "11.0a-HF2",
+      "sha1": "e81564fa69ab07dbecdc9789c414c7bc3525387a",
+      "sha256": "5042eba2497a2e241f8d9f5963c5136956df3696de6a8cf3e47a2281cea58c2d",
+      "classification": "unofficial_variant"
     }
   ]
 }

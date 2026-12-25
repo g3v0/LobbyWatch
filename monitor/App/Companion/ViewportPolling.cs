@@ -106,11 +106,15 @@ internal sealed class ViewportPolling : IDisposable
     internal static bool Fresh(long at) => Environment.TickCount64 - at < MaximumAge;
 
     internal bool Expired => !Fresh(confirmed) || misses > 0 && Environment.TickCount64 - confirmed >= 3 * interval;
-    internal bool RepeatedMiss => misses >= 2;
+
+    // The browser can redraw across two polls. Give the existing pixels one
+    // recovery read without renewing their timestamp or extending hover targets.
+    internal bool FrameExpired(bool retryRedraw) =>
+        retryRedraw ? misses >= 3 || !Fresh(confirmed) : misses >= 2 || Expired;
 
     internal void Confirm(long at) => confirmed = at;
 
-    internal void End(CancellationTokenSource attempt, bool success)
+    internal void End(CancellationTokenSource attempt, bool success, bool retryRedraw = false)
     {
         active = null;
         if (tick == null)
@@ -125,11 +129,8 @@ internal sealed class ViewportPolling : IDisposable
         misses = success ? 0 : Math.Min(misses + 1, 3);
         // Rest after expensive reads. Fast consecutive failures also need a
         // quiet period so an unavailable renderer cannot trigger a busy loop.
-        long delay = Math.Clamp(
-            Math.Max(interval << Math.Max(0, misses - 1), 2 * (now - started)),
-            interval,
-            success ? 360 : 1000
-        );
+        int backoff = retryRedraw && misses == 2 && Fresh(confirmed) ? 0 : Math.Max(0, misses - 1);
+        long delay = Math.Clamp(Math.Max(interval << backoff, 2 * (now - started)), interval, success ? 360 : 1000);
         nextRead = now + delay;
         Wake(delay);
     }

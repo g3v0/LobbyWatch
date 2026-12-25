@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 20 20">
   <title>Pending or unknown (advertised only)</title>
-  <circle cx="10" cy="10" r="9" fill="#0f172a" stroke="#aabacf" stroke-width="2"/>
-  <g transform="translate(2 2) scale(.666667)" fill="none" stroke="#aabacf" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="10" cy="10" r="9" fill="#0f172a" stroke="#b8bdc5" stroke-width="2"/>
+  <g transform="translate(2 2) scale(.666667)" fill="none" stroke="#b8bdc5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
     <circle cx="12" cy="12" r="10"/><path d="M8.06 8.89A4 3.5 0 1 1 12 13v2"/><circle cx="12" cy="17.5" r=".5"/>
   </g>
 </svg>

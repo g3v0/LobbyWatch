@@ -28,6 +28,10 @@ internal static class AppTheme
     /// <summary>For a file or hash that is what it should be.</summary>
     public static readonly Color Good = Color.FromArgb(74, 222, 128);
 
+    // Map verdicts need more separation than the blue-tinted UI text colors.
+    public static readonly Color Variant = Color.FromArgb(88, 169, 255);
+    public static readonly Color Unverified = Color.FromArgb(184, 189, 197);
+
     /// <summary>The ground of a card set into a surface.</summary>
     public static readonly Color Inset = Color.FromArgb(22, 32, 49);
 

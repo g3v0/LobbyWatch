@@ -3,6 +3,7 @@ using LobbyWatch;
 
 internal sealed record LobbyRowMark(WardIcon Icon, string Label, Color Color, bool Filled)
 {
+    internal static readonly LobbyRowMark Pending = new(WardIcon.Question, "Pending", AppTheme.Unverified, false);
     internal HostWarning Host { get; init; }
 
     internal Rectangle HostBox(Rectangle map) =>
@@ -40,13 +41,13 @@ internal sealed record LobbyRowMark(WardIcon Icon, string Label, Color Color, bo
                 kind == MapReputationKind.OfficialRelease ? "Official" : "Trusted",
                 AppTheme.Good
             ),
-            _ when kind == MapReputationKind.UnofficialVariant => (WardIcon.Source, "Variant", AppTheme.Muted),
+            _ when kind == MapReputationKind.UnofficialVariant => (WardIcon.Source, "Variant", AppTheme.Variant),
             _ when (flags & MapFlagText.VersionInfo) != 0 => (
                 WardFlagIcons.For(flags & MapFlagText.VersionInfo),
                 MapFlagText.Label(flags & MapFlagText.VersionInfo),
-                AppTheme.Info
+                AppTheme.Unverified
             ),
-            _ => (WardIcon.Question, caption, AppTheme.Muted),
+            _ => (WardIcon.Question, caption, AppTheme.Unverified),
         };
         // Small symbols use vivid defaults. The user's category swatch is exact,
         // including for advertised hashes. The outline carries that distinction.

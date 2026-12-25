@@ -96,6 +96,7 @@ internal static partial class Program
             reads++;
             return delayed?.Task ?? Task.FromResult<RoomViewport?>(view);
         }
+        var trace = new OverlayTimings(state);
         using var overlay = new JoinedLobbyOverlay(
             Read,
             _ => key,
@@ -108,7 +109,10 @@ internal static partial class Program
                 hud.EditCurrentNote(tag);
             },
             hud.KeepAboveRoomChip
-        );
+        )
+        {
+            Timings = trace,
+        };
         Point pointer = Point.Empty;
         hud.RecordHover.Pointer = overlay.RecordHover.Pointer = () => pointer;
         bool hidden = false;
@@ -805,6 +809,9 @@ internal static partial class Program
         overlay.ForegroundChanged(form.RoomFixtureWindow(0));
         Check(overlay.Chips.Count == 0, "Room notes stayed up after switching applications");
         form.EndRoomFixture();
+        await trace.Complete();
+        var timings = File.ReadAllText(Path.Combine(state, "overlay-timings.log"));
+        Check(timings.Contains("RoomStart") && timings.Contains("RoomFirstPaint"), "Missing first lobby paint timing");
 
         // The owner's latest scoreboard can arrive while the new lobby roster stays unchanged.
         void ShowBoard(int day, int shown, int change)

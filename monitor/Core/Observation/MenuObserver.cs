@@ -1162,6 +1162,16 @@ public sealed partial class MenuObserver : IDisposable, IAsyncDisposable
         if (phase == MenuPhase.Lobby && previousRoster != players.Snapshot && players.Snapshot.Players.Count > 0)
             SettleLobbyLocked();
 
+        if (phase == MenuPhase.Lobby && Timings != null)
+        {
+            bool joining = oldPhase != phase || previousMenu.LobbyStay != state.Snapshot.LobbyStay;
+            if (joining || previousMenu.LobbyPending && !state.Snapshot.LobbyPending)
+                Timings.Record(
+                    state.Snapshot.LobbyPending ? OverlayEvent.JoinPending : OverlayEvent.JoinRoster,
+                    rows: players.Snapshot.Players.Count
+                );
+        }
+
         bool postGameUpdated = UpdatePostGameLocked(generation, phase, kind, message);
         if (
             ShouldPublishObservation(previousMenu, state.Snapshot, oldPhase, phase, wasCreating, createGameOpen)
@@ -1687,7 +1697,8 @@ public sealed partial class MenuObserver : IDisposable, IAsyncDisposable
                     cancellation.Token.ThrowIfCancellationRequested();
                     reader ??= createSelectionReader(game);
                     long started = milliseconds();
-                    var result = reader.Read(
+                    var result = MeasureRead(
+                        reader,
                         new(IsBrowsing: true, Listings: before) { CreateGame = creatingGame },
                         cancellation.Token
                     );
