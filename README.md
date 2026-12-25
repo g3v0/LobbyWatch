@@ -18,6 +18,8 @@ LobbyWatch runs on **Windows 10/11 (x64)**. Live monitoring supports **Warcraft 
 
 *Yes, it really does get this bad sometimes.*
 
+Rows 1, 2 and 4 all say **Legion TD 11.5-beta5**, but only row 2 matches a trusted release. The **filled** red warning in row 1 means LobbyWatch found a file on this PC matching the lobby’s advertised hash. The **outlined** red warning in row 4 means it found no local match.
+
 | Map icons | Color | Meaning |
 | :---: | --- | --- |
 | ![Check](docs/images/map-trusted-disk.svg) ![Clock](docs/images/map-older-disk.svg) | **Green** | Trusted release · Older trusted release |
@@ -26,14 +28,12 @@ LobbyWatch runs on **Windows 10/11 (x64)**. Live monitoring supports **Warcraft 
 | ![Globe](docs/images/map-variant-disk.svg) | **Blue** | Reviewed unofficial variant |
 | ![Clock](docs/images/map-unverified-disk.svg) ![Up arrow](docs/images/map-newer-disk.svg) ![Question mark](docs/images/map-unknown-advertised.svg) | **Gray** | Unverified version · Newer, unconfirmed · Pending or unknown |
 
-See the [full icon legend](#custom-games-list-icons) to compare filled and outlined icons.
+See the [full icon legend](#custom-games-list-icons) for examples and explanations of each verdict.
 
 ## Notes
 
 - This tool doesn't provide extra functionality to hosts like auto-balancing, etc. You can use tools like [LegionLadder](https://legionladder.com) for that. There shouldn't be any issues running this with any other WC3 utility.
-- The app is open-source and the release binaries are built by GitHub Actions directly from the source. You can point your favorite AI at this repo/URL and have it explain any questions or concerns you may have.
-- Most of the above was written by a human. A lot of the rest of the docs are written by AI with some human oversight so quality will vary greatly.
-- If you run into problems, have a suggestion, or would like another map series supported, please open an issue: [Issues](https://github.com/g3v0/LobbyWatch/issues)
+- [Open an issue](https://github.com/g3v0/LobbyWatch/issues) to report a problem, suggest a feature or request support for another map series.
 
 ---
 
@@ -50,9 +50,7 @@ If overlays don’t appear in exclusive fullscreen, try windowed or borderless m
 
 ## Custom Games List Icons
 
-A **filled** icon means LobbyWatch found a file on your PC matching the advertised hash. An **outlined** icon means it has no matching local copy. Compare the red warnings in rows 1 and 4 above.
-
-| On disk | No local match | Verdict | What it means |
+| Filled (on disk) | Outlined (no local match) | Verdict | What it means |
 | :---: | :---: | --- | --- |
 | ![Verified release on disk](docs/images/map-trusted-disk.svg) | ![Trusted release, advertised only](docs/images/map-trusted-advertised.svg) | **Trusted release** | The hash matches an official or otherwise trusted map. |
 | ![Older release on disk](docs/images/map-older-disk.svg) | ![Older release, advertised only](docs/images/map-older-advertised.svg) | **Older release** | The hash matches a trusted release. A newer version is available. |
@@ -93,7 +91,7 @@ On supported **Legion TD** versions, LobbyWatch can read the final scoreboard to
 
 ## Privacy and updates
 
-Live monitoring is optional. LobbyWatch reads selected game data without injecting code, writing to game memory, or sending input to Warcraft. You approve changes to downloaded maps. Notes, ratings, and history stay on your PC. [What LobbyWatch reads and when it connects](docs/WHAT_LOBBYWATCH_READS.md)
+Notes, ratings and history stay on your PC. You approve changes to downloaded maps.
 
 LobbyWatch sends no usage telemetry. You can configure periodic update checks in Settings. If you choose online Legion stats recovery, LobbyWatch asks before sending player names, sync codes, and game counts to the recovery service.
 

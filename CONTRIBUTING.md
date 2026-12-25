@@ -151,6 +151,10 @@ Run `dotnet tool restore` from the repository root to install the pinned CSharpi
 - To format the app, libraries and tests, run `dotnet csharpier format monitor library`. You can also give it individual file paths.
 - To check formatting without editing files, run `dotnet csharpier check monitor library`.
 
+## Documentation corrections
+
+AI tools helped draft much of the documentation, with some human review. If a step doesn’t match the app, [open an issue](https://github.com/g3v0/LobbyWatch/issues) with a link to the page, your LobbyWatch version and what you saw. You can also send a pull request with the corrected wording.
+
 ## Commits, files, and reporting
 
 - Commit in small, focused steps; keep mechanical reformatting separate from behavior changes.

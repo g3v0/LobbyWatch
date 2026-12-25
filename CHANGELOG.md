@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.13.14
+
+- Use a softer blue for reviewed unofficial variants in the app and Warcraft overlays. Unknown, pending and unverified maps stay gray.
+- Explain filled and outlined icons next to the Custom Games screenshot in the README.
+
 ## 1.13.13
 
 - Let short Alt+Tab transitions through several windows finish without pausing the lobby icons. Repeated focus switching still triggers the safety delay.
