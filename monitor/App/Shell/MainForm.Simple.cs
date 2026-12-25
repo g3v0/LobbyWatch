@@ -205,7 +205,7 @@ internal sealed partial class MainForm
             simpleMonitoringBadge.SetVisible(!advanced && !current);
             historyFilter.SetVisible(!current && !reviewing);
             playerHeader.SetVisible(reviewing);
-            main.RowStyles[2].Height = current ? 0 : LogicalToDeviceUnits(56);
+            main.RowStyles[2].Height = current ? 0 : MonitorBarHeight;
             mapCount.SetVisible(advanced);
             mapCard.SetVisible(advanced || current);
             currentLobbyPlayers.SetVisible(advanced);
@@ -274,8 +274,6 @@ internal sealed partial class MainForm
         shell.ColumnStyles[0].Width = railWidth;
         advancedMode.Text = advanced ? "Advanced mode" : "Advanced";
         SetWindowActionCaption();
-        dashboardLayout!.Padding = advanced ? new(26, 16, 26, 16) : new(14, 4, 14, 8);
-        dashboardLayout.RowStyles[0].Height = advanced ? 60 : 48;
         ArrangeMonitor();
         SizeForMode(advanced);
     }

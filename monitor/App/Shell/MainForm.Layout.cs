@@ -28,6 +28,8 @@ internal sealed partial class MainForm
     readonly List<(Button Button, MapActionTarget Target)> mapActions = [];
     string currentMapText => mapCard.Summary;
     internal static readonly Size DefaultWindowSize = new(1480, 1024);
+    static readonly Padding MonitorPadding = new(12, 4, 12, 8);
+    int MonitorBarHeight => LogicalToDeviceUnits(48);
 
     void BuildLayout()
     {
@@ -40,11 +42,11 @@ internal sealed partial class MainForm
             Dock = DockStyle.Fill,
             ColumnCount = 1,
             RowCount = 6,
-            Padding = new Padding(26, 16, 26, 16),
+            Padding = MonitorPadding,
             Margin = Padding.Empty,
         };
         main.ColumnStyles.Add(new(SizeType.Percent, 100));
-        foreach (int height in new[] { LogicalToDeviceUnits(60), 0, LogicalToDeviceUnits(56) })
+        foreach (int height in new[] { MonitorBarHeight, 0, MonitorBarHeight })
             main.RowStyles.Add(new(SizeType.Absolute, height));
         main.RowStyles.Add(new(SizeType.Percent, 100));
         // Only the lists give up height when an extra status row appears.
@@ -587,7 +589,7 @@ internal sealed partial class MainForm
             ColumnCount = 4,
             RowCount = 1,
             Margin = Padding.Empty,
-            Padding = new Padding(0, 8, 0, 8),
+            Padding = new(0, 4, 0, 4),
         };
         bar.ColumnStyles.Add(new(SizeType.AutoSize));
         bar.ColumnStyles.Add(new(SizeType.AutoSize));
@@ -694,7 +696,7 @@ internal sealed partial class MainForm
         var history = new WardCard
         {
             Dock = DockStyle.Fill,
-            Padding = new(10),
+            Padding = new(6),
             Margin = Padding.Empty,
         };
         var recentLayout = new TableLayoutPanel
@@ -706,20 +708,20 @@ internal sealed partial class MainForm
         };
         recentLayout.ColumnStyles.Add(new(SizeType.Percent, 100));
         recentLayout.RowStyles.Add(new(SizeType.Percent, 100));
-        recentLayout.RowStyles.Add(new(SizeType.Absolute, 48));
+        recentLayout.RowStyles.Add(new(SizeType.Absolute, 44));
         var historyBody = new WardCard
         {
             Name = "HistoryList",
             Dock = DockStyle.Fill,
             Margin = Padding.Empty,
-            Padding = new(5),
+            Padding = new(4),
             BackColor = AppTheme.Rail,
         };
         var fileActions = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill,
             Margin = Padding.Empty,
-            Padding = new(0, 10, 0, 0),
+            Padding = new(0, 6, 0, 0),
         };
         // These two act on the row selected above; the card's buttons act on
         // the current lobby. The captions say which is which.
@@ -881,7 +883,7 @@ internal sealed partial class MainForm
             ColumnCount = 2,
             RowCount = 3,
             Margin = Padding.Empty,
-            Padding = new Padding(14, 4, 14, 8),
+            Padding = MonitorPadding,
         };
         progress.ColumnStyles.Add(new(SizeType.Percent, 100));
         progress.ColumnStyles.Add(new(SizeType.AutoSize));

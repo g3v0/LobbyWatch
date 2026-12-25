@@ -2,6 +2,7 @@
 
 ### What’s new since 1.13.13
 
-Reviewed unofficial variants now use a softer blue in LobbyWatch and the Warcraft overlays. Unknown, pending and unverified maps stay gray. The [icon legend](https://github.com/g3v0/LobbyWatch/blob/v1.13.14/README.md#custom-games-list-icons) explains how to tell whether a lobby’s map is already on your PC.
+- Smaller margins give History more room in both modes and make the Details pane wider in Advanced mode.
+- Reviewed unofficial variants now use a softer blue. Unknown, pending and unverified maps stay gray. The [icon legend](https://github.com/g3v0/LobbyWatch/blob/v1.13.14/README.md#custom-games-list-icons) explains how to tell whether a lobby’s map is already on your PC.
 
 [Setup and upgrades](https://github.com/g3v0/LobbyWatch/blob/v1.13.14/docs/USER_GUIDE.md#getting-started) · [Full changelog](https://github.com/g3v0/LobbyWatch/blob/v1.13.14/CHANGELOG.md)

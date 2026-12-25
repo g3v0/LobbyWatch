@@ -2,6 +2,7 @@
 
 ## 1.13.14
 
+- Give History and Details more room by reducing the margins around the Map monitor and tightening the History list in both modes.
 - Use a softer blue for reviewed unofficial variants in the app and Warcraft overlays. Unknown, pending and unverified maps stay gray.
 - Explain filled and outlined icons next to the Custom Games screenshot in the README.
 
