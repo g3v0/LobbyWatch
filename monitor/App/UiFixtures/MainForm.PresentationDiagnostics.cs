@@ -55,6 +55,17 @@ internal sealed partial class MainForm
         }
     }
 
+    // River Crossing shares its sample hash with a stable Legion TD 2.0 upload.
+    // The Updates views also use the bundled catalog, which can advance between captures.
+    internal string DiagnosticLibraryUpgrade()
+    {
+        var snapshot = official.Snapshot;
+        var installed = snapshot.Releases.Single(r => r.Name == "Legion_TD_2.0_Team_OZE.w3x");
+        var latest = snapshot.OlderRelease(installed.Sha256)?.Latest
+            ?? throw new InvalidOperationException("The sample Legion TD release should have a stable upgrade.");
+        return $"Legion_TD_{latest}_Team_OZE.w3x";
+    }
+
     // The simulated publisher lists a replacement for beta2. Its synthetic digest must be the
     // sole current reference while the real beta2 stays available as an earlier recorded upload.
     internal void DiagnosticUseFixturePublisher()

@@ -786,10 +786,9 @@ internal static partial class Program
                 )
                     throw new InvalidOperationException("Flagged files must exclude unrecognized and verified maps.");
                 Click(results, "ReviewDownloads");
-                // The sample River Crossing file also has a verified Legion TD 2.0 hash.
                 if (
                     files.RowCount != 1
-                    || files.CurrentRow?.Cells[2].Value?.ToString() != "Legion_TD_11.5_Team_OZE.w3x"
+                    || files.CurrentRow?.Cells[2].Value?.ToString() != form.DiagnosticLibraryUpgrade()
                 )
                     throw new InvalidOperationException("Only the stable Legion TD upgrade belongs in Updates.");
                 await Shot(results, "simple-folder-updates");

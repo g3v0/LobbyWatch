@@ -165,7 +165,7 @@ internal static partial class Program
         if (inline.RowCount != 1 || inline.Rows[0].Cells[0].Value?.ToString() != "Fake map")
             throw new InvalidOperationException("The flagged view must show only flagged files.");
         views.SelectedIndex = views.FindString("Updates");
-        if (inline.RowCount != 1 || inline.Rows[0].Cells[2].Value?.ToString() != "Legion_TD_11.5_Team_OZE.w3x")
+        if (inline.RowCount != 1 || inline.Rows[0].Cells[2].Value?.ToString() != form.DiagnosticLibraryUpgrade())
             throw new InvalidOperationException("The updates view must show the installed map upgrade.");
         await shot(form, "simple-results-updates");
         views.SelectedIndex = 0;
