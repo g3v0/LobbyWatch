@@ -708,7 +708,17 @@ internal static class ReviewedDefinitionTests
         await Reject(Signed(3, tower with { Classification = "personal_trust" }), "personal trust in a feed");
         var forged = System.Text.Json.Nodes.JsonNode.Parse(Signed(3))!;
         forged["signature"] = Convert.ToBase64String(new byte[64]);
-        await Reject(Encoding.UTF8.GetBytes(forged.ToJsonString()), "invalid signature");
+        var invalidSignature = Encoding.UTF8.GetBytes(forged.ToJsonString());
+        await Reject(invalidSignature, "invalid signature");
+        await FeedDelivery(
+            Path.Combine(state, "delivery"),
+            seed,
+            publicKey,
+            Signed(2, tower, tanks, cheat),
+            Signed(1, tower, tanks),
+            invalidSignature,
+            check
+        );
 
         handler.FailLegion = true;
         var collision = tanks with { Sha1 = tower.Sha1 };
@@ -770,6 +780,92 @@ internal static class ReviewedDefinitionTests
                 && recovered.LastError.Contains("could not be verified"),
             "a corrupted saved envelope falls back to the signed bundled definitions"
         );
+    }
+
+    sealed class DeliveryHandler : HttpMessageHandler
+    {
+        internal readonly List<(string Url, string Accept)> Requests = [];
+        internal readonly Queue<HttpResponseMessage> Responses = new();
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            Requests.Add((request.RequestUri!.AbsoluteUri, request.Headers.Accept.ToString()));
+            return Task.FromResult(Responses.Dequeue());
+        }
+    }
+
+    static async Task FeedDelivery(
+        string folder,
+        ReviewedDefinitions seed,
+        byte[] key,
+        byte[] valid,
+        byte[] older,
+        byte[] forged,
+        Action<bool, string> check
+    )
+    {
+        const string raw = OfficialSources.DefaultDefinitionsUrl;
+        const string api =
+            "https://api.github.com/repos/g3v0/lobbywatch-definitions/contents/definitions/bundled.json?ref=main";
+        var server = new DeliveryHandler();
+        using var http = new HttpClient(server);
+        using var source = new OfficialSources(folder, http, raw, seed, key);
+        Task Refresh() => source.RefreshSelected(true, CancellationToken.None, MapCatalogs.Signed);
+        static HttpResponseMessage Unavailable() => new(HttpStatusCode.ServiceUnavailable);
+        static HttpResponseMessage Ok(byte[] bytes) => new(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
+        server.Responses.Enqueue(Unavailable());
+        server.Responses.Enqueue(Ok(valid));
+        await Refresh();
+        var verified = source.Snapshot.Definitions;
+        var lastCheck = source.DefinitionsCheckedUtc;
+        string cache = Path.Combine(folder, "reviewed-definitions.json");
+        check(
+            server.Requests is [(raw, ""), (api, "application/vnd.github.raw+json")]
+                && source.DefinitionsUrl == raw
+                && source.DefinitionsRevision == 2
+                && source.DefinitionsError == ""
+                && lastCheck != default
+                && File.ReadAllBytes(cache).SequenceEqual(valid),
+            "a default feed 503 falls back once to the same signed file on main and saves the verified bytes"
+        );
+
+        async Task Reject(string reason, params HttpResponseMessage[] responses)
+        {
+            server.Requests.Clear();
+            foreach (var response in responses)
+                server.Responses.Enqueue(response);
+            var before = source.DefinitionsCheckedUtc;
+            try
+            {
+                await Refresh();
+                throw new Exception("Unexpectedly accepted " + reason);
+            }
+            catch (Exception e) when (e is InvalidDataException or HttpRequestException) { }
+            check(
+                server.Requests.Count == responses.Length
+                    && server.Requests[0] == (source.DefinitionsUrl, "")
+                    && source.DefinitionsError != ""
+                    && source.DefinitionsCheckedUtc == before
+                    && ReferenceEquals(verified, source.Snapshot.Definitions)
+                    && File.ReadAllBytes(cache).SequenceEqual(valid),
+                reason + " preserves the verified catalog and does not trigger extra downloads"
+            );
+        }
+
+        await Reject("two unavailable hosts", Unavailable(), Unavailable());
+        await Reject("forged API response", Unavailable(), Ok(forged));
+        await Reject("API rollback", Unavailable(), Ok(older));
+        await Reject("oversized API response", Unavailable(), Ok(new byte[ReviewedDefinitions.MaxBytes + 1]));
+        await Reject(
+            "API redirect",
+            Unavailable(),
+            new HttpResponseMessage(HttpStatusCode.Redirect) { Headers = { Location = new Uri(raw) } }
+        );
+        await Reject("forged raw response", Ok(forged));
+        await Reject("missing file", new HttpResponseMessage(HttpStatusCode.NotFound));
+        await Reject("rate limit", new HttpResponseMessage(HttpStatusCode.TooManyRequests));
+        source.Configure(true, true, "https://mirror.invalid/bundled.json");
+        await Reject("custom mirror 503", Unavailable());
     }
 
     static void Delegation(Action<bool, string> check)

@@ -194,6 +194,8 @@ public sealed partial class OfficialSources : IDisposable
     public const string TowerPage = "https://www.hiveworkshop.com/threads/tower-survivors.353429/";
     internal const string DefaultDefinitionsUrl =
         "https://raw.githubusercontent.com/g3v0/lobbywatch-definitions/main/definitions/bundled.json";
+    const string DefinitionsApiUrl =
+        "https://api.github.com/repos/g3v0/lobbywatch-definitions/contents/definitions/bundled.json?ref=main";
 
     public static string PublisherLabel(string source, string? publisher = null)
     {
@@ -671,17 +673,35 @@ public sealed partial class OfficialSources : IDisposable
         }
     }
 
-    internal async Task<byte[]> DownloadCatalog(Uri address, CancellationToken token, bool redirects = false)
+    internal async Task<byte[]> DownloadCatalog(Uri address, CancellationToken token, bool signedFeed = false)
     {
+        bool viaApi = false;
         for (int redirect = 0; redirect <= 5; redirect++)
         {
+            using var request = new HttpRequestMessage(HttpMethod.Get, address);
+            if (viaApi)
+                request.Headers.Accept.ParseAdd("application/vnd.github.raw+json");
             using var response = await client
-                .GetAsync(address, HttpCompletionOption.ResponseHeadersRead, token)
+                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token)
                 .ConfigureAwait(false);
+            // Raw GitHub can exhaust its backend connections while the Contents API still works.
+            // Only switch on the first response from the built-in feed, before reading any bytes.
+            if (
+                signedFeed
+                && redirect == 0
+                && address.AbsoluteUri == DefaultDefinitionsUrl
+                && (int)response.StatusCode is 408 or 500 or 502 or 503 or 504
+            )
+            {
+                address = new Uri(DefinitionsApiUrl);
+                viaApi = true;
+                continue;
+            }
             if ((int)response.StatusCode is 301 or 302 or 303 or 307 or 308)
             {
                 if (
-                    !redirects
+                    !signedFeed
+                    || viaApi
                     || response.Headers.Location == null
                     || !Uri.TryCreate(address, response.Headers.Location, out var next)
                     || !ReviewedDefinitions.Https(next.AbsoluteUri)
@@ -706,7 +726,7 @@ public sealed partial class OfficialSources : IDisposable
             // ResponseHeadersRead does not apply HttpClient.Timeout to the subsequent body read.
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeout.CancelAfter(TimeSpan.FromSeconds(25));
-            byte[] bytes = await DownloadCatalog(definitionsEndpoint!, timeout.Token, redirects: true)
+            byte[] bytes = await DownloadCatalog(definitionsEndpoint!, timeout.Token, signedFeed: true)
                 .ConfigureAwait(false);
             var received = ReviewedDefinitions.Read(bytes, verificationKey);
             var current = Available.Definitions!;

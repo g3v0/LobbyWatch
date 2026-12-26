@@ -66,6 +66,8 @@ For Xnd Hero Siege, open the source in LobbyWatch, approve the ZIP download and 
 
 LobbyWatch uses [the signed GitHub feed](https://raw.githubusercontent.com/g3v0/lobbywatch-definitions/main/definitions/bundled.json) automatically. Open **Advanced mode → Catalog updates**, select **LobbyWatch** and choose **Check selected** to check immediately.
 
+If GitHub’s raw file host returns a temporary HTTP error, LobbyWatch requests the same `bundled.json` from GitHub’s Contents API once. Both routes use the same signature and revision checks. A custom mirror never switches to GitHub automatically.
+
 To use a mirror, enter the direct HTTPS URL of its signed `bundled.json` under **Signed feed…** and choose **Save address**. Clear that field to use the first available address from `LOBBYWATCH_DEFINITIONS_URL`, `definitions-url.txt` beside `LobbyWatch.exe`, or the built-in GitHub feed. Restart after changing the file or environment.
 
 While monitoring, LobbyWatch checks the enabled feed about every 30 minutes and verifies the response with its embedded public key. If the signature is invalid, the revision is older, or the feed is offline, LobbyWatch keeps using the catalog it already accepted. The LobbyWatch row shows the saved revision. Disabling that row suspends its signed decisions, including known cheats, until re-enabled.
