@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.13.17
+
+- Space GitHub update checks at least 100 ms apart. If GitHub returns HTTP 503, retry once after 1.5 seconds or wait longer when GitHub asks. The default signed map feed uses its alternate download route for that retry.
+
 ## 1.13.16
 
 - Retry the default signed map definitions download once through GitHub’s Contents API when the raw file host returns a temporary HTTP error, including 503. Both downloads use the same signature and revision checks. If both fail, LobbyWatch keeps the last verified definitions.
