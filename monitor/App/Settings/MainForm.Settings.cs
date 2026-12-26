@@ -13,6 +13,7 @@ internal sealed partial class MainForm
         if (settingsOpen)
             return;
         settingsOpen = true;
+        bool updateNow;
         try
         {
             using var dialog = new SettingsForm(() => settings, ApplySettings, catalogs);
@@ -37,12 +38,18 @@ internal sealed partial class MainForm
                     ? official.LastError
                     : $"{official.Snapshot.AllReleases.Count():N0} enabled releases · See Catalog updates for check times";
             };
-            dialog.ShowDialog(this);
+            updateNow = dialog.ShowDialog(this) == SettingsForm.UpdateNow;
         }
         finally
         {
             openSettings = null;
             settingsOpen = false;
+        }
+        if (updateNow && appUpdates?.Pending != null)
+        {
+            // Use the tray's exit path. An editor can veto Close, in which case a later Exit must stay closed.
+            RequestExit();
+            UpdateNow = NormalExit;
         }
     }
 

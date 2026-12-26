@@ -31,6 +31,7 @@ public sealed class AppUpdateSession : IDisposable
     public string Outcome { get; private set; } = "";
     public string Activity { get; private set; } = "";
     public string? Pending { get; private set; }
+    public bool RollbackPending => Pending != null && staged == null;
     public bool Busy => request != null;
     public bool CanCancel => Pending != null || downloading;
     bool downloading;
@@ -276,8 +277,8 @@ public sealed class AppUpdateSession : IDisposable
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
-    // Called after Application.Run returns on an ordinary, uncancelled exit.
-    public string? Finish()
+    // Both paths install after a clean exit. Only the explicit action in Settings can reopen the app.
+    public string? Finish(bool updateNow = false)
     {
         if (Pending == null)
             return null;
@@ -295,7 +296,7 @@ public sealed class AppUpdateSession : IDisposable
             Report(staged == null ? "Rolled back to " + Previous + "." : $"Installed {queued!.Version}.");
             try
             {
-                return settings().RestartAfterUpdate ? installation.RestartTarget(GameClosed) : null;
+                return updateNow && settings().RestartAfterUpdate ? installation.RestartTarget(GameClosed) : null;
             }
             catch (Exception error)
             {

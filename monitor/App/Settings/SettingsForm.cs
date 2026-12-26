@@ -896,7 +896,6 @@ internal sealed partial class SettingsForm : Form
                 if (persist != null)
                     await persist(next);
                 EditedSettings = next.DeepClone();
-                RefreshUpdates();
                 RefreshDefinitions();
                 foreach (var (category, editor) in categories)
                 {
@@ -921,6 +920,7 @@ internal sealed partial class SettingsForm : Form
                 saving = false;
                 save.Enabled = cancel.Enabled = reset.Enabled = true;
                 apply.Enabled = editors.Values.Any(editor => editor.Changed);
+                RefreshUpdates();
             }
             ShowPendingChanges("Changes saved");
             if (apply.Enabled)

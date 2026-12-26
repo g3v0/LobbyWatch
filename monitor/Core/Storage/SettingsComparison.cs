@@ -83,7 +83,7 @@ public static class SettingsComparison
             section = "Updates";
             Add("App checks", s.AppSchedule.Label);
             Add("Release channel", s.IncludeReleaseCandidates ? "Stable + previews" : "Stable");
-            Add("Restart after install", s.RestartAfterUpdate);
+            Add("Restart when updating from Settings", s.RestartAfterUpdate);
             section = "Maps";
             Add(
                 "Maps folder",

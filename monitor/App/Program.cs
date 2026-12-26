@@ -278,7 +278,7 @@ internal static partial class Program
         using var mainWindow = createWindow();
         using var updates = mainWindow.ConnectUpdates(installation, session);
         Application.Run(mainWindow);
-        if (mainWindow.NormalExit && updates.Finish() is { } restart && updates.GameClosed())
+        if (mainWindow.NormalExit && updates.Finish(mainWindow.UpdateNow) is { } restart && updates.GameClosed())
         {
             try
             {

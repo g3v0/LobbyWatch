@@ -257,13 +257,13 @@ internal static class AppUpdateTests
             Check(session.Pending != null && original.Forward() == null, "Approved download only stages until Exit");
             session.Cancel();
             Check(
-                session.Finish() == null && original.Forward() == null,
+                session.Finish(updateNow: true) == null && original.Forward() == null,
                 "Cancelling a staged installation keeps original"
             );
             await session.Queue(stable);
             closed = false;
             Check(
-                session.Finish() == null && original.Forward() == null,
+                session.Finish(updateNow: true) == null && original.Forward() == null,
                 "Game opened before exit prevents installation and restart"
             );
             closed = true;
@@ -279,13 +279,15 @@ internal static class AppUpdateTests
             }
             await session.Queue(stable);
             Check(
-                session.Finish() is { } target && target != original.Launcher && File.Exists(target),
-                "Completed install requests a verified restart"
+                session.Finish(updateNow: true) is { } target && target != original.Launcher && File.Exists(target),
+                "Update and restart requests a verified launch"
             );
             Check(original.Forward() == null, "Failed first start restores original");
             string unused = Directory.GetDirectories(Path.Combine(folder, "LobbyWatch.updates")).Single();
-            Install(feed, bytes, () => true);
+            await session.Queue(stable);
+            Check(session.Finish() == null, "An ordinary exit stays closed even with restart enabled");
             string first = original.Forward()!;
+            Check(File.Exists(first), "The next manual launch uses the installed update");
             var updated = new PortableUpdates(Path.Combine(Path.GetDirectoryName(first)!, "runtime"), pin);
             updated.Acknowledge();
             Check(
@@ -314,7 +316,19 @@ internal static class AppUpdateTests
                     && File.Exists(second),
                 "cleanup removes only the verified unused deployment, keeping active and rollback files"
             );
-            newest.RollBack(() => true);
+            prefs.RestartAfterUpdate = false;
+            using var rollback = new AppUpdateSession(
+                folder,
+                newest,
+                rc.Version,
+                () => prefs,
+                _ => Task.FromResult(feed),
+                () => true,
+                client
+            );
+            await rollback.Queue(null);
+            Check(rollback.RollbackPending, "A queued rollback is distinct from a downloaded update");
+            Check(rollback.Finish(updateNow: true) == null, "Roll back and exit respects the restart preference");
             Check(original.Forward() == first, "Explicit rollback uses the previous package");
             File.WriteAllText(first, "modified");
             Check(

@@ -735,13 +735,15 @@ Choose a release channel and schedule at the top. **Check definitions** is in th
 **App checks** run when due, including at startup, with a one-hour retry after a failure. The default interval is 24 hours. Choose **Manual** or a preset from 6 hours to 7 days under **Settings → Updates**. A recent successful check carries over when you restart. This contacts GitHub even when game monitoring is paused. You can turn off scheduled checks and still use **Check now**. **Stable** is the default. **Stable and release candidates** includes previews and final versions. Apply changes to the channel before checking. Switching channels cannot downgrade the app.
 
 1. Read the release notes. **Remind me later** hides the notice for 24 hours. **Skip version** hides it for that version. Both leave manual installation available.
-2. Close Warcraft III. Choose **Download and install…** and confirm. A verified ZIP waits for the current session to end. You can close Settings during download. Return here to see progress or **Cancel update**.
-3. When the download finishes, choose **Exit** from the tray menu. Closing to the tray keeps the app running. An incomplete download is discarded on exit. If Warcraft is running or its status is uncertain, the app cancels installation. Request the update again after closing Warcraft.
-4. LobbyWatch reopens by default. Clear the restart option and apply before exit to reopen it yourself. Keep using your original shortcut. The original folder must be writable and have room for the new copy in `LobbyWatch.updates`. Leave that folder and its contents together. Portable configuration files stay next to the original executable.
+2. Close Warcraft III. Choose **Download and install…** and confirm. You can close Settings during the download. Return to **Settings → Updates** to check progress or choose **Cancel update**.
+3. Once LobbyWatch verifies the download, choose **Update and restart**. If you turned off the restart option, the button says **Update and exit**. Apply any pending settings changes first.
+4. To install later, keep using LobbyWatch. A normal exit installs the verified update and leaves the app closed. If closing the window sends it to the tray, choose **Exit** from the tray menu. Exiting during a download discards the incomplete file. If Warcraft III may still be running when you exit, LobbyWatch cancels installation.
+
+Keep using your original shortcut. The original folder must be writable and have room for the new copy in `LobbyWatch.updates`. Leave that folder and its contents together. Portable configuration files stay next to the original executable.
 
 **Remove unused versions…** checks old installations against their signed package records before removing them. Close Warcraft III first. Current, rollback and backup versions stay in place. Older folders without a receipt and folders with extra or modified files are skipped.
 
-**Roll back…** switches to the previous app on exit. If a trial version fails to show its main window, use the original shortcut again to return to the previous version. Rollback leaves settings and history in place. An older app may not understand newer history formats. Back up your data before an upgrade if you may need to go back.
+**Roll back…** prepares the previous version. Choose **Roll back and restart** or **Roll back and exit**, depending on your restart setting. You can also wait until your next normal exit. If a trial version fails to show its main window, use the original shortcut again to return to the previous version. Rollback leaves settings and history in place. An older app may not understand newer history formats. Back up your data before an upgrade if you may need to go back.
 
 To upgrade manually, exit LobbyWatch from the tray menu, back up `%LOCALAPPDATA%\LobbyWatch` with the app closed and [extract the new ZIP](#install-and-verify-the-download) into a fresh folder.
 

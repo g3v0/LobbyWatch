@@ -270,7 +270,7 @@ internal sealed partial class SettingsForm
             : page == mapsPage
                 ? "The default download folder and automatic game detection will replace custom paths. Startup offers will turn off."
             : page == updatesPage
-                ? "Daily stable app checks and restart after an approved installation will turn on. Catalog subscriptions stay as they are."
+                ? "Daily stable app checks will turn on. Updating or rolling back from Settings will restart LobbyWatch. Catalog subscriptions stay as they are."
             : page == observationPage
                 ? "This enables menu, local file and game memory checks. LobbyWatch will connect without asking when monitoring is on."
             : page == displaysPage

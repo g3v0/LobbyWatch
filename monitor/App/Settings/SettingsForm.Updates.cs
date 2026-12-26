@@ -2,6 +2,8 @@ using LobbyWatch;
 
 internal sealed partial class SettingsForm
 {
+    internal const DialogResult UpdateNow = DialogResult.Yes;
+
     readonly WardComboBox appFrequency = new()
     {
         Name = "AppFrequency",
@@ -11,7 +13,7 @@ internal sealed partial class SettingsForm
     readonly WardToggle restartUpdatedApp = new()
     {
         Name = "RestartAfterUpdate",
-        Text = "Restart LobbyWatch after an approved install or rollback",
+        Text = "Restart LobbyWatch when updating or rolling back from Settings",
         AutoSize = true,
     };
     readonly WardComboBox updateChannel = new()
@@ -25,6 +27,7 @@ internal sealed partial class SettingsForm
     readonly WardButton remind = UpdateButton("RemindApp", "Remind me later");
     readonly WardButton skip = UpdateButton("SkipApp", "Skip version");
     readonly WardButton cancelUpdate = UpdateButton("CancelUpdate", "Cancel update");
+    readonly WardButton finishUpdate = UpdateButton("FinishUpdate", "Update and restart");
     readonly WardButton cleanup = UpdateButton("CleanUpdates", "Remove unused versions…");
     readonly WardButton rollback = UpdateButton("RollbackApp", "Roll back…");
     readonly WardButton checkDefinitions = UpdateButton("CheckDefinitions", "Check definitions");
@@ -47,6 +50,7 @@ internal sealed partial class SettingsForm
         BackColor = AppTheme.Surface,
         ForeColor = AppTheme.Ink,
     };
+    FlowLayoutPanel offerActions = null!;
     AppUpdateSession? session;
     Func<CatalogSource>? definitionSource;
     Func<bool>? checkingDefinitions;
@@ -78,7 +82,7 @@ internal sealed partial class SettingsForm
         var page = new TabPage("Updates");
         var content = Vertical();
         page.Controls.Add(content);
-        void Actions(params Control[] buttons)
+        FlowLayoutPanel Actions(params Control[] buttons)
         {
             var row = new FlowLayoutPanel
             {
@@ -90,6 +94,7 @@ internal sealed partial class SettingsForm
             };
             row.Controls.AddRange(buttons);
             content.Controls.Add(row);
+            return row;
         }
 
         AddText(content, "LobbyWatch   " + Application.ProductVersion.Split('+')[0], true);
@@ -101,8 +106,9 @@ internal sealed partial class SettingsForm
         content.Controls.Add(Field("Release channel", updateChannel));
         content.Controls.Add(Field("Check for updates", appFrequency));
         content.Controls.AddRange([restartUpdatedApp, appStatus, appMessage]);
-        Actions(checkApp, installApp, remind, skip);
-        Actions(cancelUpdate, rollback, cleanup);
+        AppTheme.Button(finishUpdate, primary: true);
+        offerActions = Actions(checkApp, installApp, remind, skip);
+        Actions(cancelUpdate, finishUpdate, rollback, cleanup);
         content.Controls.Add(releaseNotes);
         AddText(content, "Signed map definitions", true);
         content.Controls.AddRange([definitionStatus, definitionMessage, checkDefinitions]);
@@ -120,6 +126,11 @@ internal sealed partial class SettingsForm
             "Release channel",
             "Stable includes final releases. Release candidates are preview builds. Changing channels never downgrades the app."
         );
+        ControlHelp.Set(
+            restartUpdatedApp,
+            "Restart after updating",
+            "This changes the button shown when an update is ready. A normal exit leaves LobbyWatch closed."
+        );
         ControlHelp.Set(remind, "Remind me later", "Hide this version’s notification for 24 hours.");
         ControlHelp.Set(
             skip,
@@ -135,6 +146,11 @@ internal sealed partial class SettingsForm
         appFrequency.ChosenChanged += (_, _) => RefreshUpdates();
         updateChannel.ChosenChanged += (_, _) => RefreshUpdates();
         restartUpdatedApp.CheckedChanged += (_, _) => RefreshUpdates();
+        apply.EnabledChanged += (_, _) =>
+        {
+            if (session?.Pending != null)
+                RefreshUpdates();
+        };
         checkApp.Click += async (_, _) =>
         {
             if (session != null)
@@ -146,6 +162,18 @@ internal sealed partial class SettingsForm
                 await refreshDefinitions();
         };
         cancelUpdate.Click += (_, _) => session?.Cancel();
+        finishUpdate.Click += (_, _) =>
+        {
+            if (session is not { Busy: false, Pending: not null } || saving || apply.Enabled)
+                return;
+            if (!session.GameClosed())
+            {
+                appMessage.Text = "Close Warcraft III and try again. The change is still queued.";
+                appMessage.ForeColor = AppTheme.Danger;
+                return;
+            }
+            DialogResult = UpdateNow;
+        };
         installApp.Click += async (_, _) =>
         {
             if (session?.Offer is { } offer)
@@ -235,13 +263,21 @@ internal sealed partial class SettingsForm
             || !Equals(appFrequency.ChosenItem, current.AppSchedule);
         var offer = session?.Offer;
         bool idle = session is { Busy: false, Pending: null } && !changes;
+        bool ready = session is { Busy: false, Pending: not null };
+        bool canCancel = session?.CanCancel == true;
+        offerActions.SetVisible(!canCancel);
+        cleanup.SetVisible(!canCancel);
         cleanup.Enabled = idle && session!.Packaged;
         checkApp.Enabled = idle;
         installApp.Enabled = idle && offer != null && session!.Packaged;
         remind.Enabled = skip.Enabled = idle && session!.Notify;
-        cancelUpdate.SetVisible(session?.CanCancel == true);
-        cancelUpdate.Enabled = session?.CanCancel == true;
-        rollback.SetVisible(session?.Previous != null);
+        cancelUpdate.SetVisible(canCancel);
+        cancelUpdate.Enabled = canCancel;
+        finishUpdate.SetVisible(ready);
+        finishUpdate.Enabled = ready && !changes && !saving && !apply.Enabled;
+        if (ready)
+            finishUpdate.Text = FinishCaption(session!.RollbackPending);
+        rollback.SetVisible(!canCancel && session?.Previous != null);
         rollback.Enabled = idle && session!.Previous != null;
         if (session == null)
         {
@@ -249,7 +285,9 @@ internal sealed partial class SettingsForm
             return;
         }
         string available =
-            offer != null ? $"Update available   {offer.Version}   ({offer.Size / 1048576d:N1} MB)"
+            session.RollbackPending ? $"Ready to roll back to {session.Previous}"
+            : ready ? $"Update {offer?.Version} downloaded and verified"
+            : offer != null ? $"Update available   {offer.Version}   ({offer.Size / 1048576d:N1} MB)"
             : session.Latest != null ? "No newer version on this channel"
             : session.LastCheck == default ? "No release details yet"
             : "No releases on this channel";
@@ -263,21 +301,24 @@ internal sealed partial class SettingsForm
                     : ""
             );
         appMessage.Text =
-            changes ? "Apply the pending update preferences first."
+            ready && (saving || apply.Enabled) ? "Apply your unsaved settings before continuing."
+            : changes ? "Apply the pending update preferences first."
             : session.Activity != "" ? session.Activity
-            : session.Pending != null
-                ? session.Pending + " on exit. Close Warcraft III, then choose Exit in the tray menu."
+            : ready ? "Close Warcraft III first. A normal exit applies the change and leaves LobbyWatch closed."
             : session.Error != "" ? session.Error
             : session.Muted != "" ? session.Muted
             : !session.Packaged ? "Install from an extracted Windows release to enable in-app upgrades."
             : session.Outcome != "" ? session.Outcome
-            : "Downloads need your approval. Installation waits for Exit.";
-        appMessage.ForeColor = session.Error != "" && !changes ? AppTheme.Danger : AppTheme.Muted;
-        string notes = offer == null ? "" : $"What’s new in {offer.Version}\n{offer.Notes}";
+            : "Downloads need your approval. You can install as soon as the download finishes or on exit.";
+        appMessage.ForeColor = session.Error != "" && !changes && !ready ? AppTheme.Danger : AppTheme.Muted;
+        string notes = offer == null || session.RollbackPending ? "" : $"What’s new in {offer.Version}\n{offer.Notes}";
         if (releaseNotes.Text != notes)
             releaseNotes.Text = notes;
-        releaseNotes.SetVisible(offer != null);
+        releaseNotes.SetVisible(notes != "");
     }
+
+    string FinishCaption(bool rollingBack) =>
+        (rollingBack ? "Roll back" : "Update") + (restartUpdatedApp.Checked ? " and restart" : " and exit");
 
     void DismissUpdate(bool later)
     {
@@ -297,15 +338,13 @@ internal sealed partial class SettingsForm
             return;
         string action =
             offer != null
-                ? $"Download {offer.Version} now and install it on exit?"
-                : $"Roll back to {session.Previous} on exit?\nThis changes the app only. Older versions may be unable to read newer history.";
-        string restart = restartUpdatedApp.Checked
-            ? "LobbyWatch will reopen automatically."
-            : "Reopen LobbyWatch from your original shortcut.";
+                ? $"Download {offer.Version} and install it now or on exit?"
+                : $"Roll back to {session.Previous} now or on exit?\nThis changes the app only. Older versions may be unable to read newer history.";
+        string finish = FinishCaption(offer == null);
         if (
             MessageBox.Show(
                 this,
-                $"{action}\n\nClose Warcraft III before exiting LobbyWatch. {restart}\nYou can cancel the change here until you exit.",
+                $"{action}\n\nClose Warcraft III first. When ready, choose “{finish}” here. A normal exit applies the change and leaves LobbyWatch closed.\n\nYou can cancel the change here before exiting.",
                 "LobbyWatch updates",
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question,
