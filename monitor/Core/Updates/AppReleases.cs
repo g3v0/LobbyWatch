@@ -151,12 +151,14 @@ public sealed class AppReleases
         Timeout = Timeout.InfiniteTimeSpan,
     };
 
-    static async Task<HttpResponseMessage> Get(Uri uri, bool asset, CancellationToken token, HttpClient? client)
+    const string UserAgent = "LobbyWatch-Updater/1";
+
+    static async Task<HttpResponseMessage> GetAsset(Uri uri, CancellationToken token, HttpClient? client)
     {
         for (int i = 0; i <= 4; i++)
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-            request.Headers.UserAgent.ParseAdd("LobbyWatch-Updater/1");
+            request.Headers.UserAgent.ParseAdd(UserAgent);
             var response = await (client ?? Client)
                 .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token)
                 .ConfigureAwait(false);
@@ -164,7 +166,7 @@ public sealed class AppReleases
                 return response;
             using (response)
             {
-                if (!asset || (int)response.StatusCode is not (301 or 302 or 303 or 307 or 308))
+                if ((int)response.StatusCode is not (301 or 302 or 303 or 307 or 308))
                     throw new HttpRequestException($"GitHub returned HTTP {(int)response.StatusCode}.");
                 if (
                     response.Headers.Location == null
@@ -197,7 +199,11 @@ public sealed class AppReleases
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TimeSpan.FromSeconds(25));
-        using var response = await Get(new Uri(Feed), false, timeout.Token, client).ConfigureAwait(false);
+        using var response = await UpdateRequests
+            .GetAsync(client ?? Client, new Uri(Feed), timeout.Token, UserAgent)
+            .ConfigureAwait(false);
+        if (response.StatusCode != System.Net.HttpStatusCode.OK)
+            throw new HttpRequestException($"GitHub returned HTTP {(int)response.StatusCode}.");
         await response.Content.LoadIntoBufferAsync(Limit, timeout.Token).ConfigureAwait(false);
         return verify(await response.Content.ReadAsByteArrayAsync(timeout.Token).ConfigureAwait(false));
     }
@@ -212,7 +218,7 @@ public sealed class AppReleases
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TimeSpan.FromMinutes(15));
-        using var response = await Get(release.Asset, true, timeout.Token, client).ConfigureAwait(false);
+        using var response = await GetAsset(release.Asset, timeout.Token, client).ConfigureAwait(false);
         if (response.Content.Headers.ContentLength is long length && length != release.Size)
             throw new InvalidDataException("Unexpected app download size.");
         await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);

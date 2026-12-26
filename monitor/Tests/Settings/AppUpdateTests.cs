@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.IO.Compression;
+using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
 using LobbyWatch;
@@ -7,24 +9,86 @@ internal static class AppUpdateTests
 {
     sealed class Transport(byte[] body) : HttpMessageHandler
     {
-        internal int Calls;
+        internal int Calls => Starts.Count;
+        internal readonly List<long> Starts = [];
+        internal readonly Queue<HttpResponseMessage> Responses = new();
+        internal readonly TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal bool Redirect;
         internal byte[] Bytes = body;
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
-            Calls++;
+            Starts.Add(Stopwatch.GetTimestamp());
+            Started.TrySetResult();
+            if (Responses.TryDequeue(out var response))
+                return Task.FromResult(response);
             if (Redirect)
                 return Task.FromResult(
-                    new HttpResponseMessage(System.Net.HttpStatusCode.Redirect)
+                    new HttpResponseMessage(HttpStatusCode.Redirect)
                     {
                         Headers = { Location = new Uri("https://example.invalid/another.zip") },
                     }
                 );
             return Task.FromResult(
-                new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(Bytes) }
+                new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Bytes) }
             );
         }
+    }
+
+    static async Task CheckDelivery(AppReleases feed, byte[] pin, Action<bool, string> check)
+    {
+        var server = new Transport(feed.Signed);
+        using var client = new HttpClient(server);
+        Task<AppReleases> Read() => AppReleases.CheckAsync(default, client, bytes => AppReleases.Verify(bytes, pin));
+        server.Responses.Enqueue(new(HttpStatusCode.ServiceUnavailable));
+        var recovered = await Read();
+        check(
+            recovered.Signed.SequenceEqual(feed.Signed)
+                && server.Calls == 2
+                && Stopwatch.GetElapsedTime(server.Starts[0], server.Starts[1]) >= TimeSpan.FromMilliseconds(1400),
+            "A 503 waits before one retry and verifies the signed app feed"
+        );
+
+        async Task Reject(HttpResponseMessage error)
+        {
+            int before = server.Calls;
+            server.Responses.Enqueue(error);
+            try
+            {
+                await Read();
+                throw new Exception("Unexpected retry after " + error.StatusCode);
+            }
+            catch (HttpRequestException)
+            {
+                check(server.Calls == before + 1, "No early retry after " + error.StatusCode);
+            }
+        }
+        await Reject(new(HttpStatusCode.TooManyRequests));
+        var deferred = new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+        deferred.Headers.RetryAfter = new(TimeSpan.FromMinutes(1));
+        await Reject(deferred);
+
+        var other = new Transport([]);
+        using var publisher = new HttpClient(other);
+        using var cancel = new CancellationTokenSource();
+        other.Responses.Enqueue(new(HttpStatusCode.ServiceUnavailable));
+        var pending = UpdateRequests.GetAsync(publisher, new Uri(GitHubPublisher.Legion.Api(1)), cancel.Token);
+        await other.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        cancel.Cancel();
+        try
+        {
+            using var unexpected = await pending;
+            throw new Exception("Cancelled publisher check returned a response");
+        }
+        catch (OperationCanceledException)
+        {
+            check(other.Calls == 1, "Cancellation stops a delayed publisher retry");
+        }
+        await Read();
+        check(
+            Stopwatch.GetElapsedTime(other.Starts[0], server.Starts[^1]) >= TimeSpan.FromMilliseconds(90),
+            "Publisher and app feed requests share start spacing across HTTP clients"
+        );
     }
 
     static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
@@ -138,6 +202,7 @@ internal static class AppUpdateTests
             var (stable, bytes) = Package("1.1.0");
             var (rc, candidateBytes) = Package("1.2.0-rc.10");
             var feed = Feed(2, stable, rc);
+            await CheckDelivery(feed, pin, Check);
             Check(
                 feed.Latest(false) == stable && feed.Latest(true) == rc && Feed(1, rc).Latest(false) == null,
                 "Release channel selects the latest eligible version"

@@ -30,7 +30,7 @@ Menu overlays can keep tracking visible rows while you work in another window. L
 | --- | --- |
 | Map catalogs | Requests for enabled publisher lists, signed definitions and community subscriptions. Hosts see your IP address. The default signed feed uses `raw.githubusercontent.com` and can retry once through `api.github.com` after a temporary HTTP error. Signed definitions refresh while monitoring and stay available offline. |
 | Publisher pages and downloads | Requests to the selected sites for their pages or files. The Hive browser uses a separate local cookie profile. A web page may load third-party content. |
-| App updates | Requests to GitHub for a signed release list, daily by default. An approved update also requests the Windows ZIP. Before installing or rolling back, LobbyWatch checks for Warcraft processes. |
+| App updates | Requests to GitHub for a signed release list, daily by default. GitHub checks for the app, publishers and map catalogs start at least 100 ms apart and can retry once after HTTP 503. An approved update also requests the Windows ZIP. Before installing or rolling back, LobbyWatch checks for Warcraft processes. |
 | Optional **Legion stats…** recovery | After confirmation, `mapward-decoder.gevogk.workers.dev` receives username information, sync codes and game counts. These can identify players. The service sees your IP address. Replay files, chat and notes stay local. To disable online recovery, remove `decoder-host.txt` beside `LobbyWatch.exe` and restart the app. Local replay import still works. |
 
 **Pause monitoring** stops live observation and automatic map verification. App checks and configured replay imports have separate schedules. Choose **Manual** in **Settings → Updates** to turn off scheduled app checks.

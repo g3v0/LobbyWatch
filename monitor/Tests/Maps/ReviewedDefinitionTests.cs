@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -784,11 +785,13 @@ internal static class ReviewedDefinitionTests
 
     sealed class DeliveryHandler : HttpMessageHandler
     {
+        internal readonly List<long> Starts = [];
         internal readonly List<(string Url, string Accept)> Requests = [];
         internal readonly Queue<HttpResponseMessage> Responses = new();
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
+            Starts.Add(Stopwatch.GetTimestamp());
             Requests.Add((request.RequestUri!.AbsoluteUri, request.Headers.Accept.ToString()));
             return Task.FromResult(Responses.Dequeue());
         }
@@ -812,10 +815,17 @@ internal static class ReviewedDefinitionTests
         using var source = new OfficialSources(folder, http, raw, seed, key);
         Task Refresh() => source.RefreshSelected(true, CancellationToken.None, MapCatalogs.Signed);
         static HttpResponseMessage Unavailable() => new(HttpStatusCode.ServiceUnavailable);
+        static HttpResponseMessage BadGateway() => new(HttpStatusCode.BadGateway);
         static HttpResponseMessage Ok(byte[] bytes) => new(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
-        server.Responses.Enqueue(Unavailable());
+        var busy = Unavailable();
+        busy.Headers.RetryAfter = new(TimeSpan.FromSeconds(2));
+        server.Responses.Enqueue(busy);
         server.Responses.Enqueue(Ok(valid));
         await Refresh();
+        check(
+            Stopwatch.GetElapsedTime(server.Starts[0], server.Starts[1]) >= TimeSpan.FromMilliseconds(1900),
+            "A longer Retry-After delays the signed feed fallback"
+        );
         var verified = source.Snapshot.Definitions;
         var lastCheck = source.DefinitionsCheckedUtc;
         string cache = Path.Combine(folder, "reviewed-definitions.json");
@@ -853,12 +863,12 @@ internal static class ReviewedDefinitionTests
         }
 
         await Reject("two unavailable hosts", Unavailable(), Unavailable());
-        await Reject("forged API response", Unavailable(), Ok(forged));
-        await Reject("API rollback", Unavailable(), Ok(older));
-        await Reject("oversized API response", Unavailable(), Ok(new byte[ReviewedDefinitions.MaxBytes + 1]));
+        await Reject("forged API response", BadGateway(), Ok(forged));
+        await Reject("API rollback", BadGateway(), Ok(older));
+        await Reject("oversized API response", BadGateway(), Ok(new byte[ReviewedDefinitions.MaxBytes + 1]));
         await Reject(
             "API redirect",
-            Unavailable(),
+            BadGateway(),
             new HttpResponseMessage(HttpStatusCode.Redirect) { Headers = { Location = new Uri(raw) } }
         );
         await Reject("forged raw response", Ok(forged));

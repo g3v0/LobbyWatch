@@ -86,11 +86,15 @@ internal static class SourceTests
         string state = Path.Combine(Path.GetTempPath(), "WC3Sources-" + Guid.NewGuid().ToString("N"));
         try
         {
-            var handler = new FixtureHandler(json);
+            var handler = new FixtureHandler(json) { UnavailableOnce = true };
             // No Reforged releases in this fixture. Its own publisher checks run below.
             using var client = new HttpClient(handler);
             using var service = new OfficialSources(state, client, null, ReviewedDefinitions.Bundled.Value, null);
             await service.Refresh(true, CancellationToken.None);
+            Verify(
+                handler.Requests.Count(url => url == GitHubPublisher.Legion.Api(1)) == 2,
+                "A publisher 503 retries the same release page once"
+            );
             Verify(
                 service.Snapshot.Releases.Count == 1 && File.Exists(Path.Combine(state, "official-sources.json")),
                 "source refresh saved atomically"
@@ -598,6 +602,7 @@ internal static class SourceTests
     {
         public string Body = body;
         public bool Timeout;
+        public bool UnavailableOnce;
         public string Reforged = "[]";
         public readonly List<string> Requests = [];
 
@@ -605,6 +610,11 @@ internal static class SourceTests
         {
             var url = request.RequestUri!.AbsoluteUri;
             Requests.Add(url);
+            if (UnavailableOnce && url == GitHubPublisher.Legion.Api(1))
+            {
+                UnavailableOnce = false;
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+            }
             return Timeout
                 ? Task.FromException<HttpResponseMessage>(new TaskCanceledException())
                 : Task.FromResult(

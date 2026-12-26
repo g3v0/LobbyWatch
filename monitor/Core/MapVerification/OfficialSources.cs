@@ -569,9 +569,7 @@ public sealed partial class OfficialSources : IDisposable
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(25));
         token = deadline.Token;
-        using var response = await client
-            .GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token)
-            .ConfigureAwait(false);
+        using var response = await UpdateRequests.GetAsync(client, new Uri(url), token).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         await using var stream = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
         using var output = new MemoryStream();
@@ -675,33 +673,17 @@ public sealed partial class OfficialSources : IDisposable
 
     internal async Task<byte[]> DownloadCatalog(Uri address, CancellationToken token, bool signedFeed = false)
     {
-        bool viaApi = false;
         for (int redirect = 0; redirect <= 5; redirect++)
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, address);
-            if (viaApi)
-                request.Headers.Accept.ParseAdd("application/vnd.github.raw+json");
-            using var response = await client
-                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token)
+            // Only the original built-in feed can switch to GitHub's Contents API.
+            bool useFallback = signedFeed && redirect == 0 && address.AbsoluteUri == DefaultDefinitionsUrl;
+            using var response = await UpdateRequests
+                .GetAsync(client, address, token, contentsApi: useFallback ? new Uri(DefinitionsApiUrl) : null)
                 .ConfigureAwait(false);
-            // Raw GitHub can exhaust its backend connections while the Contents API still works.
-            // Only switch on the first response from the built-in feed, before reading any bytes.
-            if (
-                signedFeed
-                && redirect == 0
-                && address.AbsoluteUri == DefaultDefinitionsUrl
-                && (int)response.StatusCode is 408 or 500 or 502 or 503 or 504
-            )
-            {
-                address = new Uri(DefinitionsApiUrl);
-                viaApi = true;
-                continue;
-            }
             if ((int)response.StatusCode is 301 or 302 or 303 or 307 or 308)
             {
                 if (
                     !signedFeed
-                    || viaApi
                     || response.Headers.Location == null
                     || !Uri.TryCreate(address, response.Headers.Location, out var next)
                     || !ReviewedDefinitions.Https(next.AbsoluteUri)
