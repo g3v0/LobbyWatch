@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.13.16
+
+- Retry the default signed map definitions download once through GitHub’s Contents API when the raw file host returns a temporary HTTP error, including 503. Both downloads use the same signature and revision checks. If both fail, LobbyWatch keeps the last verified definitions.
+- Add **Update and restart** to **Settings → Updates** once an app download is verified. With restart disabled, the button reads **Update and exit**. A normal exit installs a ready update and leaves LobbyWatch closed. Rollback offers the same choice.
+
 ## 1.13.14
 
 - Give History and Details more room by reducing the margins around the Map monitor and tightening the History list in both modes.
