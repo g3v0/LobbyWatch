@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.13.18
+
+- Show app updates above the workspace in Simple and Advanced modes. **View update** opens the release notes. **Later** hides the reminder for that version for 24 hours. The banner stays hidden while a match loads or is in progress.
+
 ## 1.13.17
 
 - Space GitHub update checks at least 100 ms apart. If GitHub returns HTTP 503, retry once after 1.5 seconds or wait longer when GitHub asks. The default signed map feed uses its alternate download route for that retry.
