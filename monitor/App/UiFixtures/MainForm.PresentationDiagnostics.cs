@@ -90,6 +90,7 @@ internal sealed partial class MainForm
         previewMenuView = view;
         diagnosticActivity = activityTracker.Update(view, settings, DateTimeOffset.UtcNow);
         RefreshStatusDisplays(view);
+        RefreshUpdateNotice();
         if (
             mapCard.Display is { } card
             && (

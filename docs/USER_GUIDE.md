@@ -719,7 +719,9 @@ LobbyWatch checks the replay format, player identities and startup timing locall
 
 ## App and definition updates
 
-Open **Settings → Updates** in either mode. The page shows the installed version, the latest eligible release, signed map revision and last successful checks. A new app release also appears on the Settings button and in the tray menu.
+Open **Settings → Updates** in either mode. The page shows the installed version, the latest eligible release, signed map revision and last successful checks.
+
+When an app update is available, a banner appears above the workspace in both Simple and Advanced modes. Choose **View update** to read the release notes before downloading, or **Later** to hide the reminder for that version for 24 hours. The banner hides while a match is loading or in progress and returns afterward if the reminder is still due. You can also open **Updates** from the tray menu.
 
 <details>
 <summary>Show Settings → Updates</summary>

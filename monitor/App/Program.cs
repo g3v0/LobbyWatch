@@ -105,6 +105,11 @@ internal static partial class Program
             UiCapture(args[1], null, CapturePages.HistoryCards);
             return;
         }
+        if (args.Length == 3 && args[0] == "--update-banner-capture")
+        {
+            UiCapture(args[1], null, CapturePages.UpdateBanner, updateFeed: args[2]);
+            return;
+        }
         if (args.Length == 2 && args[0] == "--lobbywatch-smoke")
         {
             LobbyWatchSmoke(args[1]);

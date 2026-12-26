@@ -6,7 +6,7 @@ internal sealed partial class MainForm
     {
         Dock = DockStyle.Fill,
         ColumnCount = 2,
-        RowCount = 2,
+        RowCount = 3,
         Margin = Padding.Empty,
     };
     readonly WardCard simpleRoster = new()
@@ -36,14 +36,16 @@ internal sealed partial class MainForm
     {
         shell.ColumnStyles.Add(new(SizeType.Absolute, 204));
         shell.ColumnStyles.Add(new(SizeType.Percent, 100));
+        shell.RowStyles.Add(new(SizeType.AutoSize));
         shell.RowStyles.Add(new(SizeType.Percent, 100));
         shell.RowStyles.Add(new(SizeType.AutoSize));
         var rail = BuildNavigation();
         shell.Controls.Add(rail, 0, 0);
-        shell.SetRowSpan(rail, 2);
-        shell.Controls.Add(BuildWorkspaceHost(dashboard), 1, 0);
+        shell.SetRowSpan(rail, 3);
+        shell.Controls.Add(BuildUpdateBanner(), 1, 0);
+        shell.Controls.Add(BuildWorkspaceHost(dashboard), 1, 1);
         // A folder check can start on any page. Keep progress and Cancel in reach when switching pages.
-        shell.Controls.Add(BuildProgress(), 1, 1);
+        shell.Controls.Add(BuildProgress(), 1, 2);
         Controls.Add(shell);
     }
 

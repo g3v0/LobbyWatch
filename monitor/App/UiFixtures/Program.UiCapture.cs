@@ -22,6 +22,7 @@ internal static partial class Program
         All,
         LobbyOverlays,
         HistoryCards,
+        UpdateBanner,
         Workspaces,
         MapDetails,
         PaneDrags,
@@ -35,6 +36,7 @@ internal static partial class Program
         string destination,
         string? stateSource,
         CapturePages pages = CapturePages.All,
+        string? updateFeed = null,
         bool gridDrags = false
     )
     {
@@ -57,6 +59,7 @@ internal static partial class Program
                 pages
                 is CapturePages.All
                     or CapturePages.HistoryCards
+                    or CapturePages.UpdateBanner
                     or CapturePages.Workspaces
                     or CapturePages.PaneDrags;
             if (stateSource != null)
@@ -95,6 +98,7 @@ internal static partial class Program
             }
             using var form = new MainForm(true, state, false);
             form.Text = "LobbyWatch";
+            using var updates = updateFeed == null ? null : PreviewAppUpdate(form, state, updateFeed);
             if (samplePages)
             {
                 form.DiagnosticClearRows();
@@ -170,6 +174,20 @@ internal static partial class Program
                 )
             );
         }
+    }
+
+    // Simulate the installed version using a real signed cache. No network checks or installable package.
+    static AppUpdateSession PreviewAppUpdate(MainForm form, string state, string feed)
+    {
+        const string installed = "1.13.13";
+        File.Copy(feed, Path.Combine(state, "app-releases.json"));
+        var offline = new Settings { CheckAppUpdates = false };
+        var installation = new PortableUpdates(state);
+        var updates = new AppUpdateSession(state, installation, installed, () => offline);
+        if (!updates.Notify || updates.NextCheck != null)
+            throw new InvalidDataException($"Expected a signed stable release newer than {installed}. {updates.Error}");
+        Find<LinkLabel>(form, "OpenHelp").Text = "Help (F1) · v" + installed;
+        return form.ConnectUpdates(installation, updates);
     }
 
     static void CheckPlayerDivider(DataGridView grid, string property, int delta)
@@ -457,6 +475,76 @@ internal static partial class Program
         if (flagged != null)
             form.DiagnosticMonitoringView(flagged.Joined(IdentityFixture.OfficialSha1));
         form.RefreshQuickPlayers(MenuPhase.Lobby, rosterSnapshot, null, null);
+        if (pages == CapturePages.UpdateBanner)
+        {
+            var banner = Find<WardCard>(form, "AppUpdateBanner");
+            var host = Find<Panel>(form, "WorkspaceHost");
+            var title = Descendants(banner).OfType<Label>().Single();
+            var settingsButton = Find<WardButton>(form, "MenuAction.Settings");
+            var view = Find<WardButton>(form, "ViewAppUpdate");
+            var later = Find<WardButton>(form, "RemindAppLater");
+            void CheckBanner(bool visible)
+            {
+                if (banner.Visible != visible || (visible ? banner.Bottom != host.Top : host.Top != 0))
+                    throw new InvalidOperationException("The update banner must give back all its space when hidden.");
+                if (!settingsButton.CanShowText(settingsButton.Text, settingsButton.Width))
+                    throw new InvalidOperationException("Clipped Settings caption.");
+                if (!visible)
+                    return;
+                if (
+                    title.Width < TextRenderer.MeasureText(title.Text, title.Font).Width
+                    || new[] { view, later }.Any(b =>
+                        !b.CanSelect || !b.CanShowText(b.Text, b.Width) || !b.Parent!.ClientRectangle.Contains(b.Bounds)
+                    )
+                )
+                    throw new InvalidOperationException("The update title and both actions must fit.");
+            }
+            foreach (bool full in new[] { false, true })
+            {
+                advanced.Checked = full;
+                string mode = full ? "advanced" : "simple";
+                var normal = form.Size;
+                if (!full)
+                    form.DiagnosticSimpleRoster();
+                await Shot(form, mode + "-update");
+                CheckBanner(true);
+                form.Size = form.MinimumSize;
+                await Shot(form, mode + "-update-minimum");
+                CheckBanner(true);
+                form.Size = normal;
+                foreach (var phase in new[] { MenuPhase.Loading, MenuPhase.Playing, MenuPhase.Lobby })
+                {
+                    form.DiagnosticMonitoringView(flagged!.Joined(IdentityFixture.OfficialSha1, phase));
+                    form.RefreshQuickPlayers(phase, rosterSnapshot, null, null);
+                    CheckBanner(phase == MenuPhase.Lobby);
+                    if (phase == MenuPhase.Playing)
+                        await Shot(form, mode + "-playing");
+                }
+            }
+            form.BeginInvoke(view.PerformClick);
+            await Task.Delay(450);
+            using (var dialog = Application.OpenForms.OfType<SettingsForm>().Single(w => w.Modal && w.Owner == form))
+            {
+                var notes = Find<RichTextBox>(dialog, "AppReleaseNotes");
+                if (!notes.Visible || notes.Text.Length == 0)
+                    throw new InvalidOperationException("View update must open the release notes.");
+                dialog.Close();
+            }
+            later.PerformClick();
+            CheckBanner(false);
+            advanced.Checked = false;
+            CheckBanner(false);
+            var reminder = System.Text.Json.JsonSerializer.Deserialize<UpdateNotice>(
+                File.ReadAllBytes(Path.Combine(state, "app-reminder.json"))
+            );
+            if (
+                reminder?.RemindUtc is not { } until
+                || Math.Abs((until - DateTime.UtcNow).TotalHours - 24) > .01
+                || !title.Text.Contains(reminder.Version)
+            )
+                throw new InvalidOperationException("Later must save a one-day reminder for this version.");
+            return;
+        }
         if (pages == CapturePages.PaneDrags)
         {
             await RecordPaneDrags(form, root, saved);

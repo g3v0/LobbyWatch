@@ -63,6 +63,8 @@ def main():
     pages.add_argument('--lobby-overlays', action='store_true', help='exercise and capture only the Warcraft overlay fixtures')
     pages.add_argument('--hive-browser', action='store_true', help='capture the Hive window with an isolated profile and local sample downloads')
     pages.add_argument('--history-cards', action='store_true', help='capture Simple Current, History, the player editor and Advanced Details at normal and minimum size')
+    pages.add_argument('--update-banner', type=Path, metavar='SIGNED_FEED',
+                       help='check app reminders in both modes using a local signed windows-x64.json')
     pages.add_argument('--workspaces', action='store_true', help='capture the workspace panes at normal, minimum and detached sizes')
     pages.add_argument('--map-details', action='store_true', help='capture only Local maps and Map catalogs with sample files')
     pages.add_argument('--pane-drags', action='store_true', help='record workspace pane drags with sample data on the hidden desktop')
@@ -82,6 +84,10 @@ def main():
         if args.state or args.visible:
             parser.error('--guide-options requires an isolated hidden desktop and sample data')
         arguments.append('--guide-options')
+    if args.update_banner:
+        if args.state or args.visible or not args.update_banner.is_file():
+            parser.error('--update-banner requires a local signed feed and an isolated hidden desktop')
+        arguments.extend(['--update-banner', str(args.update_banner.resolve())])
     if args.folder_cleanup:
         if args.state or args.visible:
             parser.error('--folder-cleanup requires an isolated hidden desktop and sample data')
@@ -151,6 +157,8 @@ def main():
     command = [str(app), mode, str(output)]
     if args.state:
         command.append(str(args.state.resolve()))
+    if args.update_banner:
+        command = [str(app), '--update-banner-capture', str(output), str(args.update_banner.resolve())]
     desktop = 'VISIBLE desktop' if args.visible else 'hidden desktop'
     scope = command[1].removeprefix('--')
     if args.state:
